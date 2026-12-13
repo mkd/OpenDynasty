@@ -33,11 +33,11 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body) {
+  function request(path: string, session?: Session, body?: Body, map = '720x360') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
-        origin: base, 'content-type': 'application/json',
+        'X-OpenDynasty-Map': map, origin: base, 'content-type': 'application/json',
         cookie: session?.cookie ?? '',
         ...(session?.user ? {'X-OpenDynasty-User': session.user} : {}),
       },
@@ -69,6 +69,8 @@ test('private rooms enforce guest identity, membership, seat limits and host-onl
   const { code, revision } = await create(a, 6)
   assert.equal((await request('rooms')).status, 401)
   assert.equal((await request('rooms/' + code, b)).status, 404)
+  assert.equal((await request('rooms/' + code, a, undefined, '180x90')).status, 412)
+  assert.equal((await request('rooms/start', a, {code, revision}, '')).status, 412)
   assert.equal((await request('rooms/' + code, { ...a, user: b.user })).status, 409)
   assert.equal((await request('rooms', { ...b, user: '' }, { civ: 'rome', bots: 1 })).status, 400)
   assert.equal((await request('rooms', b, { civ: 'not-a-civ', bots: 3 })).status, 400)
@@ -202,4 +204,41 @@ test('a solo world persists bot turns, reaches a final result and rejects furthe
   assert.deepEqual(await room('/' + code, solo), world)
   const after = await request('rooms/command', solo, { code, revision: world.revision, command: {type:'end'} })
   assert.equal(after.status, 409)
+})
+
+test('named solo saves survive registration and restart, restore independently, and remain private', async t => {
+  const {request, identify, create, room, restart} = await fixture(t)
+  const guest = await identify(), other = await identify()
+  const lobby = await create(guest, 2)
+  const start = await room('/start', guest, lobby)
+  const {code,revision} = start, save = {name:'The Nile',code,revision}
+  assert.equal((await request('checkpoints')).status,401)
+  assert.equal((await request('checkpoints',other,save)).status,404)
+  assert.equal((await request('checkpoints',guest,{...save,name:'<tag>'})).status,400)
+  const {id} = await (await request('checkpoints',guest,{...save,game:{turn:99}})).json()
+  assert.ok(Number.isInteger(id))
+  await room('/command',guest,{code,revision,command:{type:'end'}})
+  assert.equal((await request('checkpoints',guest,save)).status,409)
+  const creds={user:'Nile',password:'An old boat sailing north'}
+  const name=await identify('register',creds,guest)
+  await request('logout',name,{})
+  await restart()
+  const account=await identify('login',creds)
+  const {saves}=await (await request('checkpoints',account)).json()
+  assert.equal(saves.length,1)
+  assert.equal(saves[0].name,save.name)
+  assert.equal(saves[0].game,undefined)
+  for(const path of ['restore','delete'])
+    assert.equal((await request('checkpoints/'+path,other,{id})).status,404)
+  const restored=await (await request('checkpoints/restore',account,{id})).json()
+  assert.notEqual(restored.code,code)
+  assert.deepEqual(restored.view,start.view)
+  assert.equal((await room('/'+code,account)).turn,2)
+  assert.equal((await request('checkpoints/delete',account,{id})).status,200)
+  assert.equal((await request('checkpoints/restore',account,{id})).status,404)
+  assert.equal((await room('/'+restored.code,account)).turn,1)
+  const shared=await create(account,0)
+  const both=await room('/join',other,{code:shared.code,civ:'rome'})
+  const game=await room('/start',account,both)
+  assert.equal((await request('checkpoints',account,{...game,name:'Shared'})).status,404)
 })

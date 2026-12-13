@@ -6,6 +6,10 @@ import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, typ
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
 import { byId as el, describe, displayName, lobby, waiting, type Mode } from './lobby.ts'
+import { openCity, refreshCity, closeCity } from './city.ts'
+import { openResearch, refreshResearch } from './research.ts'
+import { inspect } from './inspection.ts'
+import { prefs, readPref, writePref } from './preferences.ts'
 import { EarthMap } from './map.ts'
 import { availableMoves } from './rules.ts'
 import type {Command, Room, RoomSummary, Unit, View} from './types.ts'
@@ -15,23 +19,38 @@ const score=new Soundscape()
 const spin=globe(el('planet') as HTMLCanvasElement)
 const dialog=el('modal') as HTMLDialogElement
 let id='egypt',mode:Mode='solo',bots=3,invite=''
+let taken:string[]=[]
 let room:Room|null=null,rooms:RoomSummary[]=[]
 let map:EarthMap|null=null
-let busy=false,polling=false,muted=false,noticeTimer=0
+let busy=false,polling=false,muted=readPref("muted")==="true",noticeTimer=0
 let s:Selection={unit:null,tile:0,section:'land',route:false}
 let actions:Command[]=[],legal:number[]=[]
 const audioButton=el('sound')
 audioButton.textContent='♫'
 el('menu').innerHTML=icon('menu')
+score.setMusicVolume(prefs.music)
+score.setEffectsVolume(prefs.effects)
 let enabled=false
 function sound(on:boolean) {
   enabled=on
   muted=!on
+  writePref('muted',String(!on))
   score.setEnabled(on)
   audioButton.setAttribute('aria-pressed',String(on))
   audioButton.title=on?'Mute music and sounds':'Enable music and sounds'
 }
 function message(text:string) {
+  const sheet=document.querySelector('dialog[open]:not(#modal)')
+  if(sheet) {
+    const alert=sheet.querySelector<HTMLElement>('.dialog-error')??document.createElement('div')
+    alert.className='dialog-error'
+    alert.setAttribute('role','status')
+    alert.textContent=text
+    sheet.prepend(alert)
+    clearTimeout(noticeTimer)
+    noticeTimer=window.setTimeout(()=>alert.remove(),4800)
+    return
+  }
   const box=dialog.open?el('warning'):el('notice')
   box.hidden=false
   box.textContent=text
@@ -49,7 +68,10 @@ function modal(title:string,html:string) {
 function profile() {
   document.body.classList.toggle("playing",!!room?.view)
   const guest=api.guest
-  el('profile').textContent=api.managed?'Profile':guest?'Guest':api.user??'Sign in'
+  el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??'Sign in'
+  el('profile').dataset.do=guest?'login':'account'
+  el('register').hidden=api.managed||!!room?.view||!!(api.user&&!guest)
+  el('save').hidden=!canSave()
   el('profile').hidden=!!room?.view
   el('menu').hidden=!room?.view
 }
@@ -59,7 +81,7 @@ function account(register=false) {
     return modal('Your account','<p>Signed in as <b>'+api.user+'</b>. Worlds are saved on this server after every order.</p><button data-do="logout">Sign out</button>')
   }
   modal(register?'Create account':'Sign in',`
-    ${api.guest?'<p>Guest sessions last 14 days. Register here to keep your current worlds. Signing in to an existing account abandons guest access.</p>':''}
+    ${api.guest?'<p>Guest sessions last 14 days. Register to keep your current games and saves. Signing in to an existing account ends guest access.</p>':''}
     <form id="auth" class="stack" method="post" data-register="${register}">
       <label>Username<input name="user" autocomplete="username" minlength="3" maxlength="24" required pattern="[A-Za-z0-9_\\-]{3,24}"></label>
       <label>Password<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="12" maxlength="128" required></label>
@@ -68,6 +90,48 @@ function account(register=false) {
     </form>
     <button data-do="${register?'login':'register'}">${register?'Use an existing account':'Create account'}</button>`)
 }
+function canSave() {
+  return !api.managed&&room?.status==='active'&&room.players.length===1&&room.view?.me===0
+}
+function saveGame() {
+  if(!canSave()) return
+  const view=room!.view!
+  modal('Save game',`<p>Every order is saved automatically. Keep a named copy of this turn to return to it later.</p>
+    <form class="stack" id="checkpoint">
+    <label>Save name<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${year(view.turn)}"></label>
+    <button class="gold" type="submit">Save this turn</button></form>
+    ${api.guest?'<small>Guest access expires after 14 days. Create an account on this device to keep your worlds and saves.</small><button data-do="register">Create account</button>':''}
+    <button data-do="saves">Load a save</button>`)
+}
+async function saves() {
+  if(!api.user) return account()
+  const entries=await api.saves()
+  modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
+    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${x.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</b><small>${civs[x.civ].name} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
+    <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
+    ${api.guest?'<button data-do="register">Create account to keep my games</button>':''}`)
+}
+function shareLink() {
+  const url=new URL(location.pathname,location.origin)
+  url.hash='join='+room!.code+'&taken='+room!.players.map(p=>p.civ).join(',')
+  return url.href
+}
+function parseInvite(value:string) {
+  const [code,...other]=value.trim().split(/#join=/i).pop()!.split('&')
+  // Only a hint from a link. The server validates current availability at join.
+  taken=(new URLSearchParams(other.join('&')).get('taken')??'').split(',').filter(x=>Object.hasOwn(civs,x)).slice(0,8)
+  if(taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
+  return code.replace(/[^0-9a-f]/gi,'').toUpperCase()
+}
+function soundPanel() {
+  modal('Music and sound',`<button data-do="toggle">${enabled?'Mute all':'Enable audio'}</button>
+    <label>Music<input id="music" type="range" min="0" max="100" value="${Math.round(prefs.music*100)}"></label>
+    <label>Sound effects<input id="effects" type="range" min="0" max="100" value="${Math.round(prefs.effects*100)}"></label>
+    <small>The score changes with each era. Volume settings are saved on this device.</small>`)
+}
+function manageCity(id:number) {
+  openCity(room!.view!,id,cmd=>void run(()=>send(cmd)))
+}
 function help() {
   modal('From Earth to Mars',`
     <h3>10,000 BC</h3><p>Choose your civilization. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three tiles away.</p>
@@ -75,16 +139,19 @@ function help() {
     <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two tiles. Building another improvement replaces the current one. Rest to regain health.</p>
     <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
-    <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The date advances with each turn and there is no turn limit.</p>
-    <h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
+    <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
+    <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
     <p>Keyboard shortcuts include N for the next unit, F to found a city and E to end the turn.</p>`)
 }
 function menu() {
   modal('OpenDynasty',`
     ${room?'<p>World <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
+    ${canSave()?'<button data-do="save">Save game</button>':''}
+    ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
+    ${room?.view?`<button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} tile grid</button>`:''}
     <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
     <button data-do="help">How to play</button>
-    <button data-do="sound">${enabled?'Mute':'Enable'} music and sounds</button>
+    <button data-do="mix">Music and sound settings</button>
     ${room?'<button data-do="leave">Leave this world permanently</button>':''}
     <div class="between"><a href="./source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
     <small>OpenDynasty contributors · AGPL-3.0-only code · CC BY-SA 4.0 art and music</small>`)
@@ -94,21 +161,32 @@ function renderLobby() {
   el('lobby').hidden=false
   el('game').hidden=true
   el('resources').innerHTML=''
-  if(room) waiting(room,api.user!)
-  else lobby(id,mode,rooms,bots,invite)
+  if(room) {waiting(room,api.user!);spin(room.players.find(p=>p.user===api.user)?.civ??id)}
+  else {
+    if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
+    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[])
+  }
 }
-async function home() {
-  dialog.close()
+function clearWorld() {
+  closeCity()
+  document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
   map?.destroy()
   room=null
   map=null
-  history.replaceState(null,'',location.pathname)
+  s={unit:null,tile:0,section:'land',route:false}
+}
+async function home(keepInvite=false) {
+  clearWorld()
+  if(!keepInvite) {
+    invite='';taken=[]
+    history.replaceState(null,'',location.pathname)
+  }
   score.setEra(0)
   rooms=[]
-  mode='solo'
+  mode='solo';bots=3
   renderLobby()
   rooms=await api.list()
-  mode=rooms.length?'resume':'solo'
+  mode=keepInvite?'join':rooms.length?'resume':'solo'
   renderLobby()
   spin(id)
 }
@@ -136,16 +214,18 @@ function renderGame(reset=true) {
   el('details').innerHTML=council(v,s,actions)
   el('details').scrollTop=reset?0:offset
   const open=unitsOf(v).filter(available).length
-  const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated).length
+  const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated)
   el('footer').innerHTML=v.winner!==null?
     '<button data-do="result" class="gold">View outcome</button>':p.eliminated?
     '<button data-do="back">Civilization lost · Worlds</button>':p.ready?
-    '<div class="between"><b>Orders submitted</b><small>Waiting for '+others+'</small></div>':
+    '<div class="between"><b>Orders submitted</b><small>Waiting for '+others.length+' · '+others.map(x=>civs[x.civ].name).join(', ')+'</small></div>':
     `<button data-do="next" ${open?'':'disabled'}>Next unit · ${open}</button><button data-do="end" class="gold">End turn ${icon('next')}</button>`
   const story=p.news.at(-1)
   el('report').innerHTML=story?`<button data-do="log">${icon('log')}<span>${story.text}</span></button>`:''
   el('board').classList.toggle('route',s.route)
   map?.update(v,s.tile,s.unit,legal)
+  refreshCity(v)
+  refreshResearch(v)
 }
 function outcome() {
   const v=room!.view!
@@ -179,6 +259,8 @@ function receive(next:Room,cmd?:Command) {
   if(cmd) s.route=false
   score.setEra(v.self.era)
   if(v.winner!==null&&before?.winner!==v.winner) {
+    closeCity()
+    document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
     outcome()
     if(v.winner===v.me) score.play('victory')
   } else if(!before) score.play('join')
@@ -190,6 +272,10 @@ function receive(next:Room,cmd?:Command) {
     cmd.type==='move'||cmd.type==='goto'?'move':cmd.type==='found'?'found':
     ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
+  if(cmd?.type==='found') {
+    const city=citiesOf(v).find(c=>c.tile===s.tile)
+    if(city) manageCity(city.id)
+  }
 }
 function enter(next:Room) {
   history.replaceState(null,'','#'+next.code)
@@ -208,8 +294,14 @@ async function onTile(tile:number) {
   if(s.route&&s.unit!==null && tile!==s.tile) return send({type:'goto',unit:s.unit,tile})
   if(s.unit!==null&&legal.includes(tile)&&!here.length&&!city)
     return send({type:'move',unit:s.unit,tile})
+  if(city) {
+    select(tile)
+    renderGame()
+    score.play('select')
+    return manageCity(city.id)
+  }
   const index=here.findIndex(x=>x.id===s.unit)
-  const chosen=here[index+1]??(city?null:here[0])
+  const chosen=here[index+1]??here[0]
   select(tile,chosen?.id??null)
   score.play('select')
   renderGame()
@@ -222,12 +314,22 @@ async function run(work:()=>void|Promise<void>) {
     if(error instanceof Failure && error.status===409 && room) {
       try {receive(await api.read(room.code))} catch { /* retain the error and current view */ }
     }
+    if(error instanceof Failure && mode==='join' && !room && error.message.includes('chose that civilization')) {
+      taken=[...new Set([...taken,id])].slice(-8)
+      renderLobby()
+      spin(id)
+    }
     message(error instanceof Failure ? error.message : 'Connection interrupted. Refresh to check the latest saved state.')
   } finally {busy=false}
 }
 async function create() {
   if(!muted) sound(true)
-  if(mode==='join') return enter(await api.join(id,invite))
+  if(mode==='join') {
+    if(!/^[A-F0-9]{8}$/.test(invite)) throw new Failure('Enter the eight-character code or paste the invitation link.',400)
+    if(rooms.some(entry=>entry.code===invite)) throw new Failure('You already have a seat here. Open My games to return. A second player needs their own browser or device.',409)
+    try {return enter(await api.join(id,invite))}
+    finally {profile()}
+  }
   const made=await api.create(id,bots)
   if(mode==='solo') {
     try {return enter(await api.change(made))}
@@ -238,6 +340,18 @@ async function create() {
 async function control(key:string) {
   const v=room?.view
   switch(key) {
+    case 'save':return saveGame()
+    case 'saves':return saves()
+    case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
+    case 'inspect':dialog.close();return inspect(v!,s.unit,()=>map?.refresh())
+    case 'copy':{
+      const link=shareLink()
+      try {await navigator.clipboard.writeText(link);message('Invitation link copied. Wait for your friends to appear here.')}
+      catch {modal('Share this room','<label>Invite link<input readonly id="invite-link"></label>');const box=el('invite-link') as HTMLInputElement;box.value=link;box.select()}
+      return
+    }
+    case 'mix':return soundPanel()
+    case 'toggle':sound(!enabled);return soundPanel()
     case 'create':return create()
     case 'start':return enter(await api.change(room!))
     case 'close':return dialog.close()
@@ -252,7 +366,7 @@ async function control(key:string) {
       if(!room || !confirm('Leave this world permanently? A bot will take your seat. If you are the last human, the server will delete the world.')) return
       await api.leave(room)
       return home()
-    case 'sound':sound(!enabled);if(dialog.open) menu();return
+    case 'sound':sound(!enabled);return
     case 'overview':{
       const button=el('overview')
       const expand=button.getAttribute('aria-expanded')!=='true'
@@ -281,23 +395,49 @@ async function control(key:string) {
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target as HTMLFormElement
+  if(form.id==='checkpoint') {
+    return void run(async()=>{
+      await api.save(room!,String(new FormData(form).get('name')))
+      dialog.close();message('Saved this turn. Find it under My games → Load a save.')
+    })
+  }
+  if(form.id!=='auth') return
   const register=form.dataset.register==='true'
   if(!register&&api.guest&&!confirm('Signing in abandons any guest worlds. Continue?')) return
   void run(async()=>{
     await api.identify(register?'register':'login',Object.fromEntries(new FormData(form)))
     dialog.close()
     if(register&&room) receive(await api.read(room.code))
-    else await home()
+    else await home(mode==='join'&&!room&&!!invite)
   })
 })
 document.addEventListener('input',e=>{
   const input=e.target as HTMLInputElement
-  if(input.id==='code') invite=input.value.replace(/[^0-9a-f]/gi,'').toUpperCase()
+  if(input.id==='code') {
+    const previous=taken.join(',')
+    invite=parseInvite(input.value)
+    if(invite.length===8) input.value=invite
+    if(previous!==taken.join(',')) {
+      renderLobby();spin(id)
+      const field=el('code') as HTMLInputElement
+      field.focus()
+      field.setSelectionRange(field.value.length,field.value.length)
+    }
+  }
+  if(input.id==='music'||input.id==='effects') {
+    const level=input.valueAsNumber/100
+    prefs[input.id]=level
+    writePref(input.id,String(level))
+    if(input.id==='music') score.setMusicVolume(level)
+    else score.setEffectsVolume(level)
+    if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent='Mute all'}
+  }
   if(input.id==='bots') bots=+input.value
 })
 document.addEventListener('click',e=>{
   const button=(e.target as Element).closest('button')
   if(!button||button.disabled||button.type==='submit'&&button.form) return
+  if(button.closest('dialog:not(#modal)')) return
   const d=button.dataset
   if(e.detail>1 && (d.do==='end'||d.action!==undefined)) return
   void run(async()=>{
@@ -307,9 +447,20 @@ document.addEventListener('click',e=>{
       if(mode==='host') bots=0
       if(mode==='solo') bots=3
       if(mode==='resume') rooms=await api.list()
+      if(mode!=='join'&&location.hash.startsWith('#join=')) history.replaceState(null,'',location.pathname)
       return renderLobby()
     }
-    if(d.resume) return enter(await api.read(d.resume))
+    if(d.delete && confirm('Delete this named save? Other worlds will remain unchanged.')) {
+      await api.remove(+d.delete)
+      return saves()
+    }
+    if(d.restore) {
+      if(!muted) sound(true)
+      const next=await api.restore(+d.restore)
+      clearWorld()
+      return enter(next)
+    }
+    if(d.resume) {if(!muted) sound(true);return enter(await api.read(d.resume))}
     if(d.civ) {
       id=d.civ
       document.querySelectorAll<HTMLElement>('[data-civ]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.civ===id)))
@@ -317,20 +468,23 @@ document.addEventListener('click',e=>{
       return
     }
     if(d.action!==undefined) return send(actions[+d.action])
-    if(d.tab) s.section=d.tab as Section
+    if(d.tab) {
+      s.section=d.tab as Section
+      if(s.section==='science') openResearch(room!.view!,choice=>void run(()=>send({type:'research',choice})))
+    }
     else if(d.focus) {dialog.close();select(+d.focus,null,true)}
     else if(d.unit) {
       const u=unitsOf(room!.view!).find(x=>x.id===Number(d.unit))!
       select(u.tile,u.id,true)
     } else if(d.city) {
       const c=citiesOf(room!.view!).find(x=>x.id===Number(d.city))!
-      select(c.tile,null,true)
+      select(c.tile,null,true);manageCity(c.id)
     } else return
     renderGame()
   })
 })
 document.addEventListener('keydown',e=>{
-  if(e.repeat||dialog.open||e.altKey||e.ctrlKey||e.metaKey||!room?.view) return
+  if(e.repeat||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||!room?.view) return
   const key=e.key.toLowerCase()
   if(key==='escape'&&s.route) {s.route=false;renderGame();return}
   if(key==='f'&&s.unit&&room.view.units.some(u=>u.id===s.unit&&u.kind==='settler'))
@@ -349,7 +503,16 @@ window.setInterval(async()=>{
     if(room===old&&!busy) message(error instanceof Failure?error.message:'Connection interrupted. Retrying…')
   } finally {polling=false}
 },1800)
+// Reloaded worlds need a fresh user gesture before the browser permits playback.
+document.addEventListener('pointerdown',e=>{
+  if(room?.view&&!enabled&&!muted&&!(e.target as Element).closest('#sound')) sound(true)
+})
 window.addEventListener('pagehide',event=>{if(!event.persisted) score.dispose()})
+// Same-document navigation only changes the fragment. Re-enter through the
+// normal boot sequence so the list, identity and invitation are refreshed.
+window.addEventListener('hashchange',()=>{
+  if(/^#join=[a-f0-9]{8}(&|$)/i.test(location.hash)) location.reload()
+})
 renderLobby()
 spin(id)
 el('lobby').inert=true
@@ -358,6 +521,17 @@ void run(async()=>{
   profile()
   rooms=await api.list()
   const code=location.hash.slice(1)
+  if(/^join=[a-f0-9]{8}(&|$)/i.test(code)) {
+    invite=parseInvite(location.hash)
+    spin(id)
+    if(rooms.some(entry=>entry.code===invite)) {
+      enter(await api.read(invite))
+      message('You already have a seat. A second player needs a separate browser or device.')
+      return
+    }
+    mode='join'
+    return renderLobby()
+  }
   if(rooms.some(entry=>entry.code===code)) return enter(await api.read(code))
   if(rooms.length) mode='resume'
   renderLobby()

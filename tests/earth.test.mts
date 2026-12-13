@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { civs, projects, techs, year } from '../src/earth/content.ts'
-import { distance, land, neighbors, terrain, WIDTH } from '../src/earth/geography.ts'
+import { coord, distance, land, neighbors, terrain, WIDTH } from '../src/earth/geography.ts'
 import { radius } from '../src/earth/rules.ts'
 import type { Command, Game, Kind } from '../src/earth/types.ts'
 
@@ -25,6 +25,16 @@ function until(g:Game,done:(state:Game)=>boolean,maxRounds=100) {
   return g
 }
 const egypt = () => createGame(['egypt','china'],0)
+
+test('the calendar advances a century per turn across the BC to AD boundary',()=>{
+  assert.equal(year(1),'10,000 BC')
+  assert.equal(year(2),'9,900 BC')
+  assert.equal(year(80),'2,100 BC')
+  assert.equal(year(100),'100 BC')
+  assert.equal(year(101),'1 AD')
+  assert.equal(year(102),'101 AD')
+  assert.equal(year(121),'2,001 AD')
+})
 
 test('each civilization opens on Earth in 10,000 BC with four distinct starting roles',()=>{
   for(const name of Object.keys(civs)) {
@@ -173,6 +183,16 @@ test('rush funding and festivals each spend resources once and resolve at harves
   assert.equal(done.units.filter(u=>u.owner===0 && u.kind==='worker').length,workers+1)
 })
 
+// The new grid puts Athens outside Rome's initial sight. Establish contact
+// overland using normal orders instead of assuming they start as neighbors.
+function meet(g:Game) {
+  const capital=g.cities.find(c=>c.owner===0)!
+  const target=neighbors(capital.tile).find(t=>land(t)&&!g.units.some(u=>u.tile===t))!
+  const scout=unit(g,'explorer',1)
+  const travel=issue(g,{type:'goto',unit:scout.id,tile:target},1)
+  return until(travel,state=>unit(state,'explorer',1).tile===target)
+}
+
 test('players see no distant armies, private orders, settlement queues or enemy stockpiles',()=>{
   const distant=found(found(egypt()),1)
   const own=project(distant,0)
@@ -180,9 +200,8 @@ test('players see no distant armies, private orders, settlement queues or enemy 
   assert.ok(own.cities.every(c=>c.owner===0))
   assert.equal('gold' in own.players[1],false)
   assert.equal('goal' in own.players[1],false)
-  const near=found(createGame(['rome','greece'],0))
-  const queued=issue(near,{type:'build',city:near.cities[0].id,choice:'warrior'})
-  const g=issue(queued,{type:'move',unit:unit(queued,'explorer',1).id,tile:unit(queued,'worker',1).tile},1)
+  const near=meet(found(createGame(['rome','greece'],0)))
+  const g=issue(near,{type:'build',city:near.cities[0].id,choice:'warrior'})
   const visible=project(g,1)
   assert.equal(visible.cities[0].building,'')
   assert.equal(project(g,0).cities[0].building,'warrior')
@@ -194,7 +213,7 @@ test('players see no distant armies, private orders, settlement queues or enemy 
 })
 
 test('diplomacy requires a response and grants or removes bilateral benefits',()=>{
-  const g=found(found(createGame(['rome','greece'],0)),1)
+  const g=meet(found(found(createGame(['rome','greece'],0)),1))
   const offer={type:'diplomacy',player:1,choice:'offer'} as const
   const accept={type:'diplomacy',player:0,choice:'accept'} as const
   const proposed=issue(g,offer)
@@ -219,7 +238,7 @@ test('taking the last city after a clash eliminates its owner and preserves its 
   g=issue(g,{type:'move',unit:scout.id,tile:worker.tile},1)
   g=issue(g,{type:'move',unit:worker.id,tile},1)
   g=issue(g,{type:'goto',unit:warrior.id,tile:scout.tile})
-  g=until(g,s=>unit(s,'warrior').tile===scout.tile,10)
+  g=until(g,s=>unit(s,'warrior').tile===scout.tile,30)
   const enter={type:'move',unit:warrior.id,tile} as const
   assert.throws(()=>issue(g,enter))
   g=issue(g,{type:'diplomacy',player:1,choice:'war'})
@@ -265,4 +284,49 @@ test('a civilization can reach Mars from the initial year through legal commands
   assert.equal(g.winner,0)
   assert.match(g.reason,/Mars/)
   assert.throws(()=>issue(reload(g),end))
+})
+
+test('navigation routes units across the date line, keeping a straight course in open water',()=>{
+  let g=egypt()
+  const u=unit(g,'explorer')
+  const equator=terrain.length/2
+  u.tile=equator+WIDTH-2
+  const target=equator+3
+  assert.throws(()=>issue(g,{type:'goto',unit:u.id,tile:target}),/No route/)
+  g.players[0].techs.push('sailing','navigation')
+  g=issue(g,{type:'goto',unit:u.id,tile:target})
+  assert.equal(unit(g,'explorer').tile,equator+1)
+  assert.equal(unit(g,'explorer').target,target)
+  g=round(round(g))
+  assert.equal(unit(g,'explorer').tile,target)
+  assert.equal(unit(g,'explorer').target,null)
+})
+
+test('Japan can expand on foot across Honshu and sail to its other main islands',()=>{
+  let g=found(createGame(['japan','egypt'],0))
+  g=issue(g,{type:'build',city:g.cities[0].id,choice:'settler'})
+  g=until(g,s=>s.units.some(u=>u.owner===0 && u.kind==='settler'))
+  const target=coord(139.7,35.7)
+  const travel=issue(g,{type:'goto',unit:unit(g,'settler').id,tile:target})
+  g=found(until(travel,s=>unit(s,'settler').tile===target))
+  assert.equal(g.cities.length,2)
+  assert.ok(!g.players[0].techs.includes('sailing'))
+  const scout=unit(g,'explorer')
+  const visit=(tile:number):Command=>({type:'goto',unit:scout.id,tile})
+  const islands=[coord(141,43),coord(134,33.7),coord(130,32)]
+  for(const tile of islands) assert.throws(()=>issue(g,visit(tile)),/No route/)
+  const study=issue(g,{type:'research',choice:'sailing'})
+  const embarked=until(study,s=>s.players[0].techs.includes('sailing'))
+  for(const tile of islands) {
+    const trip=issue(embarked,visit(tile))
+    const arrived=until(trip,s=>unit(s,'explorer').tile===tile,15)
+    assert.equal(unit(arrived,'explorer').target,null)
+  }
+})
+
+test('rival settlement goals do not depend on seat order',()=>{
+  let g=found(createGame(['egypt'],3))
+  for(let turn=0;turn<70;turn++) g=issue(g,end)
+  const counts=g.players.map((_,seat)=>g.cities.filter(c=>c.owner===seat).length)
+  assert.deepEqual(counts,[1,5,5,5])
 })

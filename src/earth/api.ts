@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { MAP_VERSION } from './geography.ts'
 import type { Command, Room, RoomSummary } from './types.ts'
+
+export type Checkpoint={id:number,name:string,civ:string,turn:number,saved:number}
 
 export class Failure extends Error {
   status:number
@@ -13,7 +16,7 @@ export class Server {
   managed=false
   get guest() { return this.user?.startsWith('Guest-') && this.user.length===18 }
   private async request<T>(path:string,body?:object):Promise<T> {
-    const headers:Record<string,string>={Accept:'application/json'}
+    const headers:Record<string,string>={Accept:'application/json','X-OpenDynasty-Map':MAP_VERSION}
     if(this.user) headers['X-OpenDynasty-User']=this.user
     if(body) headers['Content-Type']='application/json'
     const result=await fetch('./api/'+path,{
@@ -42,6 +45,12 @@ export class Server {
     if(!this.user) await this.identify('guest')
     return this.request<Room>('rooms/join',{civ,code})
   }
+  async saves() {
+    return this.user && !this.managed ? (await this.request<{saves:Checkpoint[]}>('checkpoints')).saves : []
+  }
+  save({code,revision}:Room,name:string) {return this.request('checkpoints',{code,revision,name})}
+  restore(id:number) {return this.request<Room>('checkpoints/restore',{id})}
+  remove(id:number) {return this.request('checkpoints/delete',{id})}
   read(code:string) {return this.request<Room>('rooms/'+code)}
   poll(room:Room) {
     return this.request<Room|{unchanged:true}>('rooms/'+room.code+'?since='+room.revision)

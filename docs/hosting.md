@@ -18,18 +18,24 @@ Open [the server](http://127.0.0.1:8080/) using that exact hostname. The main ga
 ### Verify a shared game
 
 1. Open two browser profiles or two different browsers. Two tabs in one profile share the same identity.
-2. Start a guest session or sign in with a separate account in each profile. In the first browser, choose Egypt and create a room. Send its eight-character code privately to the second player.
+2. Start a guest session or sign in with a separate account in each profile. In the first browser, choose Egypt and create a room. Send the link from **Copy invite link** or the eight-character code privately to the second player.
 3. Join from the second profile as China. The host can start once the room has at least two participants including bots. Each room supports eight seats. The host reserves the requested number of bot seats when creating the lobby.
 4. Found a city. Check that the other player sees their own part of Earth. End one player's turn, reload, and confirm the year has not changed. End the other player's turn and verify both browsers reach the next turn.
 5. Stop and restart the server with the same data directory. Each player can resume from their room list. Members can return to their own games without an invite. New participants can join only while the host is assembling the lobby.
 
-Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its save. Closing a tab preserves the seat. A disconnected player can hold up the game until they return.
+Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its automatic save. Named saves remain available. Closing a tab preserves the seat. A disconnected player can hold up the game until they return.
 
 ### Accounts and guests
 
 A guest cookie lasts 14 days. Register a new account during that guest session to retain your seats and continue on another browser. Guest access cannot be recovered after cookie loss, signing out, switching to an existing account or session expiry. For a long-running game, have everyone register before the first turn. Existing accounts sign back in after expiry. There is no email recovery service.
 
 The server checks session membership, turn rules and the expected room revision on each order. It derives the player from the session and constructs a view for that seat. Other players' private campaigns and unseen units stay on the server. An accepted order, any bot moves and the resulting world snapshot commit in a single transaction. If a browser misses the reply and resends the same revision, the server returns HTTP 409. Refresh the world before submitting a fresh order. Clients cannot replace a multiplayer world with an uploaded save.
+
+### Named saves and upgrades
+
+The SQLite host allows 40 named solo saves per player, including guests. Registering a guest preserves these snapshots. Only the owner can list, restore or delete them. The server checks the current room revision, copies the position directly from its database and restores into a new room with the same civilization. Restoring uses one of the 24 active room slots. The managed host supports automatic room saves only.
+
+Requests for individual rooms and room orders include `X-OpenDynasty-Map: 720x360`. HTTP 412 means the client needs a reload after the map upgrade. A previous browser tab cannot submit a destination expressed in the old grid. See [the migration notes](geography.md) for the conversion rules.
 
 ## Settings
 

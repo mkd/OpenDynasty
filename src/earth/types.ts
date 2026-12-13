@@ -20,7 +20,7 @@ export type Empire = Leader & {
   policyTurn:number
 }
 export type Game = {
-  version:1, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
+  version:2, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
   improvements:Record<number,Improvement>, relations:string[][], nextId:number
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}

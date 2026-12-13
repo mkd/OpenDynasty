@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Preferences only. Accounts, credentials and worlds never go into local storage.
+export function readPref(key:string) {
+  try {return localStorage.getItem('od.'+key)} catch {return null}
+}
+export function writePref(key:string,value:string) {
+  try {localStorage.setItem('od.'+key,value)} catch { /* private browsing */ }
+}
+export const formations=['vanguard','company','column'] as const
+const choice=readPref('formation')
+export const prefs={
+  formation:formations.find(id=>id===choice)??'vanguard',
+  grid:readPref('grid')==='true',
+  music:Math.min(1,Math.max(0,Number(readPref('music')??.75))),
+  effects:Math.min(1,Math.max(0,Number(readPref('effects')??.8))),
+}

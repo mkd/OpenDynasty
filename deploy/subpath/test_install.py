@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
+from contextlib import closing
 from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -41,11 +45,15 @@ class InstallerTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 install.mounted_file([{**mount, 'Type': 'volume'}])
 
-    def simulate(self, fail=False):
+    def simulate(self, fail=False, snapshot=None):
         mounts = [{'Destination': install.CADDY, 'Source': str(self.config), 'Type': 'bind'}]
         self.commands = []
-        def run(*args):
+        def run(*args, **options):
             self.commands.append(args)
+            if isinstance(args[0], Path) and args[1] == 'exec':
+                self.assertEqual(args[2:5], ('-T', 'game', 'node'))
+                self.assertIsNotNone(snapshot)
+                snapshot(args[4:], options)
             return self.config.read_bytes() if 'cat' in args else b''
         with patch.object(install, 'ROOT', self.root), \
              patch.object(install, 'inspect', side_effect=[{'web': {}}, mounts]), \
@@ -71,6 +79,62 @@ class InstallerTest(unittest.TestCase):
         self.assertFalse((self.root / 'current').exists())
         self.assertEqual(self.commands[-1], (self.release, 'down'))
         self.assertEqual(self.commands.count(('reload',)), 2)
+
+    def previous_release(self):
+        previous = self.root / 'releases' / 'release.old'
+        previous.mkdir()
+        (self.root / 'current').symlink_to(previous)
+        self.config.write_text(install.insert_route(self.original.decode(), 'example.com'))
+        return previous
+
+    @unittest.skipUnless(shutil.which('node'), 'Snapshot test requires the project Node runtime')
+    def test_upgrade_snapshots_live_database_before_start(self):
+        previous = self.previous_release()
+        volume = self.root / 'test volume'
+        volume.mkdir()
+        database = volume / 'campaigns.sqlite'
+        backup = self.root / 'backups/release.new.campaigns.sqlite'
+
+        # Substitute a local Node process for "docker compose exec". Keep a
+        # connection open so the new row is in the WAL during the snapshot.
+        def local_node(command, options):
+            subprocess.run(command, env=dict(os.environ, OD_DATA_DIR=str(volume)), check=True, **options)
+
+        with closing(sqlite3.connect(database)) as db:
+            db.execute('PRAGMA journal_mode = WAL')
+            db.execute('CREATE TABLE players(user TEXT, campaign BLOB)')
+            value = bytes(range(256)) * 1024
+            db.execute('INSERT INTO players VALUES (?, ?)', ('Player1', value))
+            db.commit()
+            self.simulate(snapshot=local_node)
+            db.execute('DELETE FROM players')
+            db.commit()
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(backup.parent.stat().st_mode & 0o777, 0o700)
+        self.assertEqual(list(volume.glob('.upgrade-*')), [])
+        self.assertEqual(list(backup.parent.glob('.snapshot-*')), [])
+        with closing(sqlite3.connect(backup)) as saved:
+            self.assertEqual(saved.execute('SELECT * FROM players').fetchall(), [('Player1', value)])
+        actions = [(args[0], args[1]) for args in self.commands if isinstance(args[0], Path)]
+        self.assertEqual(actions[-3:], [(self.release, 'build'), (previous, 'exec'), (self.release, 'up')])
+
+    def test_bad_snapshot_never_replaces_running_game(self):
+        previous = self.previous_release()
+        config = self.config.read_bytes()
+        for data in [b'', b'not a database', None]:
+            def failed_snapshot(command, options):
+                if data is None:
+                    raise subprocess.TimeoutExpired(command, options['timeout'])
+                options['stdout'].write(data)
+
+            with self.subTest(data=data), self.assertRaises((RuntimeError, sqlite3.DatabaseError, subprocess.TimeoutExpired)):
+                self.simulate(snapshot=failed_snapshot)
+            self.assertFalse(any('up' in args or 'down' in args for args in self.commands))
+            self.assertEqual((self.root / 'current').resolve(), previous)
+            self.assertEqual(self.config.read_bytes(), config)
+            caddy_backup = self.root / 'backups/release.new.Caddyfile'
+            self.assertEqual(list(caddy_backup.parent.iterdir()), [caddy_backup])
+            caddy_backup.unlink()
 
 
 if __name__ == '__main__':

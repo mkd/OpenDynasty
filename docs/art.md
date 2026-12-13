@@ -19,7 +19,7 @@ The art gallery’s controls and crest are original inline SVG in `atlas.html`. 
 
 ## Campaign artwork
 
-The selection screen uses Living Antiquity as a backdrop. The globe projects the same tiles as the game. The playable landscape draws from the [geography model](geography.md), textured terrain in [paint.ts](../src/earth/paint.ts), and original city and unit designs in [pieces.ts](../src/earth/pieces.ts). The crest and interface glyphs are editable SVG in [index.html](../index.html) and [icons.ts](../src/earth/icons.ts). The [score and effects](audio.md) are synthesized from original compositions.
+The selection screen uses Living Antiquity as a backdrop. The globe projects the same tiles as the game. The playable landscape draws from the [geography model](geography.md), [procedural relief](../src/earth/relief.ts), [river channels](../src/earth/channels.ts), [wind and vegetation](../src/earth/woodland.ts) and [water lighting](../src/earth/paint.ts). A [depth-buffered software renderer](../src/earth/modelmesh.ts) draws [articulated figures](../src/earth/people.ts), [mounts, wagons and ships](../src/earth/transport.ts) and [settlements](../src/earth/settlement.ts). The terrain uses a fixed camera with shaded relief. You can rotate an individual formation in **3D view**. The crest and interface glyphs are editable SVG in [index.html](../index.html) and [icons.ts](../src/earth/icons.ts). The [score and effects](audio.md) are synthesized from original compositions.
 
 The provisional city silhouettes follow the founder across conquests. Colors and labels track the current owner. The Merchant Quay image remains a reference for future port artwork. Each family still requires comparison of three options before production.
 

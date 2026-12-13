@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, governments, production, religions, techs } from './content.ts'
-import { neighbors, terrain } from './geography.ts'
+import { directStep, distance, neighbors, terrain } from './geography.ts'
 import { availableMoves, buildError, currentBuild, growth, improveError, moveCost, passable, siteError, strength } from './rules.ts'
 import { check, news, observe, visible } from './state.ts'
 import type { Command, Game, Improvement, Unit } from './types.ts'
@@ -49,26 +49,48 @@ function enter(g:Game,u:Unit,tile:number) {
   observe(g,me)
 }
 
-// Breadth first paths wrap at the date line. Do not route around unseen opponents.
+// A* with integer buckets. The wrapped eight-way distance never overestimates
+// the number of steps. Every neighbor's estimate is at least the current one,
+// so a short route does not need a queue or cost array the size of Earth.
 export function stepToward(g:Game,u:Unit,destination:number) {
   const p=g.players[u.owner]
   const seen=visible(g,u.owner)
   const blocked=new Set([...g.units,...g.cities].filter(x=>x.owner!==u.owner&&seen.has(x.tile)).map(x=>x.tile))
-  const queue=[u.tile], first=new Map<number,number>([[u.tile,u.tile]])
-  for(let k=0;k<queue.length;k++) {
-    for(const next of neighbors(queue[k])) {
-      if(first.has(next)||!passable(next,p)||blocked.has(next)) continue
-      const step=k===0?next:first.get(queue[k])!
-      if(next===destination) return step
-      first.set(next,step)
-      queue.push(next)
+  if(u.tile===destination || blocked.has(destination) || !passable(destination,p)) return -1
+  const queue:number[][]=[]
+  const start=distance(u.tile,destination)
+  queue[start]=[u.tile]
+  const best=new Map([[u.tile,{steps:0,first:-1}]])
+  for(let estimate=start;estimate<queue.length;estimate++) {
+    const bucket=queue[estimate]
+    while(bucket?.length) {
+      const tile=bucket.pop()!
+      const here=best.get(tile)!
+      if(tile===destination) return here.first
+      if(here.steps+distance(tile,destination)!==estimate) continue // superseded route
+      const steps=here.steps+1
+      // Prefer a straight course among equally short alternatives. Buckets
+      // pop in reverse order, so put the direct step at the end.
+      const adjacent=neighbors(tile)
+      const direct=directStep(tile,destination)
+      const index=adjacent.indexOf(direct)
+      adjacent[index]=adjacent[adjacent.length-1]
+      adjacent[adjacent.length-1]=direct
+      for(const next of adjacent) {
+        if((best.get(next)?.steps??Infinity)<=steps || blocked.has(next) || !passable(next,p)) continue
+        best.set(next,{steps,first:here.steps===0?next:here.first})
+        const score=steps+distance(next,destination)
+        const candidates=queue[score]??=[]
+        candidates.push(next)
+      }
     }
   }
   return -1
 }
-export function march(g:Game,u:Unit) {
+export function march(g:Game,u:Unit,first?:number) {
   while(u.moves>0 && u.target!==null) {
-    const step=stepToward(g,u,u.target)
+    const step=first??stepToward(g,u,u.target)
+    first=undefined
     if(step<0) {
       news(g,u.owner,'Route blocked. Choose a new destination.',u.tile)
       u.target=null
@@ -180,9 +202,10 @@ export function order(g:Game,me:number,c:Command) {
       if(c.type==='improve') return improve(g,u,c.choice)
       check('tile' in c && Number.isInteger(c.tile) && c.tile>=0 && c.tile<terrain.length && c.tile!==u.tile,'Choose a different tile on Earth.')
       if(c.type==='move') return enter(g,u,c.tile)
-      check(passable(c.tile,p)&&stepToward(g,u,c.tile)!==-1,'No route yet. Research sailing or choose another tile.')
+      const step=stepToward(g,u,c.tile)
+      check(step!==-1,'No route yet. Research sailing or choose another tile.')
       u.target=c.tile
-      march(g,u)
+      march(g,u,step)
       return
     }
     default: throw new Error('Unknown order.')

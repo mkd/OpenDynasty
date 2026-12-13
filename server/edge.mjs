@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private hosting only. The upstream identity gateway must replace any
 // client-supplied identity header and reject anonymous traffic.
+import { WIDTH, HEIGHT, MAP_VERSION } from '../src/earth/geography.ts'
+import { migrateGame } from '../src/earth/migration.ts'
 import { civs } from '../src/earth/content.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
@@ -17,6 +19,37 @@ class Failure extends Error {
 
 function check(ok, status, message) {
   if (!ok) throw new Failure(status, message)
+}
+
+// One old explored tile expands to sixteen. Keep large fog-of-war sets compact
+// in the managed database while preserving the normal array on the wire.
+function packWorld(state) {
+  if (!state.game) return JSON.stringify(state)
+  const players = state.game.players.map(p => {
+    if (p.explored.length < 8192) return p
+    const bits = new Uint8Array(Math.ceil(WIDTH * HEIGHT / 8))
+    for (const tile of p.explored) bits[tile >> 3] |= 1 << (tile & 7)
+    return { ...p, explored: btoa(String.fromCharCode(...bits)) }
+  })
+  return JSON.stringify({ ...state, game: { ...state.game, players } })
+}
+
+function readWorld(raw) {
+  const state = JSON.parse(raw)
+  check(state.format === 1 && (!state.game || [1, 2].includes(state.game.version)), 409, 'This world needs a rules migration.')
+  if (!state.game) return state
+  for (const p of state.game.players) {
+    if (typeof p.explored !== 'string') continue
+    const bits = atob(p.explored)
+    p.explored = []
+    for (let i = 0; i < bits.length; i++) {
+      const flags = bits.charCodeAt(i)
+      if (!flags) continue
+      for (let b = 0; b < 8; b++) if (flags & (1 << b)) p.explored.push(8 * i + b)
+    }
+  }
+  state.game = migrateGame(state.game)
+  return state
 }
 
 async function identity(request) {
@@ -81,6 +114,8 @@ async function dispatch(request, db) {
   const read = request.method === 'GET'
   if (read && path === '/api/session') return { user, managed: true }
   if (read && path === '/api/rooms') return list(db, user)
+  if (path.startsWith('/api/rooms/'))
+    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'Earth has expanded. Reload this page before continuing.')
   let body
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
@@ -111,8 +146,7 @@ async function dispatch(request, db) {
   check(joining || member, 404, 'Room unavailable.')
   const revision = row.revision
   if (read && since === String(revision)) return { unchanged: true, revision }
-  const state = JSON.parse(row.state)
-  check(state.format === 1, 409, 'This world needs a rules migration.')
+  const state = readWorld(row.state)
   if (read || (joining && member)) return describe(code, revision, members, state, member.seat)
   if (!joining) check(body.revision === revision, 409, conflict)
   const leaving = path === '/api/rooms/leave'
@@ -159,7 +193,7 @@ async function dispatch(request, db) {
   // writer may have won since the read, in which case discard our simulation.
   const updated = await db.prepare(`UPDATE worlds SET revision = revision + 1,
     members = ?, state = ?, updated = ? WHERE code = ? AND revision = ?`)
-    .bind(JSON.stringify(members), JSON.stringify(state), Date.now(), code, revision).run()
+    .bind(JSON.stringify(members), packWorld(state), Date.now(), code, revision).run()
   check(updated.meta.changes === 1, 409, conflict)
   return leaving ? { left: true } : describe(code, revision + 1, members, state, member.seat)
 }

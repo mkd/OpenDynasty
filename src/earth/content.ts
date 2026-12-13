@@ -17,7 +17,7 @@ export const civs:Record<string,Civ> = {
   greece:civ('Greece','Attica',23,38,'#8dcfff','stone','science','Athens|Corinth|Sparta|Argos|Thebes|Delphi'),
   persia:civ('Persia','Iranian Plateau',53,30,'#b7b0fd','stone','gold','Pasargadae|Persepolis|Susa|Ecbatana|Istakhr|Ray'),
   mali:civ('Mali','Upper Niger',-8,13,'#e3ce83','adobe','gold','Niani|Gao|Timbuktu|Djenné|Koumbi|Ségou'),
-  japan:civ('Japan','Honshu',136,35,'#ffb0ca','tile','production','Kyoto|Nara|Osaka|Kamakura|Edo|Nagoya'),
+  japan:civ('Japan','Honshu',135.76,35.01,'#ffb0ca','tile','production','Kyoto|Nara|Osaka|Kamakura|Edo|Nagoya'),
   inca:civ('Inca','Central Andes',-72,-13.5,'#c8d55f','step','food','Cusco|Pisac|Ollantaytambo|Quito|Vilcashuamán|Cajamarca'),
   norse:civ('Norse','Southern Scandinavia',11,59.5,'#86dfe7','timber','production','Kaupang|Birka|Hedeby|Ribe|Bergen|Trondheim'),
   haudenosaunee:civ('Haudenosaunee','Great Lakes',-76,43,'#c6a9ee','timber','food','Onondaga|Kanienke|Oneida|Cayuga|Ganondagan'),
@@ -107,12 +107,10 @@ export function nextTech(goal:string,known:string[]):string {
   }
   return goal
 }
+export const YEARS_PER_TURN=100
 export function year(turn:number) {
-  let n=turn-1, date=-10000
-  for (const [length,step] of [[20,300],[20,170],[20,85],[20,30],[20,10],[20,5],[20,2]]) {
-    date+=Math.min(n,length)*step
-    n=Math.max(0,n-length)
-  }
-  date+=2*n
-  return (Math.abs(date)||1).toLocaleString('en-US')+(date<0?' BC':' AD')
+  const elapsed=(turn-1)*YEARS_PER_TURN
+  // Counting forward from 1 BC goes directly to 1 AD.
+  const date=elapsed<10000 ? elapsed-10000 : elapsed-10000+1
+  return Math.abs(date).toLocaleString('en-US')+(date<0?' BC':' AD')
 }

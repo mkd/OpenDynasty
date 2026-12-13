@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { RequestError } from './store.mjs'
+import { migrateGame } from '../src/earth/migration.ts'
+
+// Called within the room transaction. Never accept game state from a browser.
+// Snapshots outlive the source room and follow a guest's account upgrade.
+export function openCheckpoints(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS checkpoints (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user TEXT NOT NULL REFERENCES players(user) ON UPDATE CASCADE,
+    name TEXT NOT NULL, civ TEXT NOT NULL, turn INTEGER NOT NULL,
+    saved INTEGER NOT NULL, game TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX IF NOT EXISTS saved_worlds ON checkpoints(user, id DESC);`)
+  const list = db.prepare('SELECT id,name,civ,turn,saved FROM checkpoints WHERE user=? ORDER BY id DESC')
+  const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game) VALUES(?,?,?,?,?,?)')
+  const fetch = db.prepare('SELECT civ,game FROM checkpoints WHERE user=? AND id=?')
+  const remove = db.prepare('DELETE FROM checkpoints WHERE user=? AND id=?')
+  return (method, path, user, body, {create, readGame, write, response}) => {
+    if (method === 'GET' && path === '/api/checkpoints') return { saves: list.all(user) }
+    if (method !== 'POST') throw new RequestError(404, 'Unknown save operation.')
+    if (path === '/api/checkpoints') {
+      const {code, revision} = body
+      const name = typeof body.name === 'string' ? body.name.trim() : ''
+      if (!name || name.length > 48 || /[\p{Cc}<>]/u.test(name))
+        throw new RequestError(400, 'Enter a save name of up to 48 characters without angle brackets.')
+      if (typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code))
+        throw new RequestError(400, 'Invalid world code.')
+      const room = db.prepare(`SELECT revision,status FROM rooms WHERE code=? AND host=?
+        AND (SELECT count(*) FROM seats WHERE code=rooms.code)=1`).get(code,user)
+      if (!room || room.status !== 'active')
+        throw new RequestError(404, 'Choose an active solo game to save.')
+      if (revision !== room.revision) throw new RequestError(409, 'This world changed. Save again.')
+      if (list.all(user).length >= 40) throw new RequestError(409, 'Delete an older save to free a slot.')
+      const game = readGame(code)
+      if (game.players[0].bot || game.players.slice(1).some(p => !p.bot))
+        throw new RequestError(409, 'Shared worlds save automatically.')
+      const result = insert.run(user, name, game.players[0].civ, game.turn, Date.now(), JSON.stringify(game))
+      return {id: result.lastInsertRowid}
+    }
+    const {id} = body
+    if (!Number.isSafeInteger(id) || id < 1) throw new RequestError(400, 'Invalid save.')
+    const row = fetch.get(user, id)
+    if (!row) throw new RequestError(404, 'Save unavailable.')
+    if (path === '/api/checkpoints/delete') {
+      remove.run(user, id)
+      return {deleted: true}
+    }
+    if (path === '/api/checkpoints/restore') {
+      const game = migrateGame(JSON.parse(row.game))
+      const copy = create(user, {civ: row.civ, bots: game.players.length - 1})
+      write(copy, game)
+      return response(copy.code, user, game)
+    }
+    throw new RequestError(404, 'Unknown save operation.')
+  }
+}

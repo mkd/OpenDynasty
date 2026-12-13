@@ -88,7 +88,7 @@ dedicated domain block, and an existing user-defined Docker network shared
 with the proxy. The game has no published host ports. Guests and account
 registration are enabled. All applications on this origin must be trusted.
 
-The target needs Python 3, GNU coreutils, curl, Docker with Compose v2 and a working Caddy
+The target needs Python 3 with SQLite 3.37 or newer, GNU coreutils, curl, Docker with Compose v2 and a working Caddy
 admin endpoint inside the container. Run the package script from a clean Git
 checkout on a Mac after `npm ci`. Substitute the SSH destination, domain and
 network. If Caddy has exactly one custom network, `auto` selects it.
@@ -107,7 +107,11 @@ If the transfer times out, check connectivity and rerun the launcher. An
 incomplete archive cannot pass the digest check or start the installer.
 The server stores releases under `/opt/opendynasty/releases`, with a
 `current` symlink and a separate `backups` directory for private Caddyfile
-snapshots. The launcher checks the game container's health before reloading
+snapshots. On upgrades the previous container also produces a consistent
+SQLite snapshot. The installer stores it as
+`/opt/opendynasty/backups/<release>.campaigns.sqlite`, checks its integrity
+and confirms the players table exists before switching containers. A backup
+failure halts the upgrade. The launcher checks the game container's health before reloading
 Caddy. It checks the homepage, redirect, browser bundle, API and source link.
 A failed check restores the old configuration and previous game service.
 A failed first install preserves the world volume. The final public check
@@ -115,5 +119,9 @@ runs from the Mac. It does not roll back a working server if the Mac loses
 connectivity.
 
 Run `docker compose` from `/opt/opendynasty/current` for operations. The
-database resides in `opendynasty-subpath_world`. Back up this volume before
-upgrading a live game. Avoid deleting it when stopping containers.
+database resides in `opendynasty-subpath_world`. Keep regular off-server backups
+and monitor free space. Retain the previous snapshot when rolling back across
+a map change. The service rollback does not replace live data. New orders
+can upgrade individual games to a format older builds cannot read. Restoring
+a database snapshot would discard subsequent orders, so review that choice
+with players first. Avoid deleting the volume when stopping containers.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Orthographic projection of the same tile data used by the game. The pin is
 // the center of the selected civilization's actual starting tile.
-import { terrain, WIDTH, HEIGHT } from './geography.ts'
+import { terrain, coord, coordinates } from './geography.ts'
 import { origin } from './state.ts'
 const colors={
   coast:[46,144,157],ocean:[18,76,105],plains:[205,177,106],forest:[92,139,92],
@@ -23,12 +23,12 @@ export function globe(canvas:HTMLCanvasElement) {
       const z=Math.sqrt(z2)
       const longitude=lon+Math.atan2(u,z*cos-v*sin)
       const latitude=Math.asin(v*cos+z*sin)
-      const a=((longitude/radians+540)%360)/2,b=(90-latitude/radians)/2
-      const tile=Math.min(HEIGHT-1,Math.floor(b))*WIDTH+Math.floor(a)
+      const a=longitude/radians, b=latitude/radians
+      const tile=coord(a,b)
       const rgb=colors[terrain[tile]]
       const light=.27+.9*Math.max(0,.82*z-.6*u+.43*v)
       const edge=80*Math.pow(1-z,3)
-      const lines=(a%10<.085||b%10<.085)?14:0
+      const lines=(Math.abs(a%20)<.17||Math.abs((90-b)%20)<.17)?14:0
       const texture=((Math.imul(i,19777)>>>5)%17)-8
       data[i]=rgb[0]*light+edge*.6+lines+texture
       data[i+1]=rgb[1]*light+edge+lines+texture
@@ -39,8 +39,9 @@ export function globe(canvas:HTMLCanvasElement) {
   }
   let lon=0,lat=0,frame=0,first=true
   return (name:string)=>{
-    const start=origin(name)
-    const x=(start%WIDTH*2-179)*radians,y=(89-Math.floor(start/WIDTH)*2)*radians
+    const center=coordinates(origin(name))
+    const x=center.lon*radians,y=center.lat*radians
+    if(!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
     const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))
     const begin=performance.now()
     const instant=first || matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -52,7 +53,7 @@ export function globe(canvas:HTMLCanvasElement) {
       lon=fromX+dx*t
       lat=fromY+(y-fromY)*t
       draw(lon,lat)
-      if(n<1) frame=requestAnimationFrame(spin)
+      frame=n<1?requestAnimationFrame(spin):0
     }
     spin(begin)
   }

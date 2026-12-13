@@ -2,10 +2,12 @@
 import { randomBytes } from 'node:crypto'
 import { civs } from '../src/earth/content.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { migrateGame } from '../src/earth/migration.ts'
+import { openCheckpoints } from './checkpoints.mjs'
 import { RequestError } from './store.mjs'
 
 const seats = 8
-const version = 1
+const roomFormat = 1 // Independent of the tile grid version inside each game.
 
 function codeOf(code) {
   if (typeof code !== 'string' || !/^[0-9a-f]{8}$/i.test(code.trim()))
@@ -52,6 +54,7 @@ export function openRooms(db) {
     END;
   `)
 
+  const checkpoints = openCheckpoints(db)
   const roomFields = 'rooms.code, host, bots, revision, status, turn'
   const list = db.prepare(`SELECT ${roomFields} FROM rooms JOIN seats USING (code)
     WHERE user = ? ORDER BY updated DESC, rooms.code`)
@@ -72,8 +75,11 @@ export function openRooms(db) {
   }
   function readGame(code) {
     const row = load.get(code)
-    if (row.format !== version) throw new RequestError(409, 'This world needs a rules migration.')
-    return row.game === null ? null : JSON.parse(row.game)
+    if (row.format !== roomFormat) throw new RequestError(409, 'This world needs a rules migration.')
+    if (row.game === null) return null
+    const game = JSON.parse(row.game)
+    if (game.version !== 1 && game.version !== 2) throw new RequestError(409, 'This world needs a rules migration.')
+    return migrateGame(game)
   }
   function write(meta, game) {
     const status = !game ? 'lobby' : game.winner === null ? 'active' : 'finished'
@@ -92,7 +98,7 @@ export function openRooms(db) {
     let code
     do { code = randomBytes(4).toString('hex').toUpperCase() } while (find.get(code))
     db.prepare('INSERT INTO rooms (code, host, bots, format, updated) VALUES (?, ?, ?, ?, ?)')
-      .run(code, user, bots, version, Date.now())
+      .run(code, user, bots, roomFormat, Date.now())
     addSeat.run(code, user, civilization(civ), 0)
     return response(code, user, null)
   }
@@ -131,6 +137,7 @@ export function openRooms(db) {
   }
 
   function dispatch(method, path, user, body, since) {
+    if (path.startsWith('/api/checkpoints')) return checkpoints(method, path, user, body, { create, readGame, write, response })
     if (method === 'GET' && path === '/api/rooms') return { rooms: list.all(user).map(summarize) }
     if (method === 'POST' && path === '/api/rooms') return create(user, body)
     const read = method === 'GET' && /^\/api\/rooms\/[^/]+$/.test(path)

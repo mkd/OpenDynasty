@@ -26,7 +26,7 @@ function server() {
   }
   const base='https://earth.example'
   const call=async (name:string,path:string,body?:object,user?:string)=>{
-    const headers=new Headers({origin:base,'Content-Type':'application/json'})
+    const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':'720x360'})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
     const result=await serve(new Request(base+'/api/'+path,{
@@ -95,4 +95,35 @@ test('managed solo guest cannot impersonate another seat and bots resolve after 
   assert.equal(second.data.view.turn,2)
   assert.equal(second.data.view.players.length,4)
   assert.ok(second.data.view.self.science>0)
+})
+
+test('managed saved worlds expand old exploration and keep dense maps compact across reconnects',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('map-migration')
+  const created=await host('',{civ:'egypt',bots:1})
+  const {code,revision}=created.data
+  const room=await host('/start',{code,revision})
+  const snapshot=()=>JSON.parse(db.prepare('SELECT state FROM worlds WHERE code=?').get(code)!.state as string)
+  const state=snapshot()
+  state.game.version=1
+  for(const p of state.game.players) {
+    p.explored=Array.from({length:1000},(_,i)=>i)
+    p.news=[]
+  }
+  for(const u of state.game.units) u.tile=(u.owner===0?30:27)*180+105+u.id%4
+  db.prepare('UPDATE worlds SET state=? WHERE code=?').run(JSON.stringify(state),code)
+  const read=await host('/'+code)
+  assert.equal(read.status,200)
+  assert.equal(snapshot().game.version,1)
+  assert.ok(read.data.view.explored.length>=16000)
+  const command=await host('/command',{code,revision:room.data.revision,command:{type:'found',unit:1}})
+  assert.equal(command.status,200)
+  const stored=snapshot()
+  assert.equal(stored.game.version,2)
+  assert.equal(typeof stored.game.players[0].explored,'string')
+  assert.ok(stored.game.players[0].explored.length<45000)
+  const resumed=await host('/'+code)
+  assert.deepEqual(new Set(resumed.data.view.explored),new Set(command.data.view.explored))
+  assert.deepEqual(resumed.data.view.cities,command.data.view.cities)
 })

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, nextTech } from './content.ts'
-import { WIDTH, coord, land, neighbors, terrain, distance } from './geography.ts'
+import { WIDTH, coord, land, nearestTile, neighbors, terrain, distance } from './geography.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import type { Game, Empire, Kind, Leader, Unit, View, Yield } from './types.ts'
 
@@ -31,11 +31,25 @@ export function visible(g:Game,owner:number) {
   for(const c of g.cities) if(c.owner===owner) reveal(c.tile,3)
   return seen
 }
+// Exploration only appends during one command. Reuse its lookup across
+// automated moves without storing duplicate indexes in saves or views.
+const memories=new WeakMap<number[],Set<number>>()
+export function exploredTiles(p:Empire) {
+  let memory=memories.get(p.explored)
+  if(!memory) {
+    memory=new Set(p.explored)
+    memories.set(p.explored,memory)
+  }
+  return memory
+}
 export function observe(g:Game,owner:number) {
   const p=g.players[owner]
   const sight=visible(g,owner)
-  const memory=new Set(p.explored)
-  for(const i of sight) if(!memory.has(i)) p.explored.push(i)
+  const memory=exploredTiles(p)
+  for(const i of sight) if(!memory.has(i)) {
+    memory.add(i)
+    p.explored.push(i)
+  }
   for(const position of [...g.units,...g.cities]) {
     const other=position.owner
     if(other===owner||!sight.has(position.tile)||p.contacts.includes(other)) continue
@@ -47,8 +61,7 @@ export function observe(g:Game,owner:number) {
 }
 export function origin(civ:string) {
   const location=civs[civ], center=coord(location.lon,location.lat)
-  return radius(center,4).filter(i=>land(i)&&terrain[i]!=='mountains')
-    .sort((a,b)=>distance(a,center)-distance(b,center))[0]
+  return nearestTile(center,i=>land(i)&&terrain[i]!=='mountains')
 }
 export function createGame(humans:string[],bots:number):Game {
   const count=humans.length+bots
@@ -63,7 +76,7 @@ export function createGame(humans:string[],bots:number):Game {
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:1,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   const starts=names.map(origin)
   names.forEach((name,i)=>{

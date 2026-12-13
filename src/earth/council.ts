@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, eras, governments, nextTech, production, projects, religions, techs, year } from './content.ts'
-import { terrain, rivers, WIDTH } from './geography.ts'
+import { terrain, rivers, coordinates } from './geography.ts'
 import { icon } from './icons.ts'
-import { buildError, cost, currentBuild, growth, improveError, movement, siteError, strength } from './rules.ts'
+import { growthLabel } from './pieces.ts'
+import { cost, currentBuild, growth, improveError, movement, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { City, Command, Unit, View, Yield } from './types.ts'
 
@@ -17,7 +18,7 @@ const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h
 const bar=(now:number,max:number)=>`<div class="rail"><i style="width:${Math.min(100,100*now/max)}%"></i></div>`
 const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(rivers.includes(i)?' · River':'')
 const tilePosition=(i:number)=>{
-  const lat=89-2*Math.floor(i/WIDTH),lon=i%WIDTH*2-179
+  const {lon,lat}=coordinates(i)
   return Math.abs(lat)+'°'+(lat>=0?'N':'S')+' '+Math.abs(lon)+'°'+(lon>=0?'E':'W')
 }
 const rise=(value:number)=>value>0?'+'+value:String(value)
@@ -66,14 +67,8 @@ export function council(v:View,s:Selection,actions:Command[]) {
     return heading(p.techs.length+' of '+Object.keys(techs).length+' discovered','Research goal')+
       (now?`<p>Working toward <b>${techs[p.goal].name}</b>. Your scholars learn prerequisites automatically.</p>
       <div class="highlight"><div><b>${techs[now].name}</b> · ${eta?eta+(eta===1?' turn':' turns'):'Found a city'}</div><small>${techs[now].effect}</small>${plan}</div>`:'<p>Build your space projects to reach Mars.</p>')+
-      eras.map((name,i)=>{
-        const ids=Object.keys(techs).filter(key=>techs[key].era===i&&!p.techs.includes(key))
-        return ids.length?'<h3>'+name+'</h3>'+ids.map(id=>{
-          const t=techs[id]
-          const pending=t.requires.filter(r=>!p.techs.includes(r))
-          return act({type:'research',choice:id},t.name+' · '+cost(id),t.effect+(pending.length?' Requires '+pending.map(key=>techs[key].name).join(', ')+'.':''),p.goal===id?'Selected':'')
-        }).join(''):''
-      }).join('')+(p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
+      '<button class="gold" data-tab="science">Open research tree</button>'+
+      (p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
   }
   function domestic() {
     return heading('Politics & belief',governments[p.government].name)+
@@ -112,21 +107,11 @@ export function council(v:View,s:Selection,actions:Command[]) {
       '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+year(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${b?.name??'Research'}</b><small>${c.building==='governor'?'Governor':'Your order'}</small></div>
       ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+(target==='settler'&&c.population===1?'Needs 2 population':Math.max(1,Math.ceil((b.cost-c.production)/y.production))+' turns')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
-      (b&&b.category!=='project'&&c.production<b.cost?act({type:'rush',city:c.id},'Fund completion · '+3*(b.cost-c.production)+' gold','Finish at the next harvest.',p.gold<3*(b.cost-c.production)?'Insufficient gold':''):'')+
-      (p.religion?act({type:'festival',city:c.id},'Hold festival · 40 faith','Grow next turn.',p.faith<40?'Insufficient faith':c.population>=cap||c.food>=growth(c)?'Already full':''):'')+
-      '<h3>Production</h3>'+
-      (c.building!=='governor'?act({type:'build',city:c.id,choice:'governor'},'Return to governor','Build available infrastructure, then research.'):'')+
-      [...projects,...Object.keys(production).filter(key=>!projects.includes(key))].map(id=>{
-        const item=production[id]
-        const error=buildError(c,id,p,v.cities)
-        if(error && (item.category!=='project'||!p.techs.includes(item.requires)||p.projects.includes(id))) return ''
-        return act({type:'build',city:c.id,choice:id},item.name+' · '+item.cost,item.detail,c.building===id?'Under construction':error,item.category==='project')
-      }).join('')+act({type:'build',city:c.id,choice:'research'},'Focus on research','Convert production to science.')+
-      (c.buildings.length?'<h3>Built here</h3><p>'+c.buildings.map(id=>production[id].name).join(' · ')+'</p>':'')
+      `<button data-city="${c.id}" class="gold">Manage city</button>`
   }
   function unit(u:Unit) {
     const tile=u.tile
-    const base=heading(tileName(tile)+' · '+tilePosition(tile),types[u.kind])+
+    const base=`<div class="kicker">${tileName(tile)} · ${tilePosition(tile)}</div><div class="between"><h2>${types[u.kind]}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
       `<p>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${u.kind==='warrior'?' · Strength '+strength(u,p):''}</p>`
     if(u.asleep||u.auto||u.target!==null) return base+act({type:'wake',unit:u.id},'Take control',u.auto?'Automated at turn end.':u.asleep?'Resting until recalled.':'Heading to '+tilePosition(u.target!) +'.','',true)
     let main=''
@@ -146,7 +131,7 @@ export function council(v:View,s:Selection,actions:Command[]) {
   const other=[...v.units,...v.cities].find(x=>x.owner!==v.me&&x.tile===s.tile)
   const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${types[x.kind]}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${types[x.kind]}">
     ${icon(tools[x.kind])}<small>${x.asleep?'Rest':x.auto?'Auto':x.moves}</small></button>`).join('')}</div>`+
-    (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-pressed="${c===x&&!u}">${x.name}</button>`).join('')}</div>`:'')
+    (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${x.name}" aria-pressed="${c===x&&!u}">${x.name} · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?other.name:types[other.kind])+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')

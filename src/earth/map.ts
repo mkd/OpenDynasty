@@ -2,7 +2,9 @@
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
 import { WIDTH, HEIGHT, terrain } from './geography.ts'
 import { CHUNK, Landscape, mapColor, index, ellipse } from './paint.ts'
-import { cityArt, cityLabel, improvement, unitArt } from './pieces.ts'
+import { cityArt, cityLabel, improvement } from './pieces.ts'
+import { prefs } from './preferences.ts'
+import { drawFormation } from './models.ts'
 import { civs } from './content.ts'
 import type { View, Unit } from './types.ts'
 
@@ -11,8 +13,8 @@ type Motion = { dx:number, dy:number, start:number }
 const clamp = (v:number,lo:number,hi:number)=>Math.max(lo,Math.min(v,hi))
 const wrap = (x:number)=>(x%WIDTH+WIDTH)%WIDTH
 const short = (x:number)=>wrap(x+WIDTH/2)-WIDTH/2
-const squash=.86
-const duration=330
+const squash=.74
+const duration=550
 function center(i:number) { return {x:i%WIDTH+.5, y:Math.floor(i/WIDTH)+.5} }
 function distance(a:Point,b:Point) { return Math.hypot(a.x-b.x,a.y-b.y) }
 function midpoint(a:Point,b:Point) { return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5} }
@@ -47,7 +49,9 @@ export class EarthMap {
   private visible=new Set<number>()
   private ownership=new Map<number,number>()
   private motions=new Map<number,Motion>()
-  private waves:Point[]=[]
+  private fog=document.createElement('canvas')
+  private labels:ReturnType<typeof cityLabel>[]=[]
+  private facing=new Map<number,1|-1>()
 
   constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void) {
     this.canvas=canvas
@@ -61,10 +65,15 @@ export class EarthMap {
     this.globe.width=WIDTH
     this.globe.height=HEIGHT
     const base=this.globe.getContext('2d')!
-    terrain.forEach((type,i)=>{
+    const pixels=base.createImageData(WIDTH,HEIGHT)
+    const palette=new Map<string,Uint8ClampedArray>()
+    for(const type of new Set(terrain)){
       base.fillStyle=mapColor(type)
-      base.fillRect(i%WIDTH,Math.floor(i/WIDTH),1,1)
-    })
+      base.fillRect(0,0,1,1)
+      palette.set(type,base.getImageData(0,0,1,1).data)
+    }
+    terrain.forEach((type,i)=>pixels.data.set(palette.get(type)!,i*4))
+    base.putImageData(pixels,0,0)
     this.resize()
   }
 
@@ -78,6 +87,7 @@ export class EarthMap {
         if (previous===undefined || previous===u.tile) continue
         const a=center(previous), b=center(u.tile)
         const dx=short(a.x-b.x),dy=a.y-b.y
+        if(dx) this.facing.set(u.id,dx>0?-1:1)
         if (Math.max(Math.abs(dx),Math.abs(dy))<=6) this.motions.set(u.id,{dx,dy,start:performance.now()})
       }
     }
@@ -116,14 +126,14 @@ export class EarthMap {
     // Limit the number of detailed chunks in view. The minimap always shows Earth.
     const min=Math.max(26,this.width/(WIDTH-1),this.height/(HEIGHT*squash),
       Math.sqrt(this.width*this.height/600))
-    return clamp(zoom,min,Math.max(min,170))
+    return clamp(zoom,min,Math.max(min,245))
   }
   private resize() {
     if (!this.canvas.clientWidth || !this.canvas.clientHeight) return
     this.width=this.canvas.clientWidth
     this.height=this.canvas.clientHeight
     this.dpr=Math.min(window.devicePixelRatio || 1,2)
-    this.tileSize=this.constrain(this.tileSize || clamp(Math.min(this.width/11,this.height/7.8),52,110))
+    this.tileSize=this.constrain(this.tileSize || clamp(Math.min(this.width/(this.width<this.height?5.7:7.7),this.height/5.5),66,164))
     this.background.width=this.canvas.width=Math.round(this.width*this.dpr)
     this.background.height=this.canvas.height=Math.round(this.height*this.dpr)
     this.mini.width=Math.round(this.mini.clientWidth*this.dpr)
@@ -138,7 +148,10 @@ export class EarthMap {
     this.pos.y+=(p.y-this.height/2)*(1/prev-1/this.tileSize)/squash
     this.invalidate()
   }
+  refresh() {this.invalidate()}
   private tileAt(p:Point) {
+    const label=this.labels.find(l=>p.x>=l.x&&p.x<=l.x+l.width&&p.y>=l.y&&p.y<=l.y+l.height)
+    if(label) return label.tile
     const x=Math.floor(this.pos.x+(p.x-this.width/2)/this.tileSize)
     const y=Math.floor(this.pos.y+(p.y-this.height/2)/(this.tileSize*squash))
     return index(x,y)
@@ -227,6 +240,7 @@ export class EarthMap {
     const view=this.view
     if(!view || !this.tileSize || document.hidden) return
     if(!this.reduced.matches) this.request()
+    if(!this.dirty && document.querySelector('dialog[open]') && !this.motions.size) return
     if(!this.dirty && !this.reduced.matches && t-this.last<(this.motions.size?15:65)) return
     this.last=t
     for (const [id,motion] of this.motions) if (t-motion.start>=duration) this.motions.delete(id)
@@ -237,19 +251,16 @@ export class EarthMap {
     }
     const c=this.ctx, w=this.tileSize, h=w*squash
     c.resetTransform()
+    const cities=new Set(view.cities.map(city=>city.tile))
     c.drawImage(this.background,0,0)
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
-    if(!this.reduced.matches) {
-      c.lineCap='round'
-      c.lineWidth=1.3
-      for(const {x,y} of this.waves) {
-        const intensity=Math.sin(t*.0016+x*11+y)
-        if (intensity<.45) continue
-        const a=x+Math.sin(t*.0011+y)*w*.05
-        c.strokeStyle='rgba(232,255,255,'+(.34*(intensity-.45))+')'
-        c.beginPath(); c.moveTo(a,y); c.lineTo(a+w*.084,y); c.stroke()
-      }
-    }
+    const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
+    if(!this.reduced.matches)
+      this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities)
+    // Natural ocean swells continue beneath the fog. Fade them together with
+    // the seabed, then paint controls and visible units over the composite.
+    c.imageSmoothingEnabled=true
+    c.drawImage(this.fog,(Math.floor(left)-1-left)*w,(Math.floor(top)-1-top)*h,this.fog.width*w,this.fog.height*h)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
       c.fillStyle='#fffbda26'; c.fillRect(x-w/2,y-h/2,w,h)
@@ -269,18 +280,20 @@ export class EarthMap {
     }
     for(const id of this.legal) {
       const {x,y}=this.screen(id)
-      c.fillStyle='#9ff2d728'; c.fillRect(x-w/2,y-h/2,w,h)
-      ellipse(c,x,y,5,5,'#18302ec2')
-      ellipse(c,x,y,3.2,3.2,'#c7ffe6')
+      ellipse(c,x,y,4.6,3.8,'#16272799')
+      ellipse(c,x,y,3,2.4,'#fff6c1ed')
     }
     if(this.selected>=0) {
       const {x,y}=this.screen(this.selected)
-      c.beginPath(); c.roundRect(x-w/2+2,y-h/2+2,w-4,h-4,5)
-      c.strokeStyle='#362813b0'; c.lineWidth=5; c.stroke()
-      c.fillStyle='#fff09926'; c.fill()
-      c.strokeStyle='#ffdf86'; c.lineWidth=2.7; c.stroke()
+      c.beginPath()
+      for(const i of [-1,1]) for(const j of [-1,1]){
+        c.moveTo(x+w*.33*i,y+h*.46*j)
+        c.lineTo(x+w*.46*i,y+h*.46*j)
+        c.lineTo(x+w*.46*i,y+h*.28*j)
+      }
+      c.strokeStyle='#2e1d10aa'; c.lineWidth=4.5; c.stroke()
+      c.strokeStyle='#ffe2a1'; c.lineWidth=2.2; c.stroke()
     }
-    const cities=new Set(view.cities.map(city=>city.tile))
     const tiles=new Map<number,Unit[]>()
     for (const u of view.units) {
       const group=tiles.get(u.tile) ?? []
@@ -298,13 +311,28 @@ export class EarthMap {
         p.y+=m.dy*h*remaining-Math.sin(pct*Math.PI)*8
       }
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
-      const color=civs[view.players[u.owner].civ].color
-      unitArt(c,p.x,p.y,w,u,color,u.owner===view.me,this.unit===u.id,stack.length,cities.has(id))
+      const owner=view.players[u.owner],nation=civs[owner.civ]
+      const inTown=cities.has(id)
+      const size=w*(inTown?.68:1)
+      if(inTown) p.x+=w*.29
+      drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,terrain[id],
+        this.reduced.matches?0:t,!!m,this.facing.get(u.id)??1,0,nation.style,prefs.formation)
+      if(!inTown && w>70 || stack.length>1) {
+        const name=w>70?u.kind[0].toUpperCase()+u.kind.slice(1):''
+        c.save()
+        c.font=(this.unit===u.id?'bold ':'')+clamp(w*.108,11,15)+'px Georgia, serif'
+        c.textAlign='center';c.shadowColor='#080c11';c.shadowBlur=4
+        const caption=name+(stack.length>1?' ×'+stack.length:'')
+        c.lineWidth=3.5;c.lineJoin='round';c.strokeStyle='#1818119c'
+        c.strokeText(caption,p.x,p.y-h*.47);c.fillStyle=u.owner!==view.me?nation.color:this.unit===u.id?'#ffe5a0':'#fff9e6'
+        c.fillText(caption,p.x,p.y-h*.47);c.restore()
+      }
     }
+    this.labels=[]
     for (const city of view.cities) {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
-      cityLabel(c,p.x,p.y,w,city,civs[view.players[city.owner].civ].color,view.me===city.owner)
+      this.labels.push(cityLabel(c,p.x,p.y,w,city,civs[view.players[city.owner].civ].color,view))
     }
   }
   private ground(view:View) {
@@ -313,32 +341,35 @@ export class EarthMap {
     const right=left+this.width/w, bottom=top+this.height/h
     const c=this.background.getContext('2d',{alpha:false})!
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
-    this.waves=[]
+
     for(let row=CHUNK*Math.floor(top/CHUNK); row<bottom;row+=CHUNK) {
       for(let col=CHUNK*Math.floor(left/CHUNK);col<right;col+=CHUNK) {
         const chunk=this.terrain.chunk(wrap(col),row)
         c.drawImage(chunk,(col-left)*w,(row-top)*h,w*CHUNK+.5,h*CHUNK+.5)
       }
     }
+    // One texel per tile makes a continuous falloff at the edge of sight.
+    const fx=Math.floor(left)-1,fy=Math.floor(top)-1
+    this.fog.width=Math.ceil(right)-fx+1;this.fog.height=Math.ceil(bottom)-fy+1
+    const fog=this.fog.getContext('2d')!
+    for(let j=0;j<this.fog.height;j++) for(let i=0;i<this.fog.width;i++) {
+      const key=index(i+fx,j+fy)
+      if(this.visible.has(key)) continue
+      fog.fillStyle=this.seen.has(key)?'#17253470':'#102534c4'
+      fog.fillRect(i,j,1,1)
+    }
+    const shade=c.createRadialGradient(this.width*.49,this.height*.48,0,this.width*.5,this.height*.5,Math.hypot(this.width,this.height)*.53)
+    shade.addColorStop(.35,'#ffd89106');shade.addColorStop(1,'#071e2e64')
+    c.fillStyle=shade;c.fillRect(0,0,this.width,this.height)
     c.lineWidth=1; c.lineCap='butt'
     for(let row=Math.max(0,Math.floor(top));row<Math.min(HEIGHT,bottom);row++) {
       for(let col=Math.floor(left);col<right;col++) {
         const key=index(col,row),x=(col-left)*w,y=(row-top)*h
         const known=this.seen.has(key), lit=this.visible.has(key)
-        if (!lit) {
-          c.fillStyle=known?'#0c253a66':'#102938af'
-          c.fillRect(x,y,w+.4,h+.4)
-        }
-        if(lit && (terrain[key]==='ocean'||terrain[key]==='coast')) {
-          for (let i=0;i<5;i++) this.waves.push({
-            x:x+w*(.1+((key*641+i*532)%769)/1000),
-            y:y+h*(.12+((key*523+i*163)%739)/1000),
-          })
-        }
         const owner=this.ownership.get(key)
         if(owner!==undefined) {
           const color=civs[view.players[owner].civ].color
-          c.fillStyle=color+'23'; c.fillRect(x,y,w,h)
+          c.fillStyle=color+'10'; c.fillRect(x,y,w,h)
           c.beginPath()
           if(this.ownership.get(index(col-1,row))!==owner) { c.moveTo(x,y); c.lineTo(x,y+h) }
           if(this.ownership.get(index(col+1,row))!==owner) { c.moveTo(x+w,y); c.lineTo(x+w,y+h) }
@@ -347,7 +378,7 @@ export class EarthMap {
           c.strokeStyle='#2c27157f'; c.lineWidth=4; c.stroke()
           c.strokeStyle=color; c.lineWidth=2; c.stroke()
         }
-        if(lit || known) {
+        if(prefs.grid && (lit || known)) {
           c.strokeStyle=lit?'#fff5b952':'#fffbea22'
           c.lineWidth=.85; c.strokeRect(x,y,w,h)
         }

@@ -3,6 +3,7 @@ import { createReadStream, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { lifetime, openStore, RequestError } from './store.mjs'
+import { MAP_VERSION } from '../src/earth/geography.ts'
 import { openRooms } from './rooms.mjs'
 
 const types = {
@@ -66,9 +67,12 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
     if (account !== undefined && account !== user)
       throw new RequestError(409, 'Your signed-in account changed. Refresh before continuing.')
 
-    if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
+    if (/^\/api\/(rooms|checkpoints)(\/|$)/.test(path)) {
       if (!user) throw new RequestError(401, 'Please sign in or start a guest session.')
       if (write && !account) throw new RequestError(400, 'Specify the current player.')
+      // An old open tab must not interpret a new world with the old tile indices.
+      if (path.startsWith('/api/rooms/') && req.headers['x-opendynasty-map'] !== MAP_VERSION)
+        throw new RequestError(412, 'Earth has expanded. Reload this page before continuing.')
       const since = new URLSearchParams(req.url.split('?')[1]).get('since')
       return rooms(req.method, path, user, body, since)
     }

@@ -4,10 +4,13 @@ import { projects, religions } from './content.ts'
 import { distance, neighbors, land, rivers, terrain } from './geography.ts'
 import { improve, march, order, stepToward } from './orders.ts'
 import { availableMoves, buildError, improveError, radius, siteError } from './rules.ts'
-import { project } from './state.ts'
+import { exploredTiles, project } from './state.ts'
 import type { Game, Improvement, Unit, View } from './types.ts'
 
 const streams=new Set(rivers)
+// Keep the economic target independent of seat order. Terrain, contacts and
+// the cost of reaching a site still determine how quickly each empire grows.
+const settlementGoal=5
 function betterSite(view:View,u:Unit) {
   let best=-1,score=-Infinity
   const homes=view.cities.filter(c=>c.owner===u.owner)
@@ -23,7 +26,7 @@ function betterSite(view:View,u:Unit) {
   return best
 }
 function explore(g:Game,u:Unit) {
-  const p=g.players[u.owner],seen=new Set(p.explored)
+  const p=g.players[u.owner],seen=exploredTiles(p)
   const choices=availableMoves(u,p,g.units,g.cities,g.relations[u.owner],g.improvements)
     .filter(i=>!g.units.some(o=>o.tile===i&&o.owner!==u.owner))
   let best=-1,score=-1
@@ -122,7 +125,7 @@ export function runBot(g:Game,me:number) {
   for(const city of cities) {
     if(city.building!=='governor') continue
     let choice=projects.find(id=>!buildError(city,id,p,g.cities))
-    if(!choice && !expanding && city.population>=2 && cities.length<4+me%3) {
+    if(!choice && !expanding && city.population>=2 && cities.length<settlementGoal) {
       choice='settler'
       expanding=true
     }

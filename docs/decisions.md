@@ -30,10 +30,16 @@
 
 This decision supersedes the valley scenarios, their turn limits, the standalone HTML distribution and the optional-server model. The first decision is which civilization to lead on a common Earth. Solo and private multiplayer use the same persistent server, rules, calendar, victory conditions and computer players. A steward can automate routine work. Settlement, research priorities, diplomacy and political choices belong to the player.
 
-Use a 180 × 90 tile model of Earth for all worlds. The 10,000 BC date is an alternate-history premise. Civilizations have regional starting points, editable city lists, architectural families and one economic advantage. The future victory requires cold fusion, closed ecosystems and orbital flight, followed by construction of a permanent settlement on Mars. A second victory rewards the last independent civilization.
+The first Earth release used a 180 × 90 grid. The 10,000 BC date is an alternate-history premise. Civilizations have regional starting points, editable city lists, architectural families and one economic advantage. The future victory requires cold fusion, closed ecosystems and orbital flight, followed by construction of a permanent settlement on Mars. A second victory rewards the last independent civilization.
 
 One Node process and one SQLite database own the world. The browser sends orders with a revision and receives a view restricted to the player's seat. Orders resolve in server acceptance order. The harvest waits for every active human. Closing the browser preserves the seat. Only deliberate departure releases it to a bot. Turn deadlines are a future group preference.
 
 Keep the selected Living Antiquity direction and Merchant Quay reference. Terrain, cities, plants, water and units in the game are editable provisional graphics. Retain the three-option review before producing final art in each family. Track settlers' original architecture independently of current political ownership.
 
 Next balance checks should compare human expansion and technology paths against the bots, especially island starts, and measure how often players change their goals before finishing. Calendar dates follow elapsed turns and never restrict discoveries.
+
+## 2026-12-13 · OD-006
+
+- Adopt a 720 × 360 Earth and a fixed 100-year calendar. [The migration notes](geography.md) explain how tile positions and dates change. Preserve the turn and all pending human orders when loading an existing game.
+- Display unit and city meshes in the same map projection as the terrain. Review Vanguard, Company and Column on real tiles before commissioning finer models. These choices affect presentation only. The three-option review also applies to future city, terrain and vegetation art.
+- Keep the simulation authoritative on the server. Solo players can branch from named snapshots. A shared world always has a single current turn. Opening an invitation selects the room and leaves joining to the player.

@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { WIDTH, HEIGHT, coord, distance, land, neighbors, nearestLand, rivers, terrain } from '../src/earth/geography.ts'
+import { WIDTH, HEIGHT, coord, coordinates, distance, land, neighbors, nearestLand, rivers, terrain } from '../src/earth/geography.ts'
+import { siteError } from '../src/earth/rules.ts'
+import type { City } from '../src/earth/types.ts'
 import { civs } from '../src/earth/content.ts'
 
-test('Earth uses two-degree north-up cells, east-west wrapping and bounded poles', () => {
+test('Earth uses half-degree north-up cells, east-west wrapping and bounded poles', () => {
   assert.equal(terrain.length, WIDTH * HEIGHT)
-  assert.equal(terrain.length, 16200)
+  assert.equal(terrain.length, 259200)
   assert.equal(coord(-180, 90), 0)
   assert.equal(coord(180, 90), 0)
-  assert.equal(coord(179, -90), terrain.length - 1)
-  assert.equal(coord(0, 0), 45 * WIDTH + 90)
+  assert.equal(coord(179.99, -90), terrain.length - 1)
+  assert.equal(coord(0, 0), HEIGHT/2 * WIDTH + WIDTH/2)
   assert.equal(coord(-181, 47), coord(179, 47))
-  assert.equal(distance(coord(179, 7), coord(-179, 7)), 1)
-  assert.equal(distance(coord(1, 89), coord(1, -89)), HEIGHT - 1)
+  assert.equal(distance(coord(179.9, 7), coord(-179.9, 7)), 1)
+  assert.equal(distance(coord(1, 90), coord(1, -90)), HEIGHT - 1)
   assert.equal(land(-1), false)
   assert.throws(() => nearestLand(terrain.length), RangeError)
   for (let i=0; i<terrain.length; i++) {
+    const {lon,lat} = coordinates(i)
+    assert.equal(coord(lon,lat),i)
     const n = neighbors(i)
     assert.equal(new Set(n).size, i < WIDTH || i >= terrain.length-WIDTH ? 5 : 8)
     for (const j of n) {
@@ -34,10 +38,10 @@ test('fixed Earth geography includes continent interiors, major islands and ocea
   for (const [lon,lat] of [[-150,-25],[-30,20],[85,-17]]) assert.equal(terrain[coord(lon,lat)], 'ocean')
   assert.equal(terrain[coord(0,-83)], 'ice')
   assert.equal(terrain[coord(40,24)], 'desert')
-  assert.equal(terrain[coord(-5,35)], 'coast')
+  assert.equal(terrain[coord(-5,35.9)], 'coast')
   assert.equal(new Set(rivers).size, rivers.length)
   assert.ok(rivers.every(land))
-  for (const [lon,lat] of [[31,29],[-60,-3],[110,32]]) assert.ok(rivers.includes(coord(lon,lat)))
+  for (const [lon,lat] of [[31,29],[-60,-3],[110,31]]) assert.ok(rivers.includes(coord(lon,lat)))
 })
 
 function walkingRange(lon:number,lat:number) {
@@ -64,4 +68,23 @@ test('civilizations start on distinct land within one cell of their assigned ori
     assert.ok(!starts.has(placement), name)
     starts.add(placement)
   }
+})
+
+test('Japan has four distinct main islands, room for inland expansion and navigable straits',()=>{
+  const home=walkingRange(civs.japan.lon,civs.japan.lat)
+  const islands=[home,walkingRange(141,43),walkingRange(134,33.7),walkingRange(130,32)]
+  assert.ok(home.size>=90)
+  const settlements:City[]=[]
+  for(const tile of home) if(!siteError(tile,settlements)) settlements.push({tile} as City)
+  assert.ok(settlements.length>=10,'Honshu should allow at least ten correctly spaced cities')
+  assert.ok(home.has(coord(139.7,35.7)) && home.has(coord(141,39)))
+  assert.ok(home.has(coord(132.45,34.4)))
+  assert.ok(home.has(coord(135.76,35.01)))
+  assert.ok(rivers.some(tile=>home.has(tile)))
+  assert.ok([...home].some(tile=>terrain[tile]==='mountains'))
+  assert.ok(!home.has(coord(127,37)))
+  const total=islands.reduce((sum,island)=>sum+island.size,0)
+  assert.ok(total>=150 && total<200)
+  assert.equal(new Set(islands.flatMap(island=>[...island])).size,total)
+  for(const [lon,lat] of [[140.5,41.4],[132,33.9],[131,33.9]]) assert.equal(terrain[coord(lon,lat)],'coast')
 })

@@ -69,7 +69,7 @@ header nav button.plain{width:38px;border:var(--line);padding:0;border-radius:50
 .flag small{margin-top:2px}
 #settings{border-top:var(--line);background:#061a202e}
 #settings .gold{font:20px var(--serif);padding:13px;display:flex;justify-content:center;gap:14px;align-items:center}
-#settings input{width:150px;letter-spacing:.1em}
+#settings input{width:155px;letter-spacing:.04em}#code::placeholder{font-size:12px;letter-spacing:0}.flag:disabled{opacity:.55}
 #settings select{padding:8px 12px}
 .code{padding:20px;border:var(--line);text-align:center;background:#05202a85;border-radius:7px}
 .code strong{font:34px var(--serif);letter-spacing:.16em}
@@ -183,7 +183,7 @@ dialog .plain{font-size:24px;padding:2px 9px}
   .playing .brand span{display:inline}
   #resources{grid-row:2;grid-column:1/-1;justify-content:space-between}
   .res small{display:none}.res .icon{width:17px;height:17px}.res em{font-size:12px;margin-left:2px}
-  #notice{bottom:42%;font-size:13px;width:85%}
+  #notice{top:86px;bottom:auto;font-size:13px;width:85%}
 }
 @media(max-width:385px){
   .flag{padding:5px}.flag i{display:none}.flag b{font-size:15px}.origin span{display:none}
@@ -201,3 +201,47 @@ dialog .plain{font-size:24px;padding:2px 9px}
   #tabs button{padding:5px 2px}#footer{padding:5px 11px}#footer button{padding:6px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Lobby, profile and campaign controls */
+#register,#save,.inspect{color:var(--gold);border-color:#e4c2835e}
+#settings .hint{font-size:13px;line-height:1.45;color:#d4dfd9}
+#settings .row>button,.saved-row>button:first-child{flex:1}
+#setup-heading h2{line-height:1.18}
+#roster .code{padding:10px}
+#roster .code strong{font:30px var(--serif);letter-spacing:.14em}
+#roster .share{margin:0 auto}
+.modes button:last-child{flex:1.5}
+#content .row button{flex:1}
+#content input[type=range]{accent-color:var(--gold);padding:0;min-height:28px}
+.saved-row{display:flex;align-items:center;gap:8px}
+.saved-row .choice{min-width:0;overflow-wrap:anywhere}
+.saved-row .delete{font-size:20px;padding:4px 11px;color:#edc7a6}
+.citylist span{color:#a7e9ae}
+.inspect{font-size:13px;padding:5px 10px}
+dialog.inspection{width:min(590px,96vw);overflow:auto}
+.inspection>*{flex-shrink:0}
+.exhibit{position:relative;background:radial-gradient(ellipse at 50% 86%,#d1a96b50,#081a20bb 65%),linear-gradient(180deg,#233845,#847454)}
+.inspection[data-ground=coast] .exhibit,.inspection[data-ground=ocean] .exhibit{background:radial-gradient(ellipse at 50% 74%,#86c2bf,#143c47 66%)}
+.exhibit canvas{display:block;width:min(100%,45dvh);margin:auto;cursor:grab;touch-action:none}
+.exhibit button{position:absolute;left:5%;top:43%;font:26px var(--serif);background:#09192177;padding:4px 13px}
+.exhibit button:last-child{left:auto;right:5%}
+.inspection-tools{padding:15px;display:grid;gap:14px}
+.formations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.formations button{display:grid;padding:3px 4px 10px;justify-items:center}
+.formations canvas{width:100%;max-width:148px}
+@media(max-width:980px){
+  .playing .brand span{display:none}
+  #save{display:none}
+}
+@media(max-width:610px){
+  body:not(.playing) .brand span{display:none}
+  .playing .brand span{display:inline}
+  .playing #save{display:inline-block}
+  #profile,#register,#save{padding:6px 8px;font-size:13px;overflow:hidden;text-overflow:ellipsis;max-width:30vw;white-space:nowrap}
+  #settings .hint{font-size:12px}
+  .formations button{font-size:12px}
+  .inspection-tools{padding:10px}
+}
+@media(max-width:455px){.playing .brand span{display:none}header nav{gap:4px}}
+@media(max-height:520px) and (orientation:landscape){.playing #save{display:none}}
+.dialog-error{position:absolute;z-index:10;left:5%;top:10%;max-width:90%;padding:12px;background:#10252c;color:var(--gold);border:var(--line)}

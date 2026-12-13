@@ -1,16 +1,43 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Install an OpenDynasty release alongside an existing Docker Caddy site."""
 import fcntl
+from contextlib import closing
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
+from tempfile import NamedTemporaryFile
 
 ROOT = Path('/opt/opendynasty')
 CADDY = '/etc/caddy/Caddyfile'
 PROJECT = 'opendynasty-subpath'
+
+# Run in the previous game's container. SQLite includes committed WAL records
+# in the snapshot. Only the database bytes may go to standard output.
+SNAPSHOT = """
+import { mkdtempSync, createReadStream, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { pipeline } from 'node:stream/promises'
+
+const root = process.env.OD_DATA_DIR || '/var/lib/opendynasty'
+const temp = mkdtempSync(join(root, '.upgrade-'))
+const snapshot = join(temp, 'snapshot.sqlite')
+try {
+  const db = new DatabaseSync(join(root, 'campaigns.sqlite'), { readOnly: true, timeout: 5000 })
+  try {
+    db.prepare('VACUUM INTO ?').run(snapshot)
+  } finally {
+    db.close()
+  }
+  await pipeline(createReadStream(snapshot), process.stdout)
+} finally {
+  rmSync(temp, { recursive: true, force: true })
+}
+"""
 
 
 def check(ok, message):
@@ -70,9 +97,28 @@ def proxy(action):
                     '--config', CADDY, '--adapter', 'caddyfile'], check=True, timeout=45)
 
 
-def compose(directory, *args):
+def compose(directory, *args, **options):
     subprocess.run(['docker', 'compose', '-p', PROJECT, '--env-file', '.env',
-                    '-f', 'compose.yaml', *args], cwd=directory, check=True)
+                    '-f', 'compose.yaml', *args], cwd=directory, check=True, **options)
+
+
+def backup_database(previous, destination):
+    print('Saving and checking the live game database before upgrade.', flush=True)
+    with NamedTemporaryFile(dir=destination.parent, prefix='.snapshot-') as tmp:
+        compose(previous, 'exec', '-T', 'game', 'node', '--input-type=module', '-e', SNAPSHOT,
+                stdin=subprocess.DEVNULL, stdout=tmp, timeout=180)
+        tmp.flush()
+        os.fsync(tmp.fileno())
+        # A zero-byte file can pass quick_check as an empty SQLite database.
+        uri = Path(tmp.name).as_uri() + '?mode=ro&immutable=1'
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            check(db.execute('PRAGMA quick_check').fetchone() == ('ok',),
+                  'The game database backup failed its integrity check.')
+            check(db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='players'").fetchone(),
+                  'The game database backup is missing the players table.')
+        # Publish only verified snapshots, never overwriting an earlier backup.
+        os.link(tmp.name, destination)
+    print('Verified private database backup at', destination, flush=True)
 
 
 def fetch(domain, path, *options):
@@ -133,6 +179,8 @@ def deploy(domain, network):
         f.write(old)
     print('Caddyfile backup saved at', backup, flush=True)
     compose(release, 'build', 'game')
+    if previous:
+        backup_database(previous, backups / (release.name + '.campaigns.sqlite'))
     changed = False
     try:
         compose(release, 'up', '-d', '--no-build', '--wait', '--wait-timeout', '120')

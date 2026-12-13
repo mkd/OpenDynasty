@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+dialog.city-sheet {
+  width:min(985px,96vw); max-width:none; height:min(730px,94dvh); max-height:none;
+  background:linear-gradient(120deg,#15333a,#0d252c 54%,#102830); overflow:clip;
+  color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums;
+}
+.city-sheet button { min-height:38px; padding:7px 10px; }
+.city-sheet button:enabled:hover { background-color:#f0d7a11a; border-color:#ebce9280; }
+.city-sheet button:focus-visible { outline-offset:-2px; }
+.city-sheet h3 { font-size:23px; margin:0; color:var(--ink); }
+.city-sheet small { font-size:12px; }
+.city-sheet .cs-unit { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.cs-title,.cs-cycle,.cs-line { display:flex; align-items:center; gap:10px; }
+.cs-title { flex:none; padding:11px 17px; border-bottom:1px solid #dcbf7c63; background:#0b1c22; }
+.cs-title h2 { flex:1; min-width:0; text-align:center; font-size:30px; overflow-wrap:anywhere; margin-right:96px; }
+.cs-title button { display:grid; place-items:center; width:38px; padding:0; color:var(--gold); }
+.cs-title>button { font:26px/1 var(--serif); color:var(--ink); }
+.cs-cycle { color:var(--dim); font-size:12px; }
+.cs-cycle button:first-child svg { transform:rotate(180deg); }
+.cs-cycle button:disabled { opacity:.4; }
+.cs-readonly { background:#644d27; color:var(--ink); padding:6px; text-align:center; }
+.cs-body { flex:1; min-height:0; display:grid; grid-template-columns:44% 1fr; }
+.cs-ledger,.cs-orders,.cs-body { overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#59797a transparent; }
+.cs-ledger,.cs-orders { overflow:auto; min-width:0; }
+.cs-ledger { background:linear-gradient(145deg,#193c40,#0e2830); border-right:var(--line); }
+.cs-portrait {
+  position:relative; isolation:isolate; overflow:hidden; height:clamp(125px,21dvh,177px);
+  background:url('/concepts/living-antiquity.png') left 58% / 140% auto;
+}
+.cs-portrait.cs-stone,.cs-portrait.cs-timber,.cs-portrait.cs-tile {
+  background-image:url('/concepts/quay-architecture.png'),url('/concepts/living-antiquity.png');
+  background-size:307% auto,cover; background-position:var(--cs-position) 34%,center; background-repeat:no-repeat;
+}
+.cs-stone { --cs-position:1%; }
+.cs-timber { --cs-position:50%; }
+.cs-tile { --cs-position:99%; }
+.cs-skyline { position:absolute; height:100%; bottom:0; right:0; filter:drop-shadow(3px 4px 4px #391c2170); }
+.cs-adobe:before { content:''; position:absolute; inset:0; background:#b46f2755; mix-blend-mode:color; }
+.cs-portrait:after {
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(0deg,#0d252b 0%,#0a1e265e 35%,transparent 75%),linear-gradient(70deg,#081b23b0,transparent 58%);
+}
+.cs-origin { position:absolute; z-index:1; bottom:11px; left:22px; text-shadow:0 2px 6px #000; }
+.cs-origin span { font-size:12px; color:#ffe7bb; }
+.cs-origin strong { display:block; font:26px/1.1 var(--serif); }
+.cs-yields { display:grid; grid-template-columns:repeat(5,1fr); background:#0d252b; border-bottom:var(--line); padding:12px 7px; }
+.cs-yields div { display:grid; justify-items:center; gap:2px; }
+.cs-yields div+div { border-left:var(--line); }
+.cs-yields b { display:flex; align-items:center; gap:5px; font-size:16px; }
+.cs-yields svg { width:19px; height:19px; color:var(--gold); }
+.cs-yields div:first-child svg { color:var(--mint); }
+.cs-yields div:nth-child(3) svg { color:#8cc9ea; }
+.cs-yields div:last-child svg { color:#deb4dd; }
+.cs-panel { padding:18px 22px; border-bottom:var(--line); }
+.cs-line { justify-content:space-between; }
+.cs-population { --cs-accent:var(--mint); }
+.cs-production { --cs-accent:var(--gold); }
+.cs-time { color:var(--cs-accent); font-size:13px; white-space:nowrap; }
+.cs-panel .kicker { font-size:10px; letter-spacing:.13em; }
+.cs-panel>small,.cs-production h3 { margin-top:4px; }
+.cs-panel progress {
+  appearance:none; border:none; display:block; width:100%; height:7px; border-radius:3px; overflow:hidden;
+  background:#06181c99; margin:12px 0 0; color:var(--cs-accent); accent-color:var(--cs-accent);
+}
+.cs-panel progress::-webkit-progress-bar { background:#06181c99; }
+.cs-panel progress::-webkit-progress-value { background:var(--cs-accent); }
+.cs-panel progress::-moz-progress-bar { background:var(--cs-accent); }
+.cs-control { margin-top:12px; }
+.cs-control button { flex-shrink:0; }
+.cs-control button:enabled { color:var(--cs-accent); border-color:currentColor; }
+.cs-control button:disabled { color:#aabbb9; }
+.cs-control>span { text-align:right; font-size:12px; margin-left:auto; }
+.cs-built { padding:14px 22px; color:var(--dim); font-size:13px; }
+.cs-built .kicker { margin-bottom:5px; }
+.cs-catalogue { display:flex; flex-direction:column; min-height:0; min-width:0; }
+.cs-intro { padding:20px 22px 0; border-bottom:var(--line); }
+.cs-intro h3 { color:var(--gold); font-size:26px; margin-bottom:5px; }
+.cs-intro>small { max-width:52ch; }
+.cs-modes { display:grid; grid-template-columns:1fr 1fr; gap:9px; margin:16px 0 10px; }
+.cs-modes button { display:flex; align-items:center; gap:10px; text-align:left; }
+.cs-modes svg { color:var(--gold); font-size:16px; }
+.cs-modes small { margin-top:3px; }
+.cs-filters { display:flex; gap:6px; }
+.cs-filters button { flex:1; padding:9px 5px; color:var(--dim); background:none; border:none; border-bottom:2px solid transparent; border-radius:0; font-size:13px; }
+.cs-filters button[aria-pressed=true] { border-color:var(--gold); background:linear-gradient(0deg,#ffd88812,transparent); }
+.cs-orders { position:relative; flex:1; min-height:0; padding:3px 10px 15px; }
+.cs-orders .cs-order {
+  width:100%; padding:13px 12px; display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto;
+  gap:12px; text-align:left; border:none; border-bottom:var(--line); background:none; border-radius:0;
+}
+.cs-order svg { color:var(--gold); }
+.cs-order>svg { font-size:18px; }
+.cs-orders .cs-order[aria-pressed=true] { background:#f6cb7513; box-shadow:inset 3px 0 var(--gold); }
+.cs-order small { margin-top:3px; }
+.cs-order .cs-cost { color:var(--gold); text-align:right; }
+.cs-cost small { color:var(--mint); }
+.cs-order:disabled svg,.cs-order:disabled .cs-cost { color:#91a9a9; }
+.cs-order .cs-lock { color:#e4ba8a; }
+@media (min-width:761px) and (max-height:620px) {
+  .cs-body { overflow:auto; position:relative; }
+  .cs-ledger,.cs-orders { overflow:visible; }
+}
+@media (max-width:760px) {
+  dialog.city-sheet { width:100vw; height:100dvh; border:0; border-radius:0; }
+  .cs-title { padding:9px 12px; }
+  .cs-title h2 { font-size:24px; text-align:left; margin-right:0; }
+  .cs-cycle { gap:6px; }
+  .cs-cycle span { display:none; }
+  .cs-body { position:relative; display:block; overflow:auto; }
+  .cs-ledger,.cs-orders { overflow:visible; border-right:0; }
+  .cs-portrait { height:clamp(120px,28vw,170px); }
+  .cs-yields { padding:9px 0; }
+  .cs-yields small { font-size:11px; }
+  .cs-panel { padding:14px 16px; }
+  .cs-panel h3 { font-size:21px; }
+  .cs-intro { padding:16px 16px 0; }
+  .cs-modes button { gap:6px; padding:8px; }
+  .cs-modes svg { font-size:13px; }
+  .cs-orders { padding:0 7px 18px; }
+  .cs-orders .cs-order { gap:8px; padding:13px 9px; }
+  .cs-order>svg { font-size:15px; }
+  .cs-line { flex-wrap:wrap; gap:5px; }
+  .cs-control { flex-wrap:nowrap; gap:10px; }
+  .cs-time { font-size:12px; }
+  .cs-built { padding:12px 16px; border-bottom:var(--line); }
+}
