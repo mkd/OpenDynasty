@@ -784,3 +784,45 @@ dialog small {
     font-size: 13px;
   }
 }
+#compare {
+  margin-top: 16px;
+}
+#architecture {
+  width: min(94vw, max(690px, 105dvh), 1180px);
+  max-width: 94vw;
+  max-height: 94dvh;
+  padding: clamp(14px, 2vw, 26px);
+}
+#architecture h2 {
+  font-size: clamp(23px, 3vw, 34px);
+}
+#architecture figure {
+  margin: 18px 0;
+}
+#architecture img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+}
+#architecture figcaption {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+  font: clamp(14px, 1.65vw, 21px) Georgia, serif;
+  color: var(--gold);
+}
+#architecture figcaption span {
+  padding: .7em 4px;
+}
+#architecture figcaption small {
+  font: 13px/1.35 system-ui, sans-serif;
+  margin-top: 5px;
+}
+@media (max-width: 560px) {
+  #architecture figcaption small {
+    font-size: 11px;
+  }
+  #architecture .eyebrow {
+    font-size: 9px;
+  }
+}

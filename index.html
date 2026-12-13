@@ -86,6 +86,7 @@
         <h2 id="name"></h2>
         <p id="description"></p>
         <div class="trait" id="trait"></div>
+        <button id="compare" aria-haspopup="dialog" aria-controls="architecture" class="measure" hidden>Compare architecture</button>
       </div>
     </aside>
     <div class="map-key">
@@ -102,11 +103,26 @@
       <button id="in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
     </div>
   </main>
+  <dialog id="architecture" aria-labelledby="architecture-title">
+    <form method="dialog"><button class="round" aria-label="Close comparison"><svg><use href="#close"/></svg></button></form>
+    <div class="eyebrow">Reedhaven · Merchant Quay</div>
+    <h2 id="architecture-title">One harbor, three traditions</h2>
+    <p>Follow the rooflines from left to right. The market and piers serve the same purpose in each port.</p>
+    <figure>
+      <img src="./concepts/quay-architecture.png" alt="Three versions of Merchant Quay show a limestone arcade, steep timber warehouses and a courtyard hall with layered tile roofs." loading="lazy">
+      <figcaption>
+        <span>Adriatic coast<small>Stone arcades and terracotta</small></span>
+        <span>North Sea<small>Timber gables and lofts</small></span>
+        <span>Lower Yangtze<small>Courtyards and tiled eaves</small></span>
+      </figcaption>
+    </figure>
+    <small>Concepts inspired by regional building traditions. The port’s grain output stays the same.</small>
+  </dialog>
   <dialog id="guide" aria-labelledby="guide-title">
     <form method="dialog"><button aria-label="Close help" class="round"><svg><use href="#close"/></svg></button></form>
     <div class="eyebrow">OpenDynasty · OD-001</div>
     <h2 id="guide-title">Exploring the valley</h2>
-    <p>Living Antiquity is the selected art direction. Explore the unsettled valley and compare three possible futures for Reedhaven. These are visual studies. Turns and rival decisions come later.</p>
+    <p>Reedhaven opens on Merchant Quay. Select its label and choose Compare architecture to see three building traditions. Hill Keep and Garden Port remain available as alternative layouts. Turns and rival decisions come later.</p>
     <dl>
       <dt>Art studies</dt><dd>← / → to compare, H for full artwork</dd>
       <dt>Pan</dt><dd>Drag or use arrow keys</dd>

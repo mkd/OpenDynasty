@@ -6,6 +6,7 @@ import { bounds, corners, features, pick, type Point, sites, type Tile, tiles } 
 const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T
 const button = (id: string) => get<HTMLButtonElement>(id)
 const banners = ['#7adddd', '#ee8568', '#f7cd6c']
+const merchantQuay = 1
 const harbor = [
   sites[0].early,
   sites[0].late,
@@ -25,7 +26,7 @@ export function createAtlas() {
   get('renderer').textContent = 'Map renderer · ' + renderer.kind + '  /  16 × 12 hexes'
   const images = [...document.querySelectorAll<HTMLImageElement>('#plates img')]
   const controls = [...document.querySelectorAll<HTMLButtonElement>('[data-stage]')]
-  let stage = 1, generation = 0
+  let stage = merchantQuay, generation = 0
   let source: HTMLCanvasElement | undefined
   let selected: Tile | undefined, over: Tile | undefined
   let scheduled = 0, pixelRatio = 1
@@ -63,6 +64,7 @@ export function createAtlas() {
       : crossing
       ? 'A stone arch connects the two banks of the valley.'
       : info
+    button('compare').hidden = site !== 0 || stage !== merchantQuay
     get('trait').hidden = site < 0
     get('trait').textContent = sites[site]?.benefit ?? ''
     const art = get('detail-art')
@@ -87,9 +89,6 @@ export function createAtlas() {
       plate.getContext('2d', { alpha: false })!.drawImage(image, 0, 0)
       source = plate
       stage = index
-      try {
-        localStorage.setItem('od-review-layout', String(index))
-      } catch { /* Local only. */ }
       controls.forEach((control, i) => {
         control.ariaPressed = String(index === i)
       })
@@ -103,12 +102,9 @@ export function createAtlas() {
     }
   }
   controls.forEach((control, index) => control.onclick = () => void setStage(index))
-  // Only remember the review choice. Private browsing may disable storage.
-  try {
-    const saved = Number(localStorage.getItem('od-review-layout') ?? 1)
-    if (controls[saved]) stage = saved
-  } catch { /* Continue without a preference. */ }
-  void setStage(stage)
+  // The other sites are studies. A previous comparison must not change the default port.
+  void setStage(merchantQuay)
+  button('compare').onclick = () => get<HTMLDialogElement>('architecture').showModal()
 
   function path(tile: Tile) {
     const p = camera.screen(tile)

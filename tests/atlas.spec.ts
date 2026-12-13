@@ -11,6 +11,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
       const button = (name: string) => page.getByRole('button', { name, exact: true })
       const active = page.locator('#paintings img.active')
 
+      await page.addInitScript(() => localStorage.setItem('od-review-layout', '2'))
       await page.goto('/')
       await expect(button('Living Antiquity')).toHaveAttribute('aria-pressed', 'true')
       await expect(active).toHaveAttribute('alt', /^Living Antiquity/)
@@ -44,6 +45,17 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
       await page.keyboard.press('1')
       await expect(page.locator('#name')).toHaveText('Reedhaven')
       await expect(page.locator('#inspector')).toBeVisible()
+      await expect(button('Merchant Quay')).toHaveAttribute('aria-pressed', 'true')
+      await button('Compare architecture').click()
+      const comparison = page.getByRole('dialog', { name: 'One harbor, three traditions' })
+      await expect(comparison).toBeVisible()
+      await expect.poll(() =>
+        comparison.locator('img').evaluate((img) => (img as HTMLImageElement).naturalWidth)
+      )
+        .toBeGreaterThan(0)
+      await page.keyboard.press('Escape')
+      await expect(comparison).toBeHidden()
+      await expect(page.locator('#name')).toHaveText('Reedhaven')
       await page.keyboard.press('g')
       await expect(button('Hex grid')).toHaveAttribute('aria-pressed', 'true')
 
@@ -67,6 +79,9 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
         await button(stage).click()
         await expect(button(stage)).toHaveAttribute('aria-pressed', 'true')
         await expect(page.locator('#epochs [aria-pressed="true"]')).toHaveCount(1)
+        await expect(page.locator('#trait')).toHaveText('Two grain per turn')
+        await expect(page.locator('#type')).toHaveText('River mouth')
+        await expect(page.locator('#compare')).toBeVisible({ visible: stage === 'Merchant Quay' })
         await expect(scale).toHaveText(zoomed)
         await expect.poll(anchor).toEqual(position)
       }

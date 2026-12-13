@@ -7,6 +7,7 @@ const art = document.querySelector<HTMLButtonElement>('#art')!
 const explore = document.querySelector<HTMLButtonElement>('#explore')!
 const clean = document.querySelector<HTMLButtonElement>('#clean')!
 const guide = document.querySelector<HTMLDialogElement>('#guide')!
+const architecture = document.querySelector<HTMLDialogElement>('#architecture')!
 const choices = [...document.querySelectorAll<HTMLButtonElement>('[data-art]')]
 const paintings = [...document.querySelectorAll<HTMLImageElement>('#paintings img')]
 let current = 2
@@ -30,6 +31,7 @@ function fullArt(active: boolean) {
 
 function navigate() {
   const viewMap = location.hash === '#valley'
+  if (architecture.open) architecture.close()
   fullArt(false)
   map.hidden = !viewMap
   gallery.hidden = viewMap
@@ -53,19 +55,21 @@ document.querySelector<HTMLButtonElement>('#brand')!.onclick = art.onclick = () 
   location.hash = 'art'
 }
 document.querySelector<HTMLButtonElement>('#help')!.onclick = () => guide.showModal()
-guide.addEventListener('click', (event) => {
-  const b = guide.getBoundingClientRect()
-  if (
-    event.clientX < b.left || event.clientX > b.right || event.clientY < b.top ||
-    event.clientY > b.bottom
-  ) {
-    guide.close()
-  }
-})
+for (const modal of [guide, architecture]) {
+  modal.addEventListener('click', (event) => {
+    const b = modal.getBoundingClientRect()
+    if (
+      event.clientX < b.left || event.clientX > b.right || event.clientY < b.top ||
+      event.clientY > b.bottom
+    ) {
+      modal.close()
+    }
+  })
+}
 
 window.addEventListener('hashchange', navigate)
 window.addEventListener('keydown', (event) => {
-  if (event.altKey || event.ctrlKey || event.metaKey || guide.open) return
+  if (event.altKey || event.ctrlKey || event.metaKey || guide.open || architecture.open) return
   const key = event.key.toLowerCase()
   if (key === '?') guide.showModal()
   if (map.hidden) {

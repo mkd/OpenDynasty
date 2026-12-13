@@ -10,8 +10,9 @@ The table describes the unmodified source PNGs in `public/concepts`. The renderi
 | carved-kingdoms.png | Original valley as a sculpted wooden diorama | Alternative |
 | living-antiquity.png | Original stone harbor, natural terrain, warm low sun | Selected direction |
 | valley.png | New high-angle environment guided by Living Antiquity, before settlement | Terrain study |
-| quay.png | Valley with a harbor market, landing and roadside farms | Option 1 |
-| keep.png | Valley with a walled keep, sheltered landing and roadside farms | Option 2 |
-| gardens.png | Valley with courtyards, terraces, fishing jetties and roadside farms | Option 3 |
+| quay.png | Valley with a harbor market, landing and roadside farms | Selected layout for Reedhaven |
+| keep.png | Valley with a walled keep, sheltered landing and roadside farms | Alternative |
+| gardens.png | Valley with courtyards, terraces, fishing jetties and roadside farms | Alternative |
+| quay-architecture.png | Three regional architecture studies based on quay.png, from left to right inspired by Adriatic coastal, North Sea and lower Yangtze building traditions | Concept comparison |
 
 The opening screen's controls and crest are original inline SVG in `index.html`. The low-poly comparison is authored procedurally in `src/study.ts`. The interface uses locally installed system typefaces. No fonts, audio, external textures or third-party game content are bundled.

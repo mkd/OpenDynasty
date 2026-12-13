@@ -17,7 +17,7 @@ npm ci
 npm run dev
 ```
 
-Open the loopback address printed by Vite. Choose **Explore the valley**. Select **Before** to see the terrain, then **Merchant Quay**, **Hill Keep** or **Garden Port**. The browser remembers the last layout when storage is available.
+Open the loopback address printed by Vite. Choose **Explore the valley**. Select **Before** to see the terrain, then **Merchant Quay**, **Hill Keep** or **Garden Port**. Select **Reedhaven → Compare architecture** to inspect three regional variations of the same commercial harbor. A fresh visit always starts with Merchant Quay.
 
 | Action | Controls |
 | --- | --- |
@@ -40,7 +40,7 @@ npm run preview
 npm run standalone
 ```
 
-Serve the contents of `dist/` on a static HTTP server. The app has no runtime service, CDN, account or telemetry dependency. The standalone command also produces `OpenDynasty-Preview.html`. Open that file directly for an offline review. The standalone build includes seven full-resolution PNG studies, so expect a large file.
+Serve the contents of `dist/` on a static HTTP server. The app has no runtime service, CDN, account or telemetry dependency. The standalone command also produces `OpenDynasty-Preview.html`. Open that file directly for an offline review. The standalone build includes eight full-resolution PNG studies, so expect a large file.
 
 For the browser suite, install the matching Playwright engines once and run the tests.
 
@@ -54,7 +54,7 @@ The tests use port 5182 on the loopback interface. Check Safari separately on Ap
 ### What to inspect
 
 1. Can you distinguish the river mouth, the pass and the farming town without labels?
-2. Which harbor layout makes trade, access and geography easiest to understand?
+2. Can you identify each building tradition by silhouette while still recognizing the same harbor?
 3. Does the grid stay legible when you zoom, pan and select a site?
 4. Is there a good reason to accept the production cost of 3D?
 
