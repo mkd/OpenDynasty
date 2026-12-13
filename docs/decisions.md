@@ -17,6 +17,11 @@
 - Treat a port's use and layout separately from its architecture. The original limestone version is one expression of Merchant Quay. Regional architecture is a design proposal under review. The three studies are visual references, not a confirmed civilization roster.
 - Proposed growth rule: use the builders' architectural tradition, local materials and period for new construction. Existing districts keep their history after a change of government. Ensure that ownership remains clear through heraldry and map labels. Neither the structure of a roof nor the art selection changes the city's yields.
 
-## Next review
+## 2026-12-13 · OD-002 playable valley
 
-Check the valley in real browsers, record pan performance, and check if the cultural variants are distinguishable at regional zoom. When developing the living map, establish separate stable terrain, roads, settlement pieces and player knowledge before layering exploration and movement on top.
+- Start directly at the founding decision. Keep the approved Merchant Quay plate as a fixed backdrop. The active game uses a ten-location graph so a player can read connections without interpreting painted hexes as physical terrain. The older 16 × 12 atlas is at /atlas.html.
+- The short trade game and 30-turn campaign are experiments. The longer campaign is the default. One rival uses the same costs, order budget and sight restrictions. Renown breaks tied deliveries. Capital capture ends play immediately. In the campaign, scholarly victory takes priority over a charter at turn end.
+- Map marks, new settlement roofs, guard rules, and the two fictional houses are provisional. Keep the three-option review before producing final art in each family. Track the original builder per district so future cultural art survives a change of government.
+- Campaign format 1 records the seed, mode and validated command sequence. No live random draws, clocks or pending server jobs are required. Replaying reconstructs the whole state, including outstanding treaty offers. Preserve a v1 replay path or migrate saves before changing the rules. Render the Chronicle using the knowledge of each historical turn.
+- Local saves warn about stale tabs. Optional accounts use SQLite and an explicit backup and restore step with revision checks. Solo clients can replay any legal sequence. Server validation alone does not provide authoritative multiplayer or anti-cheat.
+- Next playtest question is whether players want a second campaign after learning Navigation and the crossing. Record the opening, settlement count, result turn, victory path and where the player first struggled to find an action. Compare the guard rush with the other paths before expanding the map.

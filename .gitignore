@@ -14,3 +14,8 @@ test-results/
 generated_images/
 OpenDynasty-Kickoff.md
 OpenDynasty-Preview.html
+OpenDynasty.html
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

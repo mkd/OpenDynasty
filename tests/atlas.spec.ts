@@ -12,7 +12,7 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
       const active = page.locator('#paintings img.active')
 
       await page.addInitScript(() => localStorage.setItem('od-review-layout', '2'))
-      await page.goto('/')
+      await page.goto('/atlas.html')
       await expect(button('Living Antiquity')).toHaveAttribute('aria-pressed', 'true')
       await expect(active).toHaveAttribute('alt', /^Living Antiquity/)
       for (const study of ['Painted Atlas', 'Carved Kingdoms', 'Living Antiquity']) {

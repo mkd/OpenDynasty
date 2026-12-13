@@ -15,4 +15,8 @@ The table describes the unmodified source PNGs in `public/concepts`. The renderi
 | gardens.png | Valley with courtyards, terraces, fishing jetties and roadside farms | Alternative |
 | quay-architecture.png | Three regional architecture studies based on quay.png, from left to right inspired by Adriatic coastal, North Sea and lower Yangtze building traditions | Concept comparison |
 
-The opening screen's controls and crest are original inline SVG in `index.html`. The low-poly comparison is authored procedurally in `src/study.ts`. The interface uses locally installed system typefaces. No fonts, audio, external textures or third-party game content are bundled.
+The art gallery’s controls and crest are original inline SVG in `atlas.html`. The low-poly comparison is authored procedurally in `src/study.ts`. The interface uses locally installed system typefaces. No fonts, recorded audio, external textures or third-party game content are bundled.
+
+## Campaign artwork
+
+The match uses the unmodified Merchant Quay plate. The crest in `index.html`, the glyphs in `src/game/icons.ts`, and the roofs, roads, fog and banners in `src/game/map.ts` are original editable vector studies. The two provisional roof silhouettes follow the builder of each district. The sound cues are original sequences of synthesized tones in `src/game/play.ts`. All original visual and audio material is credited to OpenDynasty contributors under CC BY-SA 4.0. Source code is AGPL-3.0-only.

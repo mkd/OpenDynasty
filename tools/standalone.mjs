@@ -65,7 +65,7 @@ link.addEventListener('click', event => {
 })
 </script>`
 
-let html = await page('index.html', 'src/main.ts')
+let html = await page('atlas.html', 'src/main.ts')
 html = swap(
   html,
   '<link rel="stylesheet" href="./src/style.css">',
@@ -99,3 +99,12 @@ await writeFile(output, html)
 console.log(
   `${output} · ${concepts.length} original PNGs · ${(Buffer.byteLength(html) / 1048576).toFixed(1)} MiB`,
 )
+
+// A small, separate file lets players start a match without decoding the gallery.
+let campaign = await page('index.html', 'src/game/play.ts')
+campaign = swap(campaign, '<link rel="stylesheet" href="./src/game/game.css">',
+  '<style>' + await read('src/game/game.css') + '</style>')
+campaign = swap(campaign, 'src="./concepts/quay.png"', 'src="data:image/png;base64,' +
+  (await readFile('public/concepts/quay.png')).toString('base64') + '"')
+await writeFile('OpenDynasty.html', campaign)
+console.log('OpenDynasty.html · playable offline · ' + (Buffer.byteLength(campaign)/1048576).toFixed(1) + ' MiB')

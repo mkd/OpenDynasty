@@ -1,0 +1,140 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#102f32">
+  <title>OpenDynasty · The River Valley</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <svg aria-hidden="true" class="icons" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="crest" viewBox="0 0 52 54">
+      <g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+        <path d="M4 13 26 3l22 10v17Q47 42 26 51 5 42 4 30Z"/>
+        <path d="m5 30 12-15 9 10 6-7 15 15M10 35q7-6 16-2t16 0M15 40q5-4 12-1t10 0M26 25l5 4M12 22l6-2 2 4"/>
+        <circle cx="32" cy="12" r="3" fill="currentColor" stroke="none"/>
+      </g>
+    </symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="grid" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/></symbol>
+    <symbol id="map-icon" viewBox="0 0 24 24"><path d="m2 5 7-2 6 3 7-2v15l-7 2-6-3-7 2zm7-2v15m6-12v15"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+    <symbol id="art-icon" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="9" r="1.4"/><path d="m2 17 6-5 3 3 4-5 7 7"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  </svg>
+  <main id="gallery" aria-label="Art direction">
+    <div id="paintings">
+      <img src="./concepts/painted-atlas.png" alt="Painted Atlas. A sunlit watercolor of a delta, an arched stone crossing and an ochre-roofed harbor.">
+      <img src="./concepts/carved-kingdoms.png" alt="Carved Kingdoms. Evergreen trees, bright roofs and angular cliffs in a wooden miniature.">
+      <img src="./concepts/living-antiquity.png" alt="Living Antiquity. A realistic harbor with late sunlight on the water." class="active" fetchpriority="high">
+    </div>
+    <div class="shade"></div>
+    <div class="opening">
+      <div class="eyebrow"><span class="ornament"></span> The Winter Charter</div>
+      <h1>The River Valley</h1>
+      <p>Two founding sites. One river. Follow the trade route from the mountain pass to the sea.</p>
+      <button id="explore" class="primary">Explore the valley <svg><use href="#arrow"/></svg></button>
+    </div>
+    <div class="selector">
+      <div class="eyebrow">Art studies <span class="rule"></span><span id="counter">03 / 03</span></div>
+      <div class="styles" aria-label="Compare art studies" role="group">
+        <button data-art="0" aria-pressed="false"><img src="./concepts/painted-atlas.png" alt=""><span>Painted Atlas</span></button>
+        <button data-art="1" aria-pressed="false"><img src="./concepts/carved-kingdoms.png" alt=""><span>Carved Kingdoms</span></button>
+        <button data-art="2" aria-pressed="true"><img src="./concepts/living-antiquity.png" alt=""><span>Living Antiquity</span></button>
+      </div>
+    </div>
+    <button id="clean" class="round" aria-label="View full artwork" title="View full artwork (H)"><svg><use href="#eye"/></svg></button>
+  </main>
+
+  <header id="mast">
+    <button id="brand" aria-label="OpenDynasty art studies"><svg class="crest"><use href="#crest"/></svg>OpenDynasty</button>
+    <div id="epochs" class="bar" role="group" aria-label="Settlement stage" hidden>
+      <button data-stage="0" aria-pressed="false">Before</button>
+      <button data-stage="1" aria-pressed="true">Merchant Quay</button>
+      <button data-stage="2" aria-pressed="false">Hill Keep</button>
+      <button data-stage="3" aria-pressed="false">Garden Port</button>
+    </div>
+    <nav>
+      <button id="art" aria-label="Art studies" hidden><svg><use href="#art-icon"/></svg> <span>Art studies</span></button>
+      <a href="./study.html" id="study" aria-label="3D study"><svg><use href="#grid"/></svg> <span>3D study</span></a>
+      <button id="help" class="round" aria-label="Help and credits">?</button>
+    </nav>
+  </header>
+  <main id="map" aria-label="The River Valley" hidden>
+    <div id="plates" hidden>
+      <img src="./concepts/valley.png" alt="">
+      <img src="./concepts/quay.png" alt="">
+      <img src="./concepts/keep.png" alt="">
+      <img src="./concepts/gardens.png" alt="">
+    </div>
+    <div id="field" tabindex="0" role="region" aria-label="Interactive valley. Arrow keys move the view. Press G for the grid, or 1, 2 and 3 for settlements.">
+      <canvas id="ground"></canvas><canvas id="overlay"></canvas>
+      <div id="places"></div><div id="error" role="alert" hidden></div>
+    </div>
+    <div class="map-shade"></div>
+    <aside id="inspector" hidden aria-live="polite">
+      <button id="dismiss" aria-label="Close selection"><svg><use href="#close"/></svg></button>
+      <div id="detail-art" aria-hidden="true"></div>
+      <div class="details">
+        <div class="eyebrow" id="type"></div>
+        <h2 id="name"></h2>
+        <p id="description"></p>
+        <div class="trait" id="trait"></div>
+        <button id="compare" aria-haspopup="dialog" aria-controls="architecture" class="measure" hidden>Compare architecture</button>
+      </div>
+    </aside>
+    <div class="map-key">
+      <span class="eyebrow">The River Valley</span>
+      <span id="hint">Select a site or any tile</span>
+    </div>
+    <div class="tools bar">
+      <button id="labels" title="Settlement labels (L)" aria-label="Settlement labels" aria-pressed="true"><svg><use href="#eye"/></svg></button>
+      <button id="toggleGrid" title="Hex grid (G)" aria-label="Hex grid" aria-pressed="false"><svg><use href="#grid"/></svg></button>
+      <button id="home" title="Recenter (0)" aria-label="Recenter"><svg><use href="#pin"/></svg></button>
+      <span class="divider"></span>
+      <button id="out" title="Zoom out" aria-label="Zoom out"><svg><use href="#minus"/></svg></button>
+      <button id="scale" aria-label="Cycle zoom levels">100%</button>
+      <button id="in" title="Zoom in" aria-label="Zoom in"><svg><use href="#plus"/></svg></button>
+    </div>
+  </main>
+  <dialog id="architecture" aria-labelledby="architecture-title">
+    <form method="dialog"><button class="round" aria-label="Close comparison"><svg><use href="#close"/></svg></button></form>
+    <div class="eyebrow">Reedhaven · Merchant Quay</div>
+    <h2 id="architecture-title">One harbor, three traditions</h2>
+    <p>Follow the rooflines from left to right. The market and piers serve the same purpose in each port.</p>
+    <figure>
+      <img src="./concepts/quay-architecture.png" alt="Three versions of Merchant Quay show a limestone arcade, steep timber warehouses and a courtyard hall with layered tile roofs." loading="lazy">
+      <figcaption>
+        <span>Adriatic coast<small>Stone arcades and terracotta</small></span>
+        <span>North Sea<small>Timber gables and lofts</small></span>
+        <span>Lower Yangtze<small>Courtyards and tiled eaves</small></span>
+      </figcaption>
+    </figure>
+    <small>Concepts inspired by regional building traditions. The port’s grain output stays the same.</small>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button aria-label="Close help" class="round"><svg><use href="#close"/></svg></button></form>
+    <div class="eyebrow">OpenDynasty · OD-001</div>
+    <h2 id="guide-title">Exploring the valley</h2>
+    <p>Reedhaven opens on Merchant Quay. Select its label and choose Compare architecture to see three building traditions. Hill Keep and Garden Port remain available as alternative layouts. Turns and rival decisions come later.</p>
+    <dl>
+      <dt>Art studies</dt><dd>← / → to compare, H for full artwork</dd>
+      <dt>Pan</dt><dd>Drag or use arrow keys</dd>
+      <dt>Zoom</dt><dd>Scroll, pinch or press + / −</dd>
+      <dt>Inspect</dt><dd>Click a tile or press 1, 2 or 3 for towns</dd>
+      <dt>Map</dt><dd>G for grid, L for labels, 0 to recenter, Esc to return</dd>
+    </dl>
+    <p id="renderer"></p>
+    <button id="benchmark" class="measure" hidden>Run a 4-second pan test</button>
+    <output id="result" aria-live="polite"></output>
+    <small>OpenDynasty contributors · Code <a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener">AGPL-3.0-only</a> · Art <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Original concept studies created with OpenAI image generation. <a href="https://github.com/mkd/OpenDynasty" target="_blank" rel="noopener">Project repository ↗</a></small>
+  </dialog>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
