@@ -1,0 +1,37 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>River Valley · OpenDynasty 3D study</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; color: #173a39; background: radial-gradient(ellipse at 48% 33%,#fdf9e8,#d2e0d6 75%,#abc6bc); font: 15px system-ui, sans-serif }
+    main { padding: clamp(16px,3vw,40px); height: 100dvh; display: grid; grid-template: auto minmax(0,1fr) auto / minmax(0,1fr) }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+    small, strong { letter-spacing: .17em; font-weight: 650; text-transform: uppercase; font-size: 11px }
+    h1 { margin: 5px 0 0; font: normal clamp(23px,3vw,42px)/1.1 Georgia,serif }
+    a,button { text-decoration: none; font: inherit; color: inherit; border-radius: 30px; border: 1px solid #264a4950; padding: 11px 17px; background: #fcf8ed90; cursor: pointer }
+    a:hover,button:hover { background: #fff9eb }
+    button[aria-pressed=true] { background: #173a39; color: #fff9eb }
+    canvas { min-width: 0; min-height: 0; width: 100%; height: 100%; filter: drop-shadow(0 13px 10px #19453842) }
+    p { margin: auto; line-height: 1.6 }
+    @media (max-width: 550px) { strong { font-size: 9px } a,button { font-size: 13px; padding: 10px } footer { flex-wrap: wrap } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="./">← Back to atlas</a>
+      <strong>OpenDynasty</strong>
+    </header>
+    <canvas aria-label="Angled miniature of the river valley with mountain forests, a crossing and coastal settlements"></canvas>
+    <footer>
+      <div><small>3D study · Fixed angle</small><h1>The River Valley</h1></div>
+      <button type="button" aria-pressed="true">Settlements</button>
+    </footer>
+  </main>
+  <script type="module" src="./src/study.ts"></script>
+</body>
+</html>

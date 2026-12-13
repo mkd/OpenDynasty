@@ -1,0 +1,17 @@
+# Art studies and attribution
+
+Credit OpenDynasty contributors, [mkd/OpenDynasty](https://github.com/mkd/OpenDynasty), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) where applicable. These original preliminary PNGs were created for this project with OpenAI image generation on 13 December 2026. They contain no imported game artwork. The project makes no claim to exclusive rights in purely machine-generated elements.
+
+The table describes the unmodified source PNGs in `public/concepts`. The rendering layer displays these originals. They have no hidden layered masters. Future production work must include editable source layers or models together with runtime exports.
+
+| File | Source and visual treatment | Status |
+| --- | --- | --- |
+| painted-atlas.png | Original Mediterranean river, pigment washes and pen contours | Alternative |
+| carved-kingdoms.png | Original valley as a sculpted wooden diorama | Alternative |
+| living-antiquity.png | Original stone harbor, natural terrain, warm low sun | Selected direction |
+| valley.png | New high-angle environment guided by Living Antiquity, before settlement | Terrain study |
+| quay.png | Valley with a harbor market, landing and roadside farms | Option 1 |
+| keep.png | Valley with a walled keep, sheltered landing and roadside farms | Option 2 |
+| gardens.png | Valley with courtyards, terraces, fishing jetties and roadside farms | Option 3 |
+
+The opening screen's controls and crest are original inline SVG in `index.html`. The low-poly comparison is authored procedurally in `src/study.ts`. The interface uses locally installed system typefaces. No fonts, audio, external textures or third-party game content are bundled.

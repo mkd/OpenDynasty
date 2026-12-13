@@ -1,0 +1,16 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+*.bundle
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+*.log
+*.key
+*.pem
+generated_images/
+OpenDynasty-Kickoff.md
+OpenDynasty-Preview.html
