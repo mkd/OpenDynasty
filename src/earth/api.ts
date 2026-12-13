@@ -16,7 +16,7 @@ export class Server {
     const headers:Record<string,string>={Accept:'application/json'}
     if(this.user) headers['X-OpenDynasty-User']=this.user
     if(body) headers['Content-Type']='application/json'
-    const result=await fetch('/api/'+path,{
+    const result=await fetch('./api/'+path,{
       method:body?'POST':'GET',headers,body:JSON.stringify(body),credentials:'same-origin',mode:'same-origin',
       cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)
     })

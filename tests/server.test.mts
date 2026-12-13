@@ -117,3 +117,35 @@ test('HTTPS proxy mode checks the host and sets a secure origin-bound cookie', a
   assert.equal(res.statusCode, 200)
   assert.match(res.headers['set-cookie'][0], /^__Host-od=.*; Secure$/)
 })
+
+test('a shared HTTPS host scopes the game session and clears it on the same path', async t => {
+  const origin = 'https://dynasty.example'
+  const { base } = await fixture(t, { origin, cookiePath: '/opendynasty/' })
+  async function proxy(path: string, method: string, cookie = '', name = '') {
+    const req = request(base + '/api/' + path, {
+      method, headers: {
+        origin, host: 'dynasty.example', cookie, 'Content-Type': 'application/json',
+        ...(name ? { 'x-opendynasty-user': name } : {}),
+      },
+    })
+    req.end(method === 'POST' ? '{}' : undefined)
+    const [res] = await once(req, 'response')
+    let data = ''
+    for await (const chunk of res) data += chunk
+    assert.equal(res.statusCode, 200, data)
+    return { cookie: res.headers['set-cookie']?.[0], body: JSON.parse(data) }
+  }
+  const guest = await proxy('guest', 'POST')
+  assert.match(guest.cookie, /^__Secure-opendynasty=[^;]+; Path=\/opendynasty\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure$/)
+  const token = guest.cookie.split(';')[0]
+  assert.deepEqual((await proxy('session', 'GET', 'other=abc; ' + token)).body, guest.body)
+  const logout = await proxy('logout', 'POST', token, guest.body.user)
+  assert.equal(logout.cookie, '__Secure-opendynasty=; Path=/opendynasty/; HttpOnly; SameSite=Strict; Max-Age=0; Secure')
+  assert.equal((await proxy('session', 'GET', token)).body.user, null)
+})
+
+test('cookie paths cannot contain header attributes or relative segments', () => {
+  for (const cookiePath of ['opendynasty/', '//', '/../', '/game; Domain=example.com/', '/game']) {
+    assert.throws(() => createHost({ cookiePath }), /OD_COOKIE_PATH/)
+  }
+})

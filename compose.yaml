@@ -10,8 +10,10 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${OD_HOST_PORT:-8080}:8080"
     environment:
+      OD_ORIGIN: "${OD_ORIGIN:-}"
+      OD_COOKIE_PATH: "${OD_COOKIE_PATH:-/}"
       OD_SIGNUP: "${OD_SIGNUP:-1}"
       OD_GUEST: "${OD_GUEST:-1}"
     volumes:

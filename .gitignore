@@ -21,3 +21,5 @@ OpenDynasty.html
 *.sqlite-shm
 
 dist-worker/
+OpenDynasty-Deploy/
+__pycache__/

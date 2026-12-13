@@ -34,3 +34,7 @@
 !drizzle/*.sql
 !deploy/worker.mjs
 !deploy/gateway.mjs
+!deploy/subpath/*.py
+!deploy/subpath/*.yaml
+!deploy/subpath/*.sh
+!deploy/subpath/*.command

@@ -78,3 +78,29 @@ The optional [Worker adapter](../server/edge.mjs) shares the game engine and bro
 The hosted edition saves accounts and worlds separately from self-hosted copies. It derives a public alias from the signed-in identity. Invitations cannot grant access to the private server. Room membership, projected views, order rules and turn boundaries work the same way. Each write checks the saved revision in a single database update.
 
 From the hosted game's source download, run `npm ci`, then `node deploy/worker.mjs` with the zip utility installed. This writes `dist-worker/server/index.js`. The online source archive contains the campaign, tests for the adapter and simulation, build files and unmodified backdrop. The separate historical gallery, native server and hosting account configuration are excluded.
+
+## Hosting under an existing site's path
+
+Use a separate loopback port and the existing HTTPS proxy. For example, set
+`OD_HOST_PORT=18084`, `OD_ORIGIN=https://example.org` and
+`OD_COOKIE_PATH=/opendynasty/` for the game service. Keep the port inside
+the container at 8080. The origin is a scheme and hostname only. The cookie
+path must begin and end in a slash. Its default is `/`.
+
+Place the following routes inside the existing site, ahead of any catch-all
+route or rewrite. Keep the original site handler for all other requests.
+
+```caddyfile
+redir /opendynasty /opendynasty/ 308
+handle_path /opendynasty/* {
+    reverse_proxy 127.0.0.1:18084
+}
+```
+
+This strips the mounting prefix once. Preserve the host and origin headers
+and the query string. A second Caddy instance would compete for ports 80 and
+443. When Caddy itself runs in a container, use a shared private Docker
+network and the game container's service address instead of host loopback.
+All applications on the shared origin must be trusted, even with separate
+cookie paths. The private hosted edition and self-hosted server do not share
+accounts or saves.

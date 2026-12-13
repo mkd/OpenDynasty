@@ -86,7 +86,7 @@ function menu() {
     <button data-do="help">How to play</button>
     <button data-do="sound">${enabled?'Mute':'Enable'} music and sounds</button>
     ${room?'<button data-do="leave">Leave this world permanently</button>':''}
-    <div class="between"><a href="/source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
+    <div class="between"><a href="./source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
     <small>OpenDynasty contributors · AGPL-3.0-only code · CC BY-SA 4.0 art and music</small>`)
 }
 function renderLobby() {

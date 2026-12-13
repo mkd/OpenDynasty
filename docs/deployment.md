@@ -78,3 +78,38 @@ Verify a saved match and play a turn. Upgrade this test copy first. To roll back
 The build script archives the selected paths from Git HEAD. Commit the public release files before building. Uncommitted files stay out of the build context. The [allowlist](../.dockerignore) limits what the image copies. Extend both it and [the build script](../deploy/build.sh) when adding new kinds of source files. Follow [release preparation](../LICENSES/README.md) for license texts. The build stage packages the exact source inputs, runs unit tests and compiles the browser client. The runtime image has no npm dependency tree.
 
 Download `/source.zip` from the running game. Verify the archive contains both client and server code, artwork, notices, build scripts and deployment files. To rebuild from an unmodified source ZIP without a Git repository, unpack it into an empty directory, enter its OpenDynasty folder and run `docker build --pull --tag "opendynasty:${OD_TAG:-local}" .` in place of the Git build script. Do this only in a clean extract. Everything copied into the build is published in the source ZIP.
+
+## Installing alongside a running Docker Caddy
+
+The [subpath installer](../deploy/subpath/) adds only the game under
+`/opendynasty/` to an existing HTTPS site. It expects a container named
+`caddy`, a host bind mount at `/etc/caddy/Caddyfile` or its parent, a single
+dedicated domain block, and an existing user-defined Docker network shared
+with the proxy. The game has no published host ports. Guests and account
+registration are enabled. All applications on this origin must be trusted.
+
+The target needs Python 3, curl, Docker with Compose v2 and a working Caddy
+admin endpoint inside the container. Run the package script from a clean Git
+checkout on a Mac after `npm ci`. Substitute the SSH destination, domain and
+network. If Caddy has exactly one custom network, `auto` selects it.
+
+```sh
+python3 -B deploy/subpath/test_install.py
+bash deploy/subpath/package.sh root@my-server example.org web /tmp/OpenDynasty-release
+bash /tmp/OpenDynasty-release/Deploy-OpenDynasty.command
+```
+
+The launcher checks the release hash on both computers, verifies the SSH
+host key and streams only the prebuilt release. Keep its three files together.
+The server stores releases under `/opt/opendynasty/releases`, with a
+`current` symlink and a separate `backups` directory for private Caddyfile
+snapshots. The launcher checks the game container's health before reloading
+Caddy. It checks the homepage, redirect, browser bundle, API and source link.
+A failed check restores the old configuration and previous game service.
+A failed first install preserves the world volume. The final public check
+runs from the Mac. It does not roll back a working server if the Mac loses
+connectivity.
+
+Run `docker compose` from `/opt/opendynasty/current` for operations. The
+database resides in `opendynasty-subpath_world`. Back up this volume before
+upgrading a live game. Avoid deleting it when stopping containers.
