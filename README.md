@@ -32,13 +32,15 @@ A guest session lasts 14 days. Register before it expires to recover your games 
 
 On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
 
-## Version 0.5
+## Version 0.5.1
 
 Earth has **259,200 hexes** on a 720 × 360 grid. Movement, sight, road links, settlement spacing, borders and combat share the same six neighbors. Longitude wraps. Honshu has 97 connected land hexes. Existing Earth games migrate automatically. Reload open tabs after upgrading. Version 0.4 positions stay in place, though a few improvements at the corners of the old square radius may now lie beyond a city’s two-hex reach.
 
-Open **Map style** to compare three presentations on the same position. **Cinematic** uses detailed illustrations when stationary and animated models in motion. **Sculpted** keeps units and cities in 3D. **Tactical** uses smaller figures, resource names and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
+Open **Map style** to compare three presentations on the same position. **Cinematic** uses detailed illustrations when stationary and animated models in motion. **Sculpted** keeps units and cities in 3D. **Tactical** uses smaller figures and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
 
-Each citizen automatically works one of [nine resources](docs/resources.md) on the city hex or its neighbors. Check **First harvest** before settling and **Local resources** in any city you manage. Hover a deposit for its benefits. As Japan, try founding Kyoto and researching Sailing. Deer feed your first citizen and a second citizen can work the coastal fish.
+Each citizen automatically works one of [nine resources](docs/resources.md) on the city hex or its neighbors. Check **First harvest** before settling and **Local resources** in any city you manage. Hover over a resource or select its hex to see its benefits in the side panel. Resource names stay off the map in every style. As Japan, try founding Kyoto and researching Sailing. Deer feed your first citizen and a second citizen can work the coastal fish.
+
+Open **Map style → Nature** to see six kinds of sea life, twelve land animals and nine regional trees. Choose **Quiet**, **Natural** (default) or **Abundant** to adjust how often you see wildlife on this device. Near Japan, look for dolphins northwest of the starting settler and a whale offshore to the southeast. These sightings leave food, production and saved positions unchanged.
 
 The alternate-history setting uses simplified modern coastlines throughout. The campaign has 28 technologies across six eras, five governments, four founding beliefs and four unit roles. City architecture uses five provisional families and follows the original founder. Explorers ride camels on desert tiles, warriors gain mounts from the third era, and embarked units use boats. These appearances preserve the four original gameplay roles.
 

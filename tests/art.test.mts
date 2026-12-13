@@ -5,17 +5,18 @@ import {readFileSync} from 'node:fs'
 import {artPath,cityIndex,cityTier,resourceIndex} from '../src/earth/atlas.ts'
 import {civs} from '../src/earth/content.ts'
 import {resources} from '../src/earth/resources.ts'
+import {deposit} from '../src/earth/hexpaint.ts'
 import {resourceArt} from '../src/earth/resourceart.ts'
 
-test('the browser can address all four transparent sheets under a subpath',()=>{
-  for(const name of ['nature','cities','units','resources'] as const) {
+test('the browser can address all transparent sheets under a subpath',()=>{
+  for(const name of ['nature','cities','units','resources','fauna','trees'] as const) {
     const url=new URL(artPath(name),'https://example.org/opendynasty/')
     assert.equal(url.pathname,'/opendynasty/art/'+name+'.webp')
     const data=readFileSync(new URL('../public/'+artPath(name),import.meta.url))
     assert.equal(data.toString('ascii',8,16),'WEBPVP8X')
     assert.ok(data[20]&0x10,'alpha channel')
     const width=data.readUIntLE(24,3)+1,height=data.readUIntLE(27,3)+1
-    assert.deepEqual([width,height],name==='cities'?[1619,971]:[1254,1254])
+    assert.deepEqual([width,height],name==='cities'?[1619,971]:name==='fauna'?[1448,1086]:[1254,1254])
   }
 })
 
@@ -27,4 +28,17 @@ test('resources and regional city styles use distinct valid artwork',()=>{
   assert.equal(cityTier({population:1,buildings:[]}),0)
   assert.equal(cityTier({population:4,buildings:[]}),1)
   assert.equal(cityTier({population:1,buildings:['walls']}),2)
+})
+
+test('resource painting never prints labels, even while the artwork is loading',()=>{
+  const text:string[]=[]
+  const capture=(s:string)=>text.push(s)
+  const brush={
+    save(){},restore(){},translate(){},transform(){},fillRect(){},
+    createRadialGradient(){return {addColorStop(){}}},
+    fillText:capture,strokeText:capture
+  } as unknown as CanvasRenderingContext2D
+  for(const id of Object.keys(resources) as Array<keyof typeof resources>)
+    for(const size of [32,145,250]) for(const busy of [false,true]) deposit(brush,0,0,size,id,busy)
+  assert.deepEqual(text,[])
 })

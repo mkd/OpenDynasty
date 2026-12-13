@@ -138,7 +138,7 @@ function help() {
     <h3>Move across Earth</h3><p>Select a unit and one of its six neighboring hexes highlighted for movement. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
     <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
     <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
-    <p>Hover over a resource to see what it offers. Choose Map style and select Tactical to show resource names. Drag a portrait to see the animated model from any angle.</p>
+    <p>Hover over a resource or select its hex to see details in the side panel. Open Map style and choose Nature to browse animals and trees or change how often wildlife appears. Wild animals leave the hex when a unit arrives. They have no effect on harvests.</p>
     <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
     <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
@@ -213,7 +213,7 @@ function renderGame(reset=true) {
   el('resources').innerHTML=resources(v)
   el('date').innerHTML=dateCard(v)
   el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${label}</button>`).join('')
-  el('details').innerHTML=council(v,s,actions)
+  el('details').innerHTML=council(v,s,actions,map?.selectedWildlife(v,s.tile))
   el('details').scrollTop=reset?0:offset
   const open=unitsOf(v).filter(available).length
   const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated)
@@ -248,7 +248,7 @@ function receive(next:Room,cmd?:Command) {
     el('lobby').hidden=true
     el('game').hidden=false
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
-      tile=>void run(()=>onTile(tile)))
+      tile=>void run(()=>onTile(tile)),el('survey'))
   }
   const u=unitsOf(v).find(x=>x.id===s.unit)
   if(changed) {
@@ -346,7 +346,7 @@ async function control(key:string) {
     case 'saves':return saves()
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
     case 'mapstyle':
-    case 'inspect':dialog.close();return inspect(v!,s.unit,()=>map?.refresh(),key==='inspect')
+    case 'inspect':dialog.close();return inspect(v!,s.unit,()=>{map?.refresh();renderGame(false)},key==='inspect')
     case 'copy':{
       const link=shareLink()
       try {await navigator.clipboard.writeText(link);message('Invitation link copied. Wait for your friends to appear here.')}

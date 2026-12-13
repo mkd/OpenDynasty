@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original procedural miniature canopies, ground cover and scree, CC BY-SA 4.0.
-import { HEIGHT, terrain } from './geography.ts'
+import { HEIGHT, coordinates, neighbors, terrain } from './geography.ts'
 import { stamp } from './atlas.ts'
 import { CHUNK, GRAIN, SIZE, index, random, type Relief } from './relief.ts'
 
@@ -9,7 +9,16 @@ const tones = {
   jungle:[71,132,52], olive:[144,156,98], rock:[167,145,116], bloom:[157,132,176],
 }
 type Species=keyof typeof tones
-type Feature=Species|'snow'|'peak'|'mesa'|'outcrop'
+// An unloaded regional sheet can still use the base sheet, then the original
+// procedural foliage. Fallbacks never affect a tree's position or scale.
+const baseTree={
+  birch:'oak', maple:'amber', fir:'pine', willow:'oak', acacia:'oak',
+  baobab:'oak', cedar:'pine', mangrove:'jungle', blossom:'oak',
+} as const
+type RegionalTree=keyof typeof baseTree
+type Tree=RegionalTree|'oak'|'pine'|'amber'|'cypress'|'jungle'
+type Feature=Species|RegionalTree|'snow'|'peak'|'mesa'|'outcrop'
+function regional(kind:Feature):kind is RegionalTree { return kind in baseTree }
 type Brush=CanvasRenderingContext2D
 const side=36, anchorX=12, anchorY=30, resolution=2
 export type Plant={x:number, y:number, scale:number, art:HTMLCanvasElement, rise?:number}
@@ -23,13 +32,13 @@ const ornaments:Partial<Record<Feature,string>>={
 // Keep the full source detail on distant peaks and large trees. A feathered
 // foot lets the local rocks and undergrowth show through at the base.
 function landmark(kind:Feature,variant:number) {
-  const name=ornaments[kind]
+  const name=regional(kind)?kind:ornaments[kind]
   if(!name) return
   const mountain=ridges.has(kind), scale=mountain?12:4
   const canvas=document.createElement('canvas'), n=side*scale
   canvas.width=canvas.height=n
   const c=canvas.getContext('2d')!
-  if(!stamp(c,'nature',name,anchorX*scale,anchorY*scale,23*scale,23*scale)) return
+  if(!stamp(c,regional(kind)?'trees':'nature',name,anchorX*scale,anchorY*scale,23*scale,23*scale)) return
   c.globalCompositeOperation='source-atop'
   if(variant>0) {
     c.fillStyle=['','#1321252c','#f0b34916'][variant]
@@ -50,6 +59,17 @@ function landmark(kind:Feature,variant:number) {
   shadow.fillStyle='#192330'
   shadow.fillRect(0,0,shade.width,shade.height)
   shadows.set(canvas,shade)
+  // Soft contact at ground level, independent of the longer cast shadow.
+  if(!mountain) {
+    c.globalCompositeOperation='destination-over'
+    c.translate(anchorX*scale,anchorY*scale)
+    c.scale(scale,scale*.31)
+    const foot=c.createRadialGradient(0,0,0,0,0,6)
+    foot.addColorStop(0,'#1c1c18b3')
+    foot.addColorStop(1,'#1c1c1800')
+    c.fillStyle=foot
+    c.fillRect(-6,-6,12,12)
+  }
   return canvas
 }
 
@@ -125,18 +145,19 @@ function sprite(kind:Species,seed:number) {
 const atlas=new Map<Feature, HTMLCanvasElement[]>()
 export function clearGrove() { atlas.clear() }
 
-function art(kind:Feature,rand:()=>number) {
+function art(kind:Feature,rand:()=>number):HTMLCanvasElement {
   let variants=atlas.get(kind)
   if(!variants) {
     const first=landmark(kind,0)
     if(first) variants=[first,landmark(kind,1)!,landmark(kind,2)!]
-    else if(kind==='snow'||kind==='peak'||kind==='mesa') variants=[]
+    else if(regional(kind)||kind==='snow'||kind==='peak'||kind==='mesa') variants=[]
     else {
       const species=kind==='outcrop'?'rock':kind
       variants=Array.from({length:5},(_,i)=>sprite(species,3213+i*81733+kind.length))
     }
     atlas.set(kind,variants)
   }
+  if(regional(kind) && !variants.length) return art(baseTree[kind],rand)
   return variants[Math.floor(rand()*variants.length)]
 }
 
@@ -177,6 +198,75 @@ function scatter(rand:()=>number) {
   return { x:rand()-.5, y:(rand()-.5)*2/3 }
 }
 
+type Canopy={x:number,y:number,scale:number,kind:Tree}
+
+// Each stand has a dominant species, a companion and an occasional accent.
+// Terrain alone cannot distinguish a savanna from the plains near Kyoto.
+function woodlandMix(id:number,river:boolean,season:number):readonly [Tree,Tree,Tree] {
+  const {lat,lon}=coordinates(id), latitude=Math.abs(lat)
+  const upland=terrain[id]==='hills'||terrain[id]==='mountains'
+  if(terrain[id]==='mountains') return ['fir','pine','cedar']
+  if(latitude<25 && !upland && neighbors(id).some(n=>terrain[n]==='coast')) {
+    return ['mangrove','jungle','oak']
+  }
+  if(river && latitude>=22 && latitude<58) {
+    return latitude<35 ? ['willow','jungle','acacia'] : ['willow','oak','birch']
+  }
+  if(lat>=28 && lat<46 && lon>=115 && lon<147) {
+    // Keep the pink spring blossom and russet autumn foliage in separate groves.
+    if(season<(lon>=129 ? .5 : .12)) return ['cedar','blossom','oak']
+    if(season<(lon>=129 ? .72 : .24)) return ['cedar','oak','blossom']
+    return ['oak','cedar','maple']
+  }
+  if(latitude>=54 || upland && latitude>=42) return ['fir','pine','birch']
+  if(terrain[id]==='jungle') return ['jungle','oak','jungle']
+  if(latitude<26 && lon>-18 && lon<52) return ['acacia','oak','baobab']
+  if(latitude<26) return ['acacia','oak',river?'jungle':'amber']
+  if(lat>=30 && lat<45 && lon>-11 && lon<41) {
+    return upland?['cedar','pine','cypress']:['oak','cypress','cedar']
+  }
+  if(upland) return ['pine','fir','oak']
+  if(lat>=38 && (lon<-60 && lon>-98 || lon>98)) {
+    return season<.2 ? ['oak','maple','birch'] : ['oak','birch','maple']
+  }
+  return latitude>=45 ? ['birch','oak','amber'] : ['oak','pine','amber']
+}
+
+// Plan in hex-local coordinates. Every renderer, including a neighbouring
+// chunk painting the same overhanging crown, sees the same groups of trees.
+export function treeStands(id:number,rivers:ReadonlySet<number>) {
+  const kind=terrain[id], trees:Canopy[]=[]
+  if(kind==='coast'||kind==='ocean'||kind==='ice'||kind==='desert'||kind==='tundra') return trees
+  const rand=random(Math.imul(id+17,0x6ab632d7))
+  const mix=woodlandMix(id,rivers.has(id),rand())
+  const dense=kind==='forest'||kind==='jungle'
+  const groups=dense?7:kind==='hills'?3:1+Math.floor(rand()*2)
+  for(let g=0;g<groups;g++) {
+    const roll=rand()
+    const leader=mix[roll<.59?0:roll<.88?1:2]
+    const count=leader==='baobab'?1:dense?3:2
+    let root:Canopy|undefined
+    for(let i=0;i<count;i++) {
+      const species=i===0||rand()<.55?leader:mix[1]
+      const scale=(i===0?1.02+rand()*.21:.68+rand()*.28)*(kind==='mountains' ? .78 : 1)
+      for(let attempt=0;attempt<8;attempt++) {
+        const pos=scatter(rand)
+        const x=root?root.x+pos.x*.49:pos.x, y=root?root.y+pos.y*.49:pos.y
+        if(Math.abs(x)>.47 || 2*Math.abs(x)+3*Math.abs(y)>1.93) continue
+        // Reserve the area for wildlife and units along the tree's full height.
+        const gap=Math.min(y,0)+Math.max(y-.35*scale,0)
+        if(x*x+gap*gap<.069) continue
+        if(trees.some(t=>(t.x-x)**2+(t.y-y)**2<.014)) continue
+        const tree={x,y,scale,kind:species}
+        trees.push(tree)
+        root??=tree
+        break
+      }
+    }
+  }
+  return trees
+}
+
 export function grove(c:Brush,relief:Relief,left:number,top:number,rivers:ReadonlySet<number>,depth?:Uint8Array) {
   const still:Plant[]=[], moving:Plant[]=[]
   for(let row=-1;row<=CHUNK+1;row++) for(let col=-2;col<=CHUNK+1;col++) {
@@ -203,26 +293,35 @@ export function grove(c:Brush,relief:Relief,left:number,top:number,rivers:Readon
         if(shoulder) still.push({x:x+offset,y:y+5,scale:scale*.61,art:shoulder,rise:.89})
       }
     }
-    const count=kind==='coast'?0:kind==='jungle'?38:forest?37:kind==='desert'?3:hill?12:9
+    const tint=random(Math.imul(id+47,71999))
+    for(const tree of treeStands(id,rivers)) {
+      const x=GRAIN*(cx+tree.x), y=GRAIN*(cy+tree.y)
+      const height=relief.altitude(x,y), shade=tint()
+      if(height<1 || height>18) continue
+      if(depth && x>=0 && x<SIZE && y>=0 && y<SIZE && depth[Math.floor(y)*SIZE+Math.floor(x)]!==255) continue
+      // Mangroves follow the narrow tidal margin, giving way to palms inland.
+      const inland=tree.kind==='mangrove' && relief.altitude(x-16,y) && relief.altitude(x+16,y)
+        && relief.altitude(x,y-16) && relief.altitude(x,y+16)
+      const species=inland?'jungle':tree.kind
+      still.push({x,y,scale:tree.scale,art:art(species,()=>shade)})
+    }
+    const count=kind==='coast'?0:forest?14:kind==='desert'?3:hill?8:5
     for(let i=0;i<count;i++) {
       const pos=scatter(rand), cluster=(!forest && i%4!==0) || i%3===0
       const dx=cluster?center.x*.64+pos.x*.36:pos.x
       const dy=cluster?center.y*.64+pos.y*.36:pos.y
       const x=GRAIN*(cx+dx), y=GRAIN*(cy+dy)
       const type=rand(), desert=kind==='desert'
-      const stone=desert||type<(hill ? .38 : .08)
-      const bush=!stone && (i%4===0 || kind==='tundra')
-      const species:Feature=stone ? (type<.055 && lat<48?'outcrop':'rock') :
-        bush ? type>.75?'bloom':'olive' : kind==='jungle'?type<.62?'jungle':'oak':
-        lat>48||hill ? type<.92?'pine':'amber':
-        type<.23?'olive':type<.34?'cypress':type<.93?'oak':'amber'
-      const scale=(.57+rand()*.63)*(species==='outcrop'?1:stone?.51:bush?.47:forest?.96:.81)
+      const stone=desert||type<(hill ? .56 : .17)
+      const outcrop=type<.055 && lat<48 && (Math.abs(dx)>.27 || dy<-.27)
+      const species:Feature=stone ? (outcrop?'outcrop':'rock') : type>.8?'bloom':'olive'
+      const scale=(.57+rand()*.63)*(outcrop ? 1 : stone ? .51 : .47)
       const plant={x,y,scale,art:art(species,rand)}
       const height=relief.altitude(x,y)
       if(height<1 || height>18) continue
       if(rivers.has(id) && dx*dx+dy*dy<.071) continue
       if(x>=0 && x<SIZE && y>=0 && y<SIZE && depth?.[Math.floor(y)*SIZE+Math.floor(x)]===134) continue
-      if(bush && x>10 && y>19 && x<SIZE-12 && y<SIZE-4) {
+      if(!stone && i%3===0 && x>10 && y>19 && x<SIZE-12 && y<SIZE-4) {
         moving.push({...plant,x:x+2,y:y+1,scale:scale*.86})
       }
       still.push(plant)

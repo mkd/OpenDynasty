@@ -2,9 +2,12 @@
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
 import { onArt } from './atlas.ts'
 import { illustration } from './figures.ts'
-import { border, deposit, hex, tooltip } from './hexpaint.ts'
-import { resourceAt, resources, resourceEffect } from './resources.ts'
-import { hexResourceStatus } from './resourceui.ts'
+import { border, deposit, hex } from './hexpaint.ts'
+import { animalAt, type Animal } from './habitats.ts'
+import { drawCetaceans, swimmingArea } from './cetaceans.ts'
+import { paintAnimal, wildlifeNote, type Swimmer } from './wildlife.ts'
+import { resourceAt } from './resources.ts'
+import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, hexNeighbor, neighbors } from './geography.ts'
 import { CHUNK, Landscape, mapColor, index, ellipse } from './paint.ts'
@@ -56,17 +59,22 @@ export class EarthMap {
   private ownership=new Map<number,number>()
   private motions=new Map<number,Motion>()
   private fog=document.createElement('canvas')
+  private survey:HTMLElement
+  private foreground=new Set<number>()
+  private sightings=new Map<number,Animal>()
+  private swimmers:{tile:number,species:Swimmer,area:NonNullable<ReturnType<typeof swimmingArea>>}[]=[]
   private shoals:number[]=[]
   private labels:ReturnType<typeof cityLabel>[]=[]
   private facing=new Map<number,1|-1>()
 
-  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void) {
+  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void,survey:HTMLElement) {
+    this.survey=survey
     this.canvas=canvas
     this.mini=mini
     this.ctx=canvas.getContext('2d',{alpha:false})!
     this.onTile=onTile
     onArt(sheet=>{
-      if(sheet==='nature') this.terrain.clear()
+      if(sheet==='nature'||sheet==='trees') this.terrain.clear()
       this.invalidate()
     },this.stop.signal)
     this.observeInput()
@@ -119,14 +127,32 @@ export class EarthMap {
       this.invalidate()
     } else this.request()
   }
+  // Touch selection uses the same visibility and shoreline checks as the map.
+  selectedWildlife(v:View,tile:number) {
+    if(!v.visible.includes(tile) || v.improvements[tile] ||
+      v.cities.some(c=>c.tile===tile) || v.units.some(u=>u.tile===tile)) return ''
+    const id=animalAt(tile,prefs.wildlife)
+    if((id==='whale'||id==='dolphins') && !swimmingArea(tile,this.terrain,id)) return ''
+    return id?wildlifeNote(id):''
+  }
+  private hover(tile:number,force=false) {
+    if(this.hovered===tile && !force) return
+    this.hovered=tile
+    const id=this.sightings.get(tile)
+    const details=tile<0 || !this.view || !this.seen.has(tile)?'':
+      id?wildlifeNote(id):hexResource(this.view,tile,this.seen)
+    this.survey.hidden=!details
+    this.survey.innerHTML=details
+  }
   focus(tile:number) {
     if (!Number.isInteger(tile) || tile<0 || tile>=WIDTH*HEIGHT) return
-    this.hovered=-1
+    this.hover(-1)
     this.pos=center(tile)
     this.invalidate()
   }
   zoom(factor:number) { this.changeZoom(factor,{x:this.width/2,y:this.height/2}) }
   destroy() {
+    this.hover(-1)
     this.stop.abort()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)
@@ -153,6 +179,7 @@ export class EarthMap {
   private changeZoom(factor:number,p:Point) {
     const prev=this.tileSize
     if (!prev || !Number.isFinite(factor)) return
+    this.hover(-1)
     this.tileSize=this.constrain(prev*factor)
     this.pos.x+=(p.x-this.width/2)*(1/prev-1/this.tileSize)
     this.pos.y+=(p.y-this.height/2)*(1/prev-1/this.tileSize)/squash
@@ -203,14 +230,14 @@ export class EarthMap {
       const prev=this.pointers.get(e.pointerId)
       if(!prev) {
         if (e.pointerType==='mouse') {
-          this.hovered=this.tileAt(at)
+          this.hover(this.tileAt(at))
           this.request()
         }
         return
       }
       if (this.press && distance(at,this.press)<5) return
       this.press=null
-      this.hovered=-1
+      this.hover(-1)
       canvas.style.cursor='grabbing'
       const other=[...this.pointers].find(([id])=>id!==e.pointerId)?.[1]
       const a=other?midpoint(other,prev):prev, b=other?midpoint(other,at):at
@@ -220,7 +247,7 @@ export class EarthMap {
       this.pointers.set(e.pointerId,at)
       this.invalidate()
     },{signal})
-    canvas.addEventListener('pointerleave',()=>{this.hovered=-1;this.request()},{signal})
+    canvas.addEventListener('pointerleave',()=>{this.hover(-1);this.request()},{signal})
     const lift=(e:PointerEvent)=>{
       const tap=e.type==='pointerup' && this.press && this.pointers.has(e.pointerId) && distance(local(e),this.press)<5
       this.pointers.delete(e.pointerId)
@@ -266,7 +293,11 @@ export class EarthMap {
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
     if(!this.reduced.matches)
-      this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities)
+      this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
+    for(const {tile,species,area} of this.swimmers) {
+      const {x,y}=this.screen(tile)
+      drawCetaceans(c,x,y,w,h,tile,this.reduced.matches?0:t,species,this.terrain,area)
+    }
     for(const id of this.shoals) {
       const {x,y}=this.screen(id)
       drawShoal(c,x,y,w,h,id,this.reduced.matches?0:t,this.terrain)
@@ -363,14 +394,6 @@ export class EarthMap {
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       this.labels.push(cityLabel(c,p.x,p.y,w,city,civs[view.players[city.owner].civ].color,view))
     }
-    if(this.hovered>=0 && this.seen.has(this.hovered)) {
-      const id=resourceAt(this.hovered)
-      if(id) {
-        const {x,y}=this.screen(this.hovered)
-        tooltip(c,x,y-h*.58-58,this.width,this.height,resources[id].name+'   '+resourceEffect(id),
-          hexResourceStatus(view,this.hovered,this.seen))
-      }
-    }
   }
   private ground(view:View) {
     const w=this.tileSize,h=w*squash
@@ -399,6 +422,9 @@ export class EarthMap {
     shade.addColorStop(.35,'#ffd89106');shade.addColorStop(1,'#071e2e64')
     c.fillStyle=shade;c.fillRect(0,0,this.width,this.height)
     this.shoals=[]
+    this.swimmers=[]
+    this.sightings.clear()
+    this.foreground.clear()
     const occupied=new Set([...view.units,...view.cities].map(item=>item.tile))
     const tactical=prefs.display==='tactical'
     for(let row=Math.max(0,fy);row<Math.min(HEIGHT,bottom+1);row++) {
@@ -413,17 +439,33 @@ export class EarthMap {
         const owner=this.ownership.get(key)
         if(owner!==undefined) border(c,x,y,w,h,key,this.ownership,owner,civs[view.players[owner].civ].color)
         if(view.improvements[key]) improvement(c,x,y,w,key,view.improvements)
+        const busy=occupied.has(key)||!!view.improvements[key]
         const id=resourceAt(key)
         if(id) {
           if(id==='fish') {
             if(this.visible.has(key)) this.shoals.push(key)
             else drawShoal(c,x,y,w,h,key,0,this.terrain)
-          }
-          const busy=occupied.has(key)||!!view.improvements[key]
-          deposit(c,x,y,w,id,busy,tactical)
+          } else this.foreground.add(key)
+          deposit(c,x,y,w,id,busy)
+          continue
         }
+        // Only draw encounters in sight. Cities, infrastructure, units and
+        // harvestable resources always have priority over roaming wildlife.
+        if(busy || !this.visible.has(key)) continue
+        const animal=animalAt(key,prefs.wildlife)
+        if(!animal) continue
+        if(animal==='whale'||animal==='dolphins') {
+          const area=swimmingArea(key,this.terrain,animal)
+          if(!area) continue
+          this.swimmers.push({tile:key,species:animal,area})
+        } else {
+          this.foreground.add(key)
+          paintAnimal(c,x,y,w,key,animal,this.terrain)
+        }
+        this.sightings.set(key,animal)
       }
     }
+    if(this.hovered>=0) this.hover(this.hovered,true)
     for(const city of view.cities) {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue

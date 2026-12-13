@@ -193,7 +193,7 @@ export class Landscape {
   }
 
   animate(c:Brush,t:number,left:number,top:number,w:number,h:number,width:number,height:number,
-    visible:ReadonlySet<number>,cities?:ReadonlySet<number>) {
+    visible:ReadonlySet<number>,cities?:ReadonlySet<number>,foreground?:ReadonlySet<number>) {
     const sun=width*.23+Math.sin(t*.00011)*width*.06
     const glow=c.createLinearGradient(sun-width*.19,0,sun+width*.19,height*.04)
     glow.addColorStop(0,'#ffdea000')
@@ -270,7 +270,7 @@ export class Landscape {
         }
         for(const plant of layer.boughs) {
           const id=hexAt(col+plant.x/GRAIN,row+plant.y/GRAIN)
-          if(visible.has(id) && !cities?.has(id)) sway(c,plant,t)
+          if(visible.has(id) && !cities?.has(id) && !foreground?.has(id)) sway(c,plant,t)
         }
         c.restore()
       }

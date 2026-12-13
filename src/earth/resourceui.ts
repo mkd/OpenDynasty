@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './resource.css'
+import { shoalAt } from './shoals.ts'
+import { fishes } from './wildlife.ts'
 import { techs } from './content.ts'
 import { distance, hexNeighbor, neighbors } from './geography.ts'
 import { resourceArt } from './resourceart.ts'
@@ -45,22 +47,19 @@ function hexResourceInfo(v:View,tile:number,seen?:ReadonlySet<number>) {
   return {id,active:false,detail}
 }
 
-export function hexResourceStatus(v:View,tile:number,seen?:ReadonlySet<number>) {
-  return hexResourceInfo(v,tile,seen)?.detail??''
-}
-
 function art(id:ResourceId) {
   return `<span class="resource-art" aria-hidden="true">${resourceArt(id)}</span>`
 }
-function row(id:ResourceId,detail:string,active:boolean) {
+function row(id:ResourceId,detail:string,active:boolean,name=resources[id].name) {
   return `<div class="resource-row" data-worked="${active}">
-    ${art(id)}<div><div class="resource-label"><b>${resources[id].name}</b>
+    ${art(id)}<div><div class="resource-label"><b>${name}</b>
     <span>${resourceEffect(id)}</span></div><small>${detail}</small></div></div>`
 }
 
-export function hexResource(v:View,tile:number) {
-  const info=hexResourceInfo(v,tile)
-  return info?row(info.id,info.detail,info.active):''
+export function hexResource(v:View,tile:number,seen?:ReadonlySet<number>) {
+  const info=hexResourceInfo(v,tile,seen)
+  if(!info) return ''
+  return row(info.id,info.detail,info.active,info.id==='fish'?fishes[shoalAt(tile)]:resources[info.id].name)
 }
 
 /** A settler previews the same assignment as the first citizen of the new city. */

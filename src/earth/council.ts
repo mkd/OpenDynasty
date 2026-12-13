@@ -52,7 +52,7 @@ export function summary(v:View) {
     <p>Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.</p>
     <p>Alliances add 10% science and 2 gold per partner. Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
 }
-export function council(v:View,s:Selection,actions:Command[]) {
+export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   const p=v.self
   const mine=citiesOf(v)
   function act(c:Command,title:string,hint='',disabled='',gold=false) {
@@ -143,7 +143,7 @@ export function council(v:View,s:Selection,actions:Command[]) {
   const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${types[x.kind]}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${types[x.kind]}">
     ${icon(tools[x.kind])}<small>${x.asleep?'Rest':x.auto?'Auto':x.moves}</small></button>`).join('')}</div>`+
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${x.name}" aria-pressed="${c===x&&!u}">${x.name} · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
-  return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+
+  return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?other.name:types[other.kind])+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

@@ -4,6 +4,8 @@
 import type { City } from './types.ts'
 
 const names={
+  fauna:['elephant','zebra','tiger','kangaroo','bison','bear','fox','boar','ibex','llama','polar','yak'],
+  trees:['birch','maple','fir','willow','acacia','baobab','cedar','mangrove','blossom'],
   nature:['oak','pine','yellow','cypress','palm','rocks','snow','peak','mesa'],
   cities:['stone','tile','adobe','timber','step'],
   units:['settler','warrior','explorer','worker','knight','camel','boat','ship','caravan'],
@@ -16,6 +18,21 @@ const figures:Crop[]=[
   [101,419,377,836],[425,418,816,835],[845,418,1250,836],
   [13,839,404,1230],[412,839,825,1223],[839,838,1251,1243]
 ]
+// The source cells have uneven margins. Crop each at the feet or trunk,
+// leaving transparent headroom between adjoining silhouettes.
+const bounds:Partial<Record<Sheet,Crop[]>>={
+  units:figures,
+  fauna:[
+    [0,41,354,343],[370,75,712,331],[719,44,1079,341],[1081,30,1444,331],
+    [5,387,359,686],[363,394,715,679],[718,418,1076,655],[1091,417,1446,668],
+    [5,717,337,1056],[374,716,710,1069],[713,748,1081,1048],[1086,737,1448,1042]
+  ],
+  trees:[
+    [34,3,385,414],[409,9,838,412],[874,3,1214,413],
+    [3,421,392,816],[392,470,842,791],[842,422,1252,816],
+    [3,838,407,1238],[415,836,828,1235],[835,836,1253,1232]
+  ]
+}
 const sheets=new Map<Sheet,HTMLImageElement>()
 export const artPath=(sheet:Sheet)=>'./art/'+sheet+'.webp'
 export const cityIndex=(id:string)=>names.cities.indexOf(id)
@@ -44,7 +61,7 @@ export function stamp(c:CanvasRenderingContext2D,sheet:Sheet,name:string,x:numbe
   const sx=sheet==='cities'?img.naturalWidth/5:img.naturalWidth/3
   const sy=img.naturalHeight/3
   const r=sheet==='cities'?row:Math.floor(i/3)
-  const [l,t,right,bottom]=sheet==='units'?figures[i]:
+  const [l,t,right,bottom]=bounds[sheet]?.[i]??
     [Math.round(col*sx)+1,Math.round(r*sy)+1,Math.round((col+1)*sx)-1,Math.round((r+1)*sy)-1]
   const w=right-l,h=bottom-t,scale=Math.min(width/w,height/h)
   c.drawImage(img,l,t,w,h,x-w*scale/2,y-h*scale,w*scale,h*scale)

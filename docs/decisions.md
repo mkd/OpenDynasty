@@ -49,3 +49,9 @@ Next balance checks should compare human expansion and technology paths against 
 - Use pointy-top hexagons throughout the simulation. Keep the existing Earth samples and tile IDs. Expand exploration on migration and require a refreshed client before accepting commands under the new geometry.
 - Tie [resources](resources.md) to terrain and technology. Each city has six neighboring hexes plus its center. One citizen works one unlocked resource. Keep the existing two-hex range for improvements. Food, production, defense and gold are the assignment priorities, in that order.
 - Use Cinematic as the initial view and keep Sculpted and Tactical selectable on the same save. The fixed camera supports high-detail still artwork while animated units use articulated geometry. These remain review options. Keep the three-option review for finished assets.
+
+## 2026-12-13 · OD-008
+
+- Keep names for resources and wildlife in the side panel across all three map styles. Preserve the city and unit labels needed for orders.
+- Place regional wildlife deterministically on visible, unoccupied hexes. Give resources priority. Check the rendered shoreline before drawing marine mammals. Keep wildlife density local to the browser so players can adjust the view independently in the same game.
+- Reuse the map artwork and animations in **Map style → Nature**. Keep the existing Fish yield and save format for all four varieties of fish.

@@ -3,6 +3,7 @@ import { civs } from './content.ts'
 import { terrain,type Terrain } from './geography.ts'
 import { drawFormation } from './models.ts'
 import { illustration } from './figures.ts'
+import { natureGuide } from './natureguide.ts'
 import { onArt } from './atlas.ts'
 import { displays,formations,prefs,writePref } from './preferences.ts'
 import type { Kind,View } from './types.ts'
@@ -12,7 +13,7 @@ const choices={vanguard:'Vanguard',company:'Company',column:'Column'}
 const modes={
   cinematic:['Cinematic','Detailed illustrations at rest. Units switch to animated 3D as they march.'],
   sculpted:['Sculpted','Animated 3D units and modeled settlements. Drag the preview to rotate.'],
-  tactical:['Tactical','Smaller figures, stronger hex lines and resource names on the map.']
+  tactical:['Tactical','Smaller figures and stronger hex lines make movement easier to plan.']
 }
 const roles={warrior:'Warrior',explorer:'Explorer',worker:'Worker',settler:'Settler'}
 const studies:Study[]=[
@@ -33,8 +34,10 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
   const sheet=document.createElement('dialog')
   sheet.className='inspection'
   sheet.setAttribute('aria-label','Unit formations')
-  sheet.innerHTML=`<div class="between"><div><div class="kicker">${nation.name} · Unit studies</div><h2>Unit formations</h2></div>
-    <button class="plain" aria-label="Close formations" data-inspect="close">×</button></div>
+  sheet.innerHTML=`<div class="between"><div><div class="kicker">${nation.name} · Earth</div><h2>Unit formations</h2></div>
+    <div class="row"><button data-inspect="guide">Nature</button>
+    <button class="plain" aria-label="Close formations" data-inspect="close">×</button></div></div>
+    <section class="unit-studies">
     <div class="exhibit"><canvas width="820" height="620" aria-label="Drag to rotate the model"></canvas>
     <button aria-label="Rotate left" data-inspect="left">‹</button><button aria-label="Rotate right" data-inspect="right">›</button></div>
     <div class="inspection-tools">
@@ -45,11 +48,15 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
       <small class="mode-detail"></small>
       <div class="formations">${formations.map(id=>`<button data-formation="${id}"><canvas width="240" height="164"></canvas>${choices[id]}</button>`).join('')}</div>
       <small>Style and formation change the appearance of your army on this device.</small>
-    </div>`
+    </div></section>
+    <section class="nature-guide" hidden></section>`
   document.body.append(sheet)
   const hero=sheet.querySelector('canvas')!,select=sheet.querySelector('select')!
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
   const stop=new AbortController()
+  const panel=sheet.querySelector<HTMLElement>('.nature-guide')!
+  const units=sheet.querySelector<HTMLElement>('.unit-studies')!
+  let guide:ReturnType<typeof natureGuide>|undefined
   let orbit=preview3D||prefs.display==='sculpted'
   let angle=0,walk=false,drag=0,last=-500,frame=0
   function model(canvas:HTMLCanvasElement,variant:typeof prefs.formation,time:number,yaw:number) {
@@ -63,6 +70,7 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
   }
   function paint(time:number) {model(hero,prefs.formation,time,angle)}
   function show() {
+    if(!panel.hidden) return guide?.show()
     for(const button of sheet.querySelectorAll<HTMLButtonElement>('[data-formation]')) {
       const variant=formations.find(f=>f===button.dataset.formation)!
       button.setAttribute('aria-pressed',String(variant===prefs.formation))
@@ -78,7 +86,9 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
   }
   function animate(t:number) {
     if(!sheet.open) return
-    if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:200)) {paint(t);last=t}
+    if(!panel.hidden) {
+      if(!reduce.matches) guide?.animate(t)
+    } else if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:200)) {paint(t);last=t}
     frame=requestAnimationFrame(animate)
   }
   hero.onpointerdown=e=>{hero.setPointerCapture(e.pointerId);drag=e.clientX}
@@ -93,6 +103,18 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     if(!button) return
     const action=button.dataset.inspect
     if(action==='close') return sheet.close()
+    if(action==='guide') {
+      guide??=natureGuide(panel,refresh)
+      panel.hidden=!panel.hidden
+      units.hidden=!panel.hidden
+      const title=panel.hidden?'Unit formations':'Nature'
+      sheet.querySelector('h2')!.textContent=title
+      sheet.setAttribute('aria-label',title)
+      button.textContent=panel.hidden?'Nature':'Units'
+      sheet.querySelector('[data-inspect="close"]')!.setAttribute('aria-label',panel.hidden?'Close formations':'Close nature')
+      sheet.scrollTop=0
+      return show()
+    }
     if(action==='left'||action==='right') {orbit=true;angle+=action==='left'?-.52:.52}
     if(action==='march') {orbit=true;walk=!walk}
     if(action==='rotate') {orbit=!orbit;walk=false}

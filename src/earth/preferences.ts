@@ -8,9 +8,11 @@ export function writePref(key:string,value:string) {
 }
 export const formations=['vanguard','company','column'] as const
 export const displays=['cinematic','sculpted','tactical'] as const
+export const densities=['quiet','natural','abundant'] as const
 const choice=readPref('formation')
 export const prefs={
   formation:formations.find(id=>id===choice)??'vanguard',
+  wildlife:densities.find(id=>id===readPref('wildlife'))??'natural',
   grid:readPref('grid')!=='false',
   display:displays.find(id=>id===readPref('display'))??'cinematic',
   music:Math.min(1,Math.max(0,Number(readPref('music')??.75))),

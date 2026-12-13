@@ -29,3 +29,7 @@ Food, production and gold count each harvest. Workers can add farms, mines and r
 [Resource placement](../src/earth/resources.ts) uses fixed Earth tile IDs, terrain and a small set of balanced starting districts. The locations are designed for gameplay and approximate each biome. They stay the same across solo games, multiplayer rooms and saved worlds, regardless of which civilizations are playing. Computer settlers only score resources on explored hexes.
 
 Both the browser and the server derive resources from the same map. Existing saves gain the new yields automatically. Loading a save preserves accumulated food, production and gold. The next harvest uses the updated yields.
+
+## Reading the map
+
+Hover over a hex or select it to read the side panel. Sardines, yellowfin tuna, butterflyfish and salmon all count as Fish. A citizen working any one of these schools adds one food after Sailing. Whales, dolphins and the twelve wild land mammals in **Map style → Nature** are scenery. Deer, cattle and horses remain harvestable resources. The wildlife density setting only affects scenery.

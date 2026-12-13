@@ -12,7 +12,7 @@ const output = process.argv[2] ?? 'dist-worker'
 if (!['dist', 'dist-worker'].includes(output)) throw new Error('Choose dist or dist-worker.')
 const manifest = '.openai/hosting.json'
 const images = ['public/concepts/living-antiquity.png',
-  ...['units','cities','nature','resources'].map(name=>'public/art/'+name+'.webp')]
+  ...['units','cities','nature','resources','fauna','trees'].map(name=>'public/art/'+name+'.webp')]
 const sourceFiles = [
   'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
   'LICENSE.md', 'LICENSES/README.md', 'README.md', 'server/edge.mjs',

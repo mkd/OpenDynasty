@@ -1,48 +1,163 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original marine wildlife, CC BY-SA 4.0. All positions are relative to the
 // centre of one hex. A shoal carries no simulation state between camera moves.
+import { coordinates, terrain } from './geography.ts'
+
 type Brush=CanvasRenderingContext2D
 type Soundings={hasWater:(tile:number,dx:number,dy:number)=>boolean}
 const tau=2*Math.PI
-const silver=new WeakMap<Brush,CanvasGradient>()
 
-// Each follower trails the leader on its own lane, leaning into the turns.
-const lanes=[
-  // Angular delay, orbit radius, body length.
-  [0,.193,.193],[.56,.105,.17],[.91,.222,.153],
-  [1.59,.131,.13],[1.84,.216,.142],[2.46,.154,.115],
-]
-
-function scales(c:Brush) {
-  let color=silver.get(c)
-  if(!color) {
-    color=c.createLinearGradient(0,-.116,0,.116)
-    color.addColorStop(0,'#082535')
-    color.addColorStop(.24,'#20667c')
-    color.addColorStop(.43,'#8bd6d6')
-    color.addColorStop(.55,'#fffada')
-    color.addColorStop(.84,'#afc6c6')
-    color.addColorStop(1,'#366580')
-    silver.set(c,color)
+// Each lane is [angular lag, swimming radius, length including the tail].
+// Stagger the ranks so the small fish can bank together without bunching up.
+const schools={
+  sardines:{
+    lanes:[[0,.172,.165],[.47,.251,.158],[.71,.095,.135],[1.21,.171,.16],
+      [1.21,.244,.145],[2.01,.237,.152],[2.42,.163,.148],[2.48,.093,.132],[2.84,.241,.138]],
+    period:11,beat:16,surge:.12,bursts:2,aspect:.91,drift:.091,flight:.46,
+    depth:.087,fin:'#6eabb1',colors:['#102d40','#2a676d','#96d5df','#faffed','#95b5bd']
+  },
+  tuna:{
+    lanes:[[0,.217,.279],[1.46,.096,.23],[2.1,.235,.255]],
+    period:10,beat:9,surge:.49,bursts:1,aspect:.8,drift:.061,flight:.63,
+    depth:.135,fin:'#f1c341',colors:['#061e43','#12639a','#70b8ce','#fffbdd','#6d929f']
+  },
+  butterflyfish:{
+    lanes:[[0,.214,.205],[.85,.08,.173],[1.49,.222,.179],[2.7,.157,.171]],
+    period:20,beat:10,surge:.23,bursts:3,aspect:.96,drift:.14,flight:0,
+    depth:.244,fin:'#ffa82d',colors:['#b66c20','#ffd350','#ffe9a1','#fffbd9','#cf792b']
+  },
+  salmon:{
+    lanes:[[0,.19,.243],[1.23,.09,.206],[1.49,.233,.22],[2.72,.143,.198]],
+    period:14,beat:12,surge:.56,bursts:1,aspect:.87,drift:-.076,flight:.76,
+    depth:.116,fin:'#435d5d',colors:['#233d3a','#9f4943','#ec745e','#ffe6c1','#a7b3a5']
   }
-  return color
+} as const
+export type Shoal=keyof typeof schools
+
+// A purely visual variation of the same fish resource. Reef fish stay on
+// shallow tropical shelves. Salmon school off the cooler northern shores.
+export function shoalAt(tile:number):Shoal {
+  const {lat}=coordinates(tile)
+  const coast=terrain[tile]==='coast'
+  const choice=(Math.imul(tile+1,0x9e3779b1)>>>12)%100
+  if(coast && Math.abs(lat)<31 && choice>=51) return 'butterflyfish'
+  if(coast && lat>=42 && choice>=40) return 'salmon'
+  if(Math.abs(lat)<45 && choice>=(coast?53:32)) return 'tuna'
+  return 'sardines'
 }
 
-// A bend travels down the spine. The tail lobes fan out behind the narrow
-// peduncle, losing apparent length as they sweep across the heading.
-function outline(c:Brush,bend:number,tail:number) {
+const gradients=new WeakMap<Brush,Partial<Record<Shoal,CanvasGradient>>>()
+function scales(c:Brush,species:Shoal) {
+  let palette=gradients.get(c)
+  if(!palette) gradients.set(c,palette={})
+  if(palette[species]) return palette[species]
+  const {depth,colors}=schools[species]
+  const color=c.createLinearGradient(0,-depth,0,depth)
+  colors.forEach((value,i)=>color.addColorStop(i/4,value))
+  return palette[species]=color
+}
+
+// A bend travels down the spine. The caudal lobes shorten in projection
+// as they sweep, lagging slightly behind the narrow base of the tail.
+function outline(c:Brush,species:Shoal,bend:number,tail:number,shadow:boolean) {
+  const {depth:d,fin}=schools[species]
   const end=-.54+.8*(tail-bend)**2
   c.beginPath()
+  c.moveTo(-.297,bend-.018)
+  if(species==='tuna') {
+    // Tall, swept crescent with a narrow root.
+    c.quadraticCurveTo(-.395,bend-.099,end,tail-.226)
+    c.quadraticCurveTo(-.283,tail,end,tail+.226)
+    c.quadraticCurveTo(-.396,bend+.106,-.297,bend+.019)
+  } else if(species==='butterflyfish') {
+    c.lineTo(end+.026,tail-.127)
+    c.quadraticCurveTo(end-.022,tail,end+.026,tail+.127)
+    c.lineTo(-.295,bend+.02)
+  } else {
+    const fork=species==='sardines' ? .119 : .051
+    c.quadraticCurveTo(-.412,bend-.104,end,tail-.137)
+    c.lineTo(end+fork,tail)
+    c.lineTo(end,tail+.137)
+    c.quadraticCurveTo(-.412,bend+.104,-.297,bend+.018)
+  }
+  if(!shadow) {
+    c.fillStyle=fin
+    c.fill()
+    c.beginPath()
+    c.fillStyle=scales(c,species)
+  }
   c.moveTo(.48,-.008)
-  c.bezierCurveTo(.36,-.152,.059,-.142,-.14,bend*.41-.065)
-  c.quadraticCurveTo(-.25,bend-.018,-.324,bend-.016)
-  c.quadraticCurveTo(-.412,bend-.104,end,tail-.129)
-  c.lineTo(end+.102,tail)
-  c.lineTo(end,tail+.129)
-  c.quadraticCurveTo(-.412,bend+.104,-.324,bend+.016)
-  c.bezierCurveTo(-.16,bend+.016,.098,.212,.383,.059)
-  c.quadraticCurveTo(.448,.034,.48,-.008)
+  if(species==='butterflyfish') {
+    // A projecting snout and almost circular profile.
+    c.bezierCurveTo(.358,-.028,.324,-.239,.061,-.249)
+    c.bezierCurveTo(-.23,-.27,-.28,bend-.181,-.329,bend-.025)
+    c.bezierCurveTo(-.294,bend+.176,-.212,.268,.065,.222)
+    c.bezierCurveTo(.314,.196,.347,.032,.48,.015)
+  } else {
+    c.bezierCurveTo(.34,-d*.91,.126,-d*1.36,-.122,bend*.35-d*.73)
+    c.quadraticCurveTo(-.238,bend-.018,-.343,bend-.016)
+    c.lineTo(-.343,bend+.016)
+    c.bezierCurveTo(-.144,bend+.016,.092,d*1.82,.383,d*.49)
+    c.quadraticCurveTo(.448,.034,.48,-.008)
+  }
   c.fill()
+}
+
+function markings(c:Brush,species:Shoal,bend:number,beat:number) {
+  const d=schools[species].depth
+  c.fillStyle='#0a3449'
+  c.beginPath()
+  if(species==='butterflyfish') {
+    // Slanted charcoal bands across the eye and the back, edged in ivory.
+    c.moveTo(.17,-.229);c.quadraticCurveTo(.292,-.087,.338,.075)
+    c.lineTo(.271,.139);c.quadraticCurveTo(.242,-.021,.096,-.244)
+    c.moveTo(-.207,-.196);c.quadraticCurveTo(-.042,-.031,.057,.222)
+    c.lineTo(-.063,.231);c.quadraticCurveTo(-.107,.046,-.279,bend-.111)
+    c.fill()
+    c.fillStyle='#fff7ce'
+    c.beginPath()
+    c.moveTo(-.16,-.218);c.quadraticCurveTo(.027,-.05,.106,.213)
+    c.lineTo(.065,.221);c.quadraticCurveTo(-.029,-.042,-.198,-.2)
+    c.fill()
+  } else {
+    c.moveTo(.098,-d*.84);c.lineTo(-.045,-d*1.65);c.lineTo(-.066,-d*.66)
+    c.fill()
+    if(species==='tuna') {
+      // Finlets and long second dorsal and anal fins catch the sun.
+      c.fillStyle='#ffd755'
+      c.beginPath()
+      for(const side of [-1,1]) {
+        c.moveTo(-.053,d*.76*side)
+        c.quadraticCurveTo(-.12,d*1.37*side,-.26,d*1.52*side)
+        c.quadraticCurveTo(-.167,d*.96*side,-.136,d*.53*side)
+        for(let i=0;i<3;i++) {
+          const x=-.177-i*.046,y=bend*.6+(.063-i*.016)*side
+          c.moveTo(x,y);c.lineTo(x-.052,y+.027*side);c.lineTo(x-.029,y-.022*side)
+        }
+      }
+      c.moveTo(.292,.006);c.quadraticCurveTo(.08,-.039,-.271,bend)
+      c.quadraticCurveTo(.023,.011,.292,.006)
+      c.fill()
+    } else if(species==='salmon') {
+      c.fillStyle='#3f6357'
+      c.beginPath()
+      c.moveTo(.218,-.105);c.quadraticCurveTo(.33,-.105,.48,-.008)
+      c.lineTo(.35,.061);c.quadraticCurveTo(.294,.092,.218,-.105)
+      c.fill()
+      for(let i=0;i<5;i++) c.fillRect(.162-.063*i,-.091+.029*(i%2),.027,.023)
+    }
+  }
+  // Near pectoral fin and a small reflective iris.
+  c.fillStyle='#103a4894'
+  c.beginPath()
+  c.moveTo(.222,.008);c.quadraticCurveTo(.15,.077,.012,d+.042*Math.sin(beat))
+  c.lineTo(.157,.005)
+  c.fill()
+  const eye=species==='butterflyfish' ? .276 : .35
+  c.fillStyle='#fff2ba'
+  c.beginPath();c.arc(eye,-.029,.032,0,tau);c.fill()
+  c.fillStyle='#041e2a'
+  c.beginPath();c.arc(eye+.004,-.026,.022,0,tau);c.fill()
 }
 
 function splash(c:Brush,x:number,y:number,age:number,weight:number) {
@@ -74,7 +189,7 @@ function avoidShore(c:Brush,tile:number,water:Soundings) {
   for(let n=0;n<8;n++) {
     const angle=n*tau/8
     const u=Math.cos(angle),v=Math.sin(angle)
-    if(!water.hasWater(tile,.295*u,.295*v)) {
+    if(!water.hasWater(tile,.315*u,.315*v)) {
       dx-=u;dy-=v;hits++
     }
   }
@@ -85,71 +200,68 @@ function avoidShore(c:Brush,tile:number,water:Soundings) {
   }
 }
 
-export function drawShoal(c:Brush,x:number,y:number,w:number,h:number,tile:number,timeMs:number,water?:Soundings):void {
+export function drawShoal(c:Brush,x:number,y:number,w:number,h:number,tile:number,timeMs:number,water?:Soundings,species:Shoal=shoalAt(tile)):void {
   const hash=Math.imul(tile+1,0x9e3779b1)>>>0
   const phase=hash/4294967296, direction=hash&8?1:-1
-  const seconds=timeMs*.001, cycle=12+(hash%51)*.1
+  const school=schools[species]
+  const {lanes,flight,bursts,surge,aspect,drift}=school
+  const seconds=timeMs*.001, cycle=school.period+(hash%51)*.1
   const elapsed=(seconds+cycle*phase)%cycle-cycle*.5
-  const speed=tau*2/cycle, turn=elapsed*speed
-  // Once every two circuits the leader takes a short ballistic arc. The
-  // entry and exit ripples are anchored to their original water positions.
-  const flight=.65, u=elapsed/flight+.5
+  // Tuna accelerate through long turns. Reef fish hover, then dart ahead.
+  const turnAt=(t:number)=>{
+    const a=t*tau*2/cycle
+    return a+surge*Math.sin(bursts*a)
+  }
+  const trackY=(radius:number,a:number)=>-radius*(aspect*Math.cos(a)+drift*Math.sin(2*a))
+  const turn=turnAt(elapsed)
+  const u=flight ? elapsed/flight+.5 : 0
   c.save()
   c.translate(x,y)
   c.scale(w,h)
   if(water) avoidShore(c,tile,water)
-  const count=w<55?3:w<92?5:lanes.length
+  const count=Math.min(lanes.length,w<55?3:w<92?5:lanes.length)
   for(let i=count-1;i>=0;i--) {
     const [lag,radius,length]=lanes[i]
-    const a=turn-lag, sin=Math.sin(a),cos=Math.cos(a)
-    const px=direction*radius*sin
-    const py=-radius*(.86*cos+.095*Math.sin(2*a))
-    const vx=direction*cos, vy=.86*sin-.19*Math.cos(2*a)
-    const leap=i===0&&timeMs>0
+    const a=turn-lag+(i ? .037*Math.sin(seconds*1.61+i) : 0)
+    const px=direction*radius*Math.sin(a),py=trackY(radius,a)
+    const vx=direction*Math.cos(a),vy=aspect*Math.sin(a)-2*drift*Math.cos(2*a)
+    const leap=flight>0&&i===0&&timeMs>0
     const airborne=leap&&u>0&&u<1
-    const lift=airborne ? .39*u*(1-u) : 0
+    const lift=airborne ? flight*.61*u*(1-u) : 0
     const pitch=leap&&u>-.34&&u<1.34?Math.sin((u-.5)*tau/1.68)*1.17:0
-    const beat=seconds*(11.7+i*.51)+i*2.7+phase*tau
-    const bend=.046*Math.sin(beat)
-    const tail=bend+.119*Math.sin(beat-1.42)
-    const sheen=(.5+.5*Math.cos(beat*.46+turn))**4
-    const lengthOnMap=length*(w<55?1.19:1)
+    const beat=seconds*(school.beat+i*.29)+i*2.7+phase*tau
+    const bend=(species==='tuna' ? .024 : .042)*Math.sin(beat)
+    const tail=bend+.117*Math.sin(beat-1.42)
+    const roll=beat*.36+turn
+    const sheen=(.5+.5*Math.cos(roll))**5
+    const size=length*(w<55?1.19:1)
     c.save()
     c.translate(px+.022,py+.036)
     c.rotate(Math.atan2(vy,vx))
-    c.scale(lengthOnMap,direction*lengthOnMap)
+    c.scale(size,direction*size)
     c.globalAlpha=.31-lift
     c.fillStyle='#021724'
-    outline(c,bend,tail)
+    outline(c,species,bend,tail,true)
     c.restore()
     c.save()
     c.translate(px,py-lift)
     c.rotate(Math.atan2(vy+pitch,vx))
-    c.scale(lengthOnMap,direction*lengthOnMap*(1+lift*3))
-    c.globalAlpha=airborne?1:.63+.32*sheen
-    c.fillStyle=scales(c)
-    outline(c,bend,tail)
-    if(w>=64) {
-      c.fillStyle='#0a3b4e'
-      c.beginPath()
-      c.moveTo(.18,.053);c.lineTo(.013,.149);c.lineTo(.078,.06)
-      c.moveTo(.016,-.075);c.lineTo(-.117,bend*.33-.154);c.lineTo(-.107,bend*.33-.045)
-      c.fill()
-      c.beginPath()
-      c.arc(.34,-.03,.026,0,tau)
-      c.fill()
-    }
-    c.fillStyle='#fffeec'
-    c.globalAlpha=airborne ? .97 : .32+.66*sheen
+    c.scale(size,direction*size*(.96+.08*Math.sin(roll)+lift*3))
+    c.globalAlpha=airborne?1:.76+.21*sheen
+    outline(c,species,bend,tail,false)
+    if(w>=64) markings(c,species,bend,beat)
+    c.fillStyle='#fffde8'
+    c.globalAlpha=airborne ? .97 : .17+.76*sheen
     c.beginPath()
-    c.ellipse(.086,.004,.194,.013+.021*sheen,-bend,0,tau)
+    c.ellipse(.075+.086*Math.sin(roll),.01,.157,.012+.019*sheen,-bend,0,tau)
     c.fill()
     c.restore()
   }
-  if(timeMs>0&&elapsed>=-flight*.5&&elapsed<flight*.5+1) {
+  // Anchor the entry and exit ripples to the leader's surface positions.
+  if(timeMs>0&&flight>0&&elapsed>=-flight*.5&&elapsed<flight*.5+1) {
     for(const side of [-1,1]) {
-      const t=side*flight*.5, a=t*speed
-      splash(c,direction*lanes[0][1]*Math.sin(a),-lanes[0][1]*(.86*Math.cos(a)+.095*Math.sin(2*a)),
+      const t=side*flight*.5, a=turnAt(t)
+      splash(c,direction*lanes[0][1]*Math.sin(a),trackY(lanes[0][1],a),
         elapsed-t,side<0 ? .65 : 1)
     }
   }
