@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Strategic decisions read the same view as a human. Automation uses local sight.
+import { projects, religions } from './content.ts'
+import { distance, neighbors, land, rivers, terrain } from './geography.ts'
+import { improve, march, order, stepToward } from './orders.ts'
+import { availableMoves, buildError, improveError, radius, siteError } from './rules.ts'
+import { project } from './state.ts'
+import type { Game, Improvement, Unit, View } from './types.ts'
+
+const streams=new Set(rivers)
+function betterSite(view:View,u:Unit) {
+  let best=-1,score=-Infinity
+  const homes=view.cities.filter(c=>c.owner===u.owner)
+  const open=radius(u.tile,8)
+  for(const t of open) {
+    if(siteError(t,view.cities)) continue
+    const d=distance(t,u.tile)
+    const gap=Math.min(...homes.map(c=>distance(t,c.tile)))
+    const value=3*Number(streams.has(t))+2*Number(['grass','plains','hills'].includes(terrain[t]))+
+      neighbors(t).filter(land).length*.25-d*.95-Math.max(0,gap-5)
+    if(value>score) {score=value;best=t}
+  }
+  return best
+}
+function explore(g:Game,u:Unit) {
+  const p=g.players[u.owner],seen=new Set(p.explored)
+  const choices=availableMoves(u,p,g.units,g.cities,g.relations[u.owner],g.improvements)
+    .filter(i=>!g.units.some(o=>o.tile===i&&o.owner!==u.owner))
+  let best=-1,score=-1
+  for(const t of choices) {
+    const value=radius(t,4).filter(i=>!seen.has(i)).length+((t*37+g.turn*73+u.id)%101)/110
+    if(value>score){best=t;score=value}
+  }
+  if(best<0) return
+  order(g,u.owner,{type:'move',unit:u.id,tile:best})
+  u.auto=true
+}
+function work(g:Game,u:Unit) {
+  const me=u.owner,p=g.players[me]
+  const choices:Improvement[]=g.turn%5===0?['road','mine','farm']:g.turn%2?['mine','farm','road']:['farm','mine','road']
+  const nearby=g.cities.filter(c=>c.owner===me).flatMap(c=>radius(c.tile,2)).filter(t=>land(t)&&!g.improvements[t])
+  nearby.sort((a,b)=>distance(a,u.tile)-distance(b,u.tile))
+  for(const tile of nearby) {
+    const choice=choices.find(id=>!improveError(tile,id,g.cities,me,p,g.improvements))
+    if(!choice) continue
+    if(tile===u.tile) return improve(g,u,choice)
+    if(distance(tile,u.tile)>8) return
+    const step=stepToward(g,u,tile)
+    if(step<0) continue
+    if(!availableMoves(u,p,g.units,g.cities,g.relations[me],g.improvements).includes(step)) return
+    order(g,me,{type:'move',unit:u.id,tile:step})
+    u.auto=true
+    return
+  }
+}
+export function automatic(g:Game,me:number) {
+  for(const u of g.units.filter(x=>x.owner===me)) {
+    if(u.target!==null) march(g,u)
+    while(u.auto && u.moves>0) {
+      const was=u.moves
+      if(u.kind==='worker') work(g,u)
+      if(u.kind==='explorer') explore(g,u)
+      if(was===u.moves) break
+    }
+  }
+}
+
+function settle(g:Game,u:Unit) {
+  const view=project(g,u.owner)
+  if(!view.cities.some(c=>c.owner===u.owner)&&!siteError(u.tile,view.cities)) {
+    order(g,u.owner,{type:'found',unit:u.id})
+    return
+  }
+  if(u.target!==null) return
+  if(!siteError(u.tile,view.cities)) {
+    order(g,u.owner,{type:'found',unit:u.id})
+    return
+  }
+  const tile=betterSite(view,u)
+  if(tile>=0&&stepToward(g,u,tile)>=0) order(g,u.owner,{type:'goto',unit:u.id,tile})
+}
+function guard(g:Game,me:number,u:Unit,view:View) {
+  const seen=[...view.units,...view.cities]
+  const foes=seen.filter(x=>view.relations[x.owner]==='war'||view.relations[x.owner].startsWith('truce'))
+  const home=view.cities.find(c=>c.owner===me)
+  const target=foes.sort((a,b)=>distance(a.tile,u.tile)-distance(b.tile,u.tile))[0]??home
+  if(!target||target.tile===u.tile) return
+  const next=availableMoves(u,view.self,view.units,view.cities,view.relations,view.improvements)
+    .sort((a,b)=>distance(a,target.tile)-distance(b,target.tile))[0]
+  if(next!==undefined) order(g,me,{type:'move',unit:u.id,tile:next})
+}
+export function runBot(g:Game,me:number) {
+  const p=g.players[me]
+  if(p.eliminated||p.ready) return
+  for(const u of g.units.filter(u=>u.owner===me)) {
+    if(u.kind==='settler'&&u.moves) settle(g,u)
+    if(u.kind==='explorer'||u.kind==='worker') u.auto=true
+  }
+  const v=project(g,me)
+  const cities=v.cities.filter(c=>c.owner===me), units=v.units.filter(u=>u.owner===me)
+  for(const player of p.contacts) {
+    if(v.players[player].eliminated) continue
+    const current=v.relations[player]
+    const ambition=me%3===0 && cities.length>=3
+    if(current.endsWith('offered')) order(g,me,{type:'diplomacy',player,choice:'accept'})
+    else if(current==='peace' && ambition && g.turn%23===0 &&
+        v.cities.some(city=>city.owner===player && cities.some(h=>distance(h.tile,city.tile)<6))) {
+      order(g,me,{type:'diplomacy',player,choice:'war'})
+    } else if(current==='peace' && !ambition && (g.turn+me)%17===0)
+      order(g,me,{type:'diplomacy',player,choice:'offer'})
+  }
+  for(const u of units) if(u.kind==='warrior') guard(g,me,u,project(g,me))
+  const goals=['farming','writing','stone','law','academy','republic','wheel','navigation','steam','parliament','flight','robotics','ecology','fusion','mars']
+  const goal=goals.find(t=>!p.techs.includes(t))
+  if(goal && p.goal!==goal) order(g,me,{type:'research',choice:goal})
+  if(p.techs.includes('lore')&&p.faith>=25&&!p.religion)
+    order(g,me,{type:'religion',choice:Object.keys(religions)[me%4]})
+  const policy=p.techs.includes('parliament')?(p.techs.includes('mars')?'planned':'democracy'):
+    p.techs.includes('republic')?'republic':p.techs.includes('law')?'monarchy':'clan'
+  if(p.government!==policy&&p.policyTurn<=g.turn) order(g,me,{type:'government',choice:policy})
+  let expanding=units.some(u=>u.kind==='settler')||cities.some(c=>c.building==='settler')
+  for(const city of cities) {
+    if(city.building!=='governor') continue
+    let choice=projects.find(id=>!buildError(city,id,p,g.cities))
+    if(!choice && !expanding && city.population>=2 && cities.length<4+me%3) {
+      choice='settler'
+      expanding=true
+    }
+    if(!choice && v.relations.some(r=>r==='war'||r.startsWith('truce')) && units.filter(u=>u.kind==='warrior').length<cities.length && !cities.some(c=>c.building==='warrior')) choice='warrior'
+    if(choice) order(g,me,{type:'build',city:city.id,choice})
+  }
+}

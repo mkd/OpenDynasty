@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS worlds (
+  code TEXT PRIMARY KEY NOT NULL,
+  revision INTEGER NOT NULL,
+  members TEXT NOT NULL,
+  state TEXT NOT NULL,
+  updated INTEGER NOT NULL
+);

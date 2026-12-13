@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import test from 'node:test'
+import { serve } from '../server/edge.mjs'
+
+// D1's small prepared statement interface backed by real SQLite. The production
+// worker gets its identity from the authenticated gateway, never a request body.
+function server() {
+  const db=new DatabaseSync(':memory:')
+  db.exec(readFileSync(new URL('../drizzle/0000_worlds.sql',import.meta.url),'utf8'))
+  const DB={
+    prepare(sql:string) {
+      const stmt=db.prepare(sql)
+      function bound(...params:(string|number)[]) {
+        return {
+          bind:bound,
+          first:async()=>stmt.get(...params)??null,
+          all:async()=>({results:stmt.all(...params)}),
+          run:async()=>({meta:{changes:stmt.run(...params).changes}})
+        }
+      }
+      return bound()
+    }
+  }
+  const base='https://earth.example'
+  const call=async (name:string,path:string,body?:object,user?:string)=>{
+    const headers=new Headers({origin:base,'Content-Type':'application/json'})
+    if(name) headers.set('oai-authenticated-user-id',name)
+    if(user) headers.set('X-OpenDynasty-User',user)
+    const result=await serve(new Request(base+'/api/'+path,{
+      headers,method:body?'POST':'GET',body:JSON.stringify(body)
+    }),{DB})
+    return {status:result.status,data:await result.json()}
+  }
+  const client=async(name:string)=>{
+    const session=await call(name,'session')
+    assert.equal(session.status,200)
+    assert.equal(session.data.managed,true)
+    assert.ok(!JSON.stringify(session.data).includes(name))
+    return (path:string,body?:object)=>call(name,'rooms'+path,body,session.data.user)
+  }
+  return {client,call,db}
+}
+
+test('online worlds bind seats to trusted identities, guard stale writes and survive a reconnect', async t=>{
+  const {client,call,db}=server()
+  t.after(()=>db.close())
+  assert.equal((await call('','rooms')).status,401)
+  const host=await client('first-player'),guest=await client('second-player')
+  const room=await host('',{civ:'egypt',bots:0})
+  assert.equal(room.status,200,JSON.stringify(room.data))
+  const {code}=room.data
+  assert.equal((await guest('/'+code)).status,404)
+  assert.equal((await guest('/join',{code,civ:'egypt'})).status,409)
+  const joined=await guest('/join',{code,civ:'china'})
+  const start={code,revision:joined.data.revision}
+  assert.equal((await guest('/start',start)).status,403)
+  const launched=await host('/start',start)
+  assert.equal(launched.data.view.turn,1)
+  assert.equal(launched.data.view.self.civ,'egypt')
+  const first={code,revision:launched.data.revision,command:{type:'end'}}
+  const ends=await Promise.all([host('/command',first),host('/command',first)])
+  assert.deepEqual(ends.map(x=>x.status).sort(),[200,409])
+  const other=await guest('/'+code)
+  assert.equal(other.data.view.self.civ,'china')
+  assert.equal(other.data.view.turn,1)
+  assert.ok(other.data.view.units.every(u=>u.owner===1))
+  assert.equal((await guest('/'+code+'?since='+other.data.revision)).data.unchanged,true)
+  const next=await guest('/command',{...first,revision:other.data.revision})
+  assert.equal(next.data.view.turn,2)
+  const restored=await client('first-player')
+  assert.equal((await restored('')).data.rooms[0].turn,2)
+  assert.equal((await restored('/'+code)).data.view.self.civ,'egypt')
+  await guest('/leave',{code,revision:next.data.revision})
+  const solo=await restored('/'+code)
+  assert.equal(solo.data.view.players[1].bot,true)
+  assert.equal((await restored('/leave',{code,revision:solo.data.revision})).status,200)
+  assert.deepEqual((await restored('')).data.rooms,[])
+})
+
+test('managed solo guest cannot impersonate another seat and bots resolve after founding',async t=>{
+  const {client,call,db}=server()
+  t.after(()=>db.close())
+  const host=await client('third-player')
+  const created=await host('',{civ:'japan',bots:3})
+  const {code,revision}=created.data
+  const room=await host('/start',{code,revision})
+  const settle={code,revision:room.data.revision,command:{type:'found',unit:1}}
+  assert.notEqual((await call('third-player','rooms/command',settle,'somebody-else')).status,200)
+  const first=await host('/command',settle)
+  assert.equal(first.data.view.cities[0].name,'Kyoto')
+  const second=await host('/command',{code,revision:first.data.revision,command:{type:'end'}})
+  assert.equal(second.data.view.turn,2)
+  assert.equal(second.data.view.players.length,4)
+  assert.ok(second.data.view.self.science>0)
+})

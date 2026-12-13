@@ -10,6 +10,8 @@ const root = resolve(import.meta.dirname, '..')
 const dist = realpathSync(join(root, 'dist'))
 const port = Number(process.env.OD_PORT || 8080)
 const origin = process.env.OD_ORIGIN
+const bind = process.env.OD_BIND || '127.0.0.1'
+if (!['127.0.0.1', '0.0.0.0'].includes(bind)) throw new Error('OD_BIND must be 127.0.0.1 or 0.0.0.0')
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid OD_PORT')
 if (origin && (!origin.startsWith('https://') || new URL(origin).origin !== origin))
   throw new Error('OD_ORIGIN must be the exact HTTPS origin without a trailing slash.')
@@ -33,9 +35,11 @@ if (directory === dist || directory.startsWith(dist + sep))
 const server = createHost({
   dist, database: join(directory, 'campaigns.sqlite'), origin, restore,
   signup: process.env.OD_SIGNUP !== '0',
+  guest: process.env.OD_GUEST !== '0',
 })
-server.listen(port, '127.0.0.1', () => {
-  console.log('OpenDynasty listening at http://127.0.0.1:' + port)
+server.listen(port, bind, () => {
+  console.log('OpenDynasty listening on ' + bind + ':' + port)
+  if (!origin) console.log('Open http://127.0.0.1:' + port)
   if (origin) console.log('Accepting proxied requests for ' + origin)
 })
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => server.close())

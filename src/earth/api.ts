@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { Command, Room, RoomSummary } from './types.ts'
+
+export class Failure extends Error {
+  status:number
+  constructor(message:string,status:number) {
+    super(message)
+    this.status=status
+  }
+}
+export class Server {
+  user:string|null=null
+  managed=false
+  get guest() { return this.user?.startsWith('Guest-') && this.user.length===18 }
+  private async request<T>(path:string,body?:object):Promise<T> {
+    const headers:Record<string,string>={Accept:'application/json'}
+    if(this.user) headers['X-OpenDynasty-User']=this.user
+    if(body) headers['Content-Type']='application/json'
+    const result=await fetch('/api/'+path,{
+      method:body?'POST':'GET',headers,body:JSON.stringify(body),credentials:'same-origin',mode:'same-origin',
+      cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)
+    })
+    if(!result.headers.get('Content-Type')?.includes('application/json'))
+      throw new Failure('Start the OpenDynasty game server to connect.',503)
+    const data=await result.json()
+    if(!result.ok) throw new Failure(data.error||'Server unavailable',result.status)
+    return data
+  }
+  async identify(action:'session'|'guest'|'login'|'register'|'logout',account?:object) {
+    const data=await this.request<{user:string|null,managed?:boolean}>(action,action==='session'?undefined:account??{})
+    this.user=data.user
+    this.managed=!!data.managed
+  }
+  async list() {
+    return this.user ? (await this.request<{rooms:RoomSummary[]}>('rooms')).rooms : []
+  }
+  async create(civ:string,bots:number) {
+    if(!this.user) await this.identify('guest')
+    return this.request<Room>('rooms',{civ,bots})
+  }
+  async join(civ:string,code:string) {
+    if(!this.user) await this.identify('guest')
+    return this.request<Room>('rooms/join',{civ,code})
+  }
+  read(code:string) {return this.request<Room>('rooms/'+code)}
+  poll(room:Room) {
+    return this.request<Room|{unchanged:true}>('rooms/'+room.code+'?since='+room.revision)
+  }
+  change({code,revision}:Room,command?:Command) {
+    return this.request<Room>(command?'rooms/command':'rooms/start',{code,revision,command})
+  }
+  leave({code,revision}:Room) {return this.request('rooms/leave',{code,revision})}
+}

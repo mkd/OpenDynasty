@@ -1,53 +1,80 @@
 # Hosting OpenDynasty
 
-The browser runs the game and its rival. Guest play needs only the static build. Add the Node server for optional accounts and one private backup per player. There’s no background simulation, hosted dependency or subscription. The server validates replays for solo play. It doesn’t adjudicate competitive games.
+One Node process serves the browser client, resolves orders and runs the computer players. SQLite holds accounts, private rooms, and the complete state of every game. Closing the browser pauses your participation. A world advances when all active human players end their turns. There is no timer, and idle worlds require no background simulation.
 
-## Run a private server
+## Run on your machine
 
-Start with a clean checkout, Git and Node.js 24.15 or newer. From the project root, run
+Use Git and Node.js 24.15 or newer. From a clean checkout, run
 
 ```sh
 npm ci
 npm test
 npm run build
-node server/index.mjs
+npm start
 ```
 
-Open [http://127.0.0.1:8080](http://127.0.0.1:8080) using that exact hostname. The development server and the standalone HTML support local saves only. To test cross-device play, register in the backup panel, play a few turns and choose **Back up game**. Sign in from a second browser and choose **Restore backup**. Signing out leaves local saves in the browser.
+Open [the server](http://127.0.0.1:8080/) using that exact hostname. The main game depends on its server, including when you compete against bots alone. For container deployment and HTTPS, see [Deploying one OpenDynasty server](deployment.md).
 
-The server stores accounts, sessions and campaigns in `~/.local/share/opendynasty/campaigns.sqlite`. It uses Node’s SQLite and crypto modules. The app binds to loopback only.
+### Verify a shared game
+
+1. Open two browser profiles or two different browsers. Two tabs in one profile share the same identity.
+2. Start a guest session or sign in with a separate account in each profile. In the first browser, choose Egypt and create a room. Send its eight-character code privately to the second player.
+3. Join from the second profile as China. The host can start once the room has at least two participants including bots. Each room supports eight seats. The host reserves the requested number of bot seats when creating the lobby.
+4. Found a city. Check that the other player sees their own part of Earth. End one player's turn, reload, and confirm the year has not changed. End the other player's turn and verify both browsers reach the next turn.
+5. Stop and restart the server with the same data directory. Each player can resume from their room list. Members can return to their own games without an invite. New participants can join only while the host is assembling the lobby.
+
+Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its save. Closing a tab preserves the seat. A disconnected player can hold up the game until they return.
+
+### Accounts and guests
+
+A guest cookie lasts 14 days. Register a new account during that guest session to retain your seats and continue on another browser. Guest access cannot be recovered after cookie loss, signing out, switching to an existing account or session expiry. For a long-running game, have everyone register before the first turn. Existing accounts sign back in after expiry. There is no email recovery service.
+
+The server checks session membership, turn rules and the expected room revision on each order. It derives the player from the session and constructs a view for that seat. Other players' private campaigns and unseen units stay on the server. An accepted order, any bot moves and the resulting world snapshot commit in a single transaction. If a browser misses the reply and resends the same revision, the server returns HTTP 409. Refresh the world before submitting a fresh order. Clients cannot replace a multiplayer world with an uploaded save.
+
+## Settings
 
 | Environment variable | Purpose |
 | --- | --- |
-| `OD_PORT` | Loopback port, default 8080 |
-| `OD_DATA_DIR` | Private persistent directory outside the web root and source checkout |
-| `OD_ORIGIN` | Exact public HTTPS origin with no trailing slash when behind a reverse proxy |
-| `OD_SIGNUP` | Set to `0` to close registration. The default allows new accounts |
+| `OD_PORT` | HTTP port, default 8080 |
+| `OD_BIND` | Bind address, default `127.0.0.1`. Use `0.0.0.0` only inside a container or a restricted network behind a proxy. |
+| `OD_DATA_DIR` | Persistent private directory, default `~/.local/share/opendynasty` |
+| `OD_ORIGIN` | Exact public HTTPS origin without a trailing slash when behind a reverse proxy |
+| `OD_SIGNUP` | Set to `0` to prevent new registration and guest upgrades. Existing accounts may still sign in. |
+| `OD_GUEST` | Set to `0` to close new guest sessions. Current cookies continue until expiry. |
+
+Keep the data directory outside the web root and source checkout. The database is `campaigns.sqlite`. Before inviting users, choose a permanent host and scheme. Local development cookies and public HTTPS cookies are separate.
 
 ### Source download
 
-The backup panel links to `/source.zip`. By default, the first server start after building creates it from **every file tracked in the current Git commit**. Review the committed files before publishing. Keep the checkout clean, including local modifications you want to share in the deployed revision. Never commit secrets, private data or backups. If you build from a source download without Git, place the matching complete source archive at `dist/source.zip` after building. Include the build scripts, creative assets, notices and [licenses](../LICENSE.md).
-
-For static hosting, copy the contents of `dist/` to a web root. Include the matching source download and provide a visible link to it if you modify the project. Verify that the link works after every upgrade.
+The server provides `/source.zip`. By default the first start after each build creates it from **every file tracked in the current Git commit**. Review the committed files before publishing. Build from the exact clean revision you intend to serve. Keep secrets, private data and backups outside Git. If you build from a source download without Git, place the matching complete source archive at `dist/source.zip` after building. Include build scripts, creative assets, notices and [licenses](../LICENSE.md).
 
 ## Small community server
 
-Run a single unprivileged process under a supervisor with a private writable data directory. Build from the release checkout before starting. For example, on a host with a reverse proxy at `play.example.org`, set
+Run one unprivileged process under a supervisor with a private writable data directory. Example settings for a host behind a reverse proxy at `play.example.org` are
 
 ```sh
 export OD_ORIGIN=https://play.example.org
 export OD_DATA_DIR=/var/lib/opendynasty
-node server/index.mjs
+export OD_GUEST=0
+npm start
 ```
 
-Proxy the whole origin to `127.0.0.1:8080` over loopback. Terminate TLS at the proxy, preserve the original `Host`, `Origin` and cookie headers, bypass caches and rate-limit requests. Keep request bodies small. The application rejects JSON above 256 KiB. It accepts account writes from the configured origin only. With `OD_ORIGIN` set, browsers receive a Secure, HttpOnly, SameSite=Strict session cookie. Sessions expire after 14 days. The database holds salted scrypt password hashes and digests of random session tokens.
+Proxy the entire origin to `127.0.0.1:8080` over loopback. Terminate TLS at the proxy, preserve the original `Host`, `Origin` and cookie headers, bypass caches and rate-limit requests. Keep request bodies small. The application rejects JSON above 256 KiB. It accepts writes from the configured origin only. With `OD_ORIGIN` set, browsers receive a Secure, HttpOnly, SameSite=Strict session cookie. The database holds salted scrypt password hashes and digests of random session tokens.
 
-This setup targets small groups. It permits up to 30 sign-in or registration attempts per minute across the process and up to three concurrent password checks. There’s no email recovery, moderation interface or multi-host coordination. Close registration after inviting your group. Review access controls and abuse handling before opening to the public.
+The process allows up to 30 combined login, guest creation and registration attempts per minute, with up to three concurrent password checks. The room code is a shared invitation. Anyone with the code and access to your server can take a free human seat before the game starts. There is no public matchmaking, automatic timeout or moderation service. Close guest entry and registration after inviting your group. Review access controls, disk usage and abuse handling before opening to the public.
 
 ### Backups and upgrades
 
 1. Stop the process cleanly. Copy the complete private data directory to a protected backup. Treat the copy as sensitive, including active sessions. Record the deployed Git revision.
 2. Before upgrading, prepare a separate checkout, install dependencies, run the tests and rebuild. Verify a restore with a copy of the data and the previous release before switching. Test the new release with that copy on another loopback port. Play a turn from an existing campaign and inspect its revision.
-3. If rollback is necessary, stop the new process and restore both the previous release and its matching data directory. Set ownership to the server user with directory permissions `0700` and file permissions `0600`. Before restart, invalidate restored sessions using `sqlite3 /path/to/campaigns.sqlite 'DELETE FROM sessions;'` to prevent revoked sessions becoming valid again. A restored database loses changes made after that backup.
+3. If rollback is necessary, stop the new process and restore both the previous release and its matching data directory. Set ownership to the server user with directory permissions `0700` and file permissions `0600`. Before restarting an old backup, invalidate restored sessions using `sqlite3 /path/to/campaigns.sqlite 'DELETE FROM sessions;'` to prevent revoked sessions becoming valid again. This also invalidates guest access. A restored database loses changes made after that backup.
 
-The backup slot stores the rules version, scenario, seed and accepted command sequence. Each upload replays its commands and checks the account and revision. If another tab or device has overwritten the slot, the upload fails with HTTP 409. Refresh the backup panel and decide which copy to keep. Importing an old save requires support for its rules version in the new release.
+The server creates the room and membership tables alongside the previous release's account and campaign tables. Legacy solo saves remain separate. Earth snapshots carry a format version. When the format changes, migrate a copy and test it before upgrading live games.
+
+## Private hosted edition
+
+The optional [Worker adapter](../server/edge.mjs) shares the game engine and browser client. It replaces the Node account server with a trusted identity gateway and a D1 database. Its two requirements are a database binding named `DB` with [the worlds schema](../drizzle/0000_worlds.sql) and an upstream service that strips user-supplied identity headers and sets `oai-authenticated-user-id` for signed-in requests. **Never expose this adapter directly to untrusted clients.** Use the Node server for independent hosting.
+
+The hosted edition saves accounts and worlds separately from self-hosted copies. It derives a public alias from the signed-in identity. Invitations cannot grant access to the private server. Room membership, projected views, order rules and turn boundaries work the same way. Each write checks the saved revision in a single database update.
+
+From the hosted game's source download, run `npm ci`, then `node deploy/worker.mjs` with the zip utility installed. This writes `dist-worker/server/index.js`. The online source archive contains the campaign, tests for the adapter and simulation, build files and unmodified backdrop. The separate historical gallery, native server and hosting account configuration are excluded.

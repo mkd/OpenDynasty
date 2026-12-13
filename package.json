@@ -1,23 +1,23 @@
 {
   "name": "opendynasty",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-only",
-  "engines": { "node": ">=24.15.0" },
+  "engines": {
+    "node": ">=24.15.0"
+  },
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "npm run build && node server/index.mjs",
     "start": "node server/index.mjs",
     "typecheck": "tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "preview": "vite preview --host 127.0.0.1",
+    "preview": "node server/index.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
-    "test:browser": "playwright test",
-    "standalone": "node tools/standalone.mjs"
+    "test:browser": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "1.63.0",
-    "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "vite": "8.3.0"
   }

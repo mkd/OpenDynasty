@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomBytes } from 'node:crypto'
+import { civs } from '../src/earth/content.ts'
+import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { RequestError } from './store.mjs'
+
+const seats = 8
+const version = 1
+
+function codeOf(code) {
+  if (typeof code !== 'string' || !/^[0-9a-f]{8}$/i.test(code.trim()))
+    throw new RequestError(400, 'Enter the eight-character room code.')
+  return code.trim().toUpperCase()
+}
+
+function civilization(civ) {
+  if (typeof civ !== 'string' || !Object.hasOwn(civs, civ))
+    throw new RequestError(400, 'Choose an available civilization.')
+  return civ
+}
+
+// One SQLite snapshot per world. No background simulation and no client-supplied
+// saves. Seat numbers are fixed when the game starts, even if a human retires.
+export function openRooms(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS rooms (
+      code TEXT PRIMARY KEY,
+      host TEXT NOT NULL REFERENCES players(user) ON UPDATE CASCADE,
+      bots INTEGER NOT NULL,
+      revision INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL DEFAULT 'lobby',
+      turn INTEGER NOT NULL DEFAULT 0,
+      format INTEGER NOT NULL,
+      game TEXT,
+      updated INTEGER NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS seats (
+      code TEXT REFERENCES rooms(code) ON DELETE CASCADE,
+      user TEXT REFERENCES players(user) ON UPDATE CASCADE,
+      civ TEXT NOT NULL,
+      seat INTEGER NOT NULL,
+      PRIMARY KEY (code, user),
+      UNIQUE (code, civ),
+      UNIQUE (code, seat)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS memberships ON seats(user, code);
+    -- Guest registration renames the seat via the cascading player key.
+    -- Wake conditional readers so they see the new name and host.
+    CREATE TRIGGER IF NOT EXISTS refresh_member_name AFTER UPDATE OF user ON seats
+    BEGIN
+      UPDATE rooms SET revision = revision + 1 WHERE code = NEW.code;
+    END;
+  `)
+
+  const roomFields = 'rooms.code, host, bots, revision, status, turn'
+  const list = db.prepare(`SELECT ${roomFields} FROM rooms JOIN seats USING (code)
+    WHERE user = ? ORDER BY updated DESC, rooms.code`)
+  const find = db.prepare(`SELECT ${roomFields} FROM rooms WHERE code = ?`)
+  const members = db.prepare('SELECT user, civ FROM seats WHERE code = ? ORDER BY seat')
+  const findSeat = db.prepare('SELECT seat FROM seats WHERE code = ? AND user = ?')
+  const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat) VALUES (?, ?, ?, ?)')
+  const load = db.prepare('SELECT game, format FROM rooms WHERE code = ?')
+  const active = db.prepare("SELECT COUNT(*) AS n FROM rooms JOIN seats USING (code) WHERE user = ? AND status != 'finished'")
+  const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
+    revision = revision + 1, game = ?, updated = ? WHERE code = ? AND revision = ?`)
+
+  function summarize(meta) {
+    return { ...meta, players: members.all(meta.code) }
+  }
+  function checkCapacity(user) {
+    if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
+  }
+  function readGame(code) {
+    const row = load.get(code)
+    if (row.format !== version) throw new RequestError(409, 'This world needs a rules migration.')
+    return row.game === null ? null : JSON.parse(row.game)
+  }
+  function write(meta, game) {
+    const status = !game ? 'lobby' : game.winner === null ? 'active' : 'finished'
+    const result = commit.run(meta.host, meta.bots, status, game?.turn ?? 0,
+      game ? JSON.stringify(game) : null, Date.now(), meta.code, meta.revision)
+    if (result.changes !== 1) throw new RequestError(409, 'The world changed. Refresh before sending another order.')
+  }
+  function response(code, user, game) {
+    const { seat } = findSeat.get(code, user)
+    return { ...summarize(find.get(code)), view: game ? project(game, seat) : null }
+  }
+  function create(user, { civ, bots }) {
+    if (!Number.isInteger(bots) || bots < 0 || bots >= seats)
+      throw new RequestError(400, 'Choose between zero and seven bots.')
+    checkCapacity(user)
+    let code
+    do { code = randomBytes(4).toString('hex').toUpperCase() } while (find.get(code))
+    db.prepare('INSERT INTO rooms (code, host, bots, format, updated) VALUES (?, ?, ?, ?, ?)')
+      .run(code, user, bots, version, Date.now())
+    addSeat.run(code, user, civilization(civ), 0)
+    return response(code, user, null)
+  }
+
+  function join(room, user, civ) {
+    if (findSeat.get(room.code, user)) return response(room.code, user, readGame(room.code))
+    if (room.status !== 'lobby') throw new RequestError(409, 'This world has already started.')
+    const players = members.all(room.code)
+    if (players.length + room.bots >= seats) throw new RequestError(409, 'All seats are taken.')
+    if (players.some(p => p.civ === civ)) throw new RequestError(409, 'Another player chose that civilization.')
+    checkCapacity(user)
+    addSeat.run(room.code, user, civilization(civ), players.length)
+    write(room, null)
+    return response(room.code, user, null)
+  }
+
+  function leave(room, user, seat, game) {
+    const { code } = room
+    db.prepare('DELETE FROM seats WHERE code = ? AND user = ?').run(code, user)
+    const remaining = members.all(code)
+    if (!remaining.length) {
+      // Only a deliberate departure of the final participant releases the save.
+      db.prepare('DELETE FROM rooms WHERE code = ?').run(code)
+      return
+    }
+    if (room.host === user) room.host = remaining[0].user
+    if (!game) {
+      // Fill the gap in order before start. In a running world seats never move.
+      const reindex = db.prepare('UPDATE seats SET seat = ? WHERE code = ? AND user = ?')
+      remaining.forEach((p, index) => reindex.run(index, code, p.user))
+    } else {
+      if (room.status === 'active') game = applyCommand(game, seat, { type: 'retire' })
+      room.bots++
+    }
+    write(room, game)
+  }
+
+  function dispatch(method, path, user, body, since) {
+    if (method === 'GET' && path === '/api/rooms') return { rooms: list.all(user).map(summarize) }
+    if (method === 'POST' && path === '/api/rooms') return create(user, body)
+    const read = method === 'GET' && /^\/api\/rooms\/[^/]+$/.test(path)
+    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command)$/.test(path)))
+      throw new RequestError(404, 'Unknown room operation.')
+    const code = codeOf(read ? path.split('/').pop() : body.code)
+    const room = find.get(code)
+    const membership = findSeat.get(code, user)
+    if (!room || (!membership && path !== '/api/rooms/join'))
+      throw new RequestError(404, 'Room unavailable.')
+    // Checks above run even for conditional reads, so a departed member
+    // cannot tell whether the room has advanced.
+    if (read) {
+      if (since === String(room.revision)) return { unchanged: true, revision: room.revision }
+      return response(code, user, readGame(code))
+    }
+    if (path === '/api/rooms/join') return join(room, user, body.civ)
+    if (body.revision !== room.revision)
+      throw new RequestError(409, 'The world changed. Refresh before sending another order.')
+
+    let game = readGame(code)
+    if (path === '/api/rooms/leave') {
+      leave(room, user, membership.seat, game)
+      return { left: true }
+    }
+    if (path === '/api/rooms/start') {
+      if (room.host !== user) throw new RequestError(403, 'Only the host can start the game.')
+      if (game) throw new RequestError(409, 'This world has already started.')
+      const humans = members.all(code).map(p => p.civ)
+      if (humans.length + room.bots < 2)
+        throw new RequestError(409, 'Invite another player to start this world.')
+      game = createGame(humans, room.bots)
+    } else {
+      if (room.status !== 'active') throw new RequestError(409, 'This world is not taking orders.')
+      if (typeof body.command?.type !== 'string' || body.command.type === 'retire')
+        throw new RequestError(400, 'Choose a valid order.')
+      try {
+        game = applyCommand(game, membership.seat, body.command)
+      } catch (error) {
+        if (error instanceof Error && error.constructor === Error)
+          throw new RequestError(400, error.message)
+        throw error // unexpected failures are reported generically by the HTTP handler
+      }
+    }
+    write(room, game)
+    return response(code, user, game)
+  }
+
+  // Dispatch is deliberately synchronous. Validate the revision, resolve all
+  // bot actions and persist the next state in the same transaction.
+  return (method, path, user, body, since) => {
+    db.exec(method === 'GET' ? 'BEGIN' : 'BEGIN IMMEDIATE')
+    try {
+      const result = dispatch(method, path, user, body, since)
+      db.exec('COMMIT')
+      return result
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+  }
+}

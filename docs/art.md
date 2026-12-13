@@ -19,4 +19,8 @@ The art gallery’s controls and crest are original inline SVG in `atlas.html`. 
 
 ## Campaign artwork
 
-The match uses the unmodified Merchant Quay plate. The crest in `index.html`, the glyphs in `src/game/icons.ts`, and the roofs, roads, fog and banners in `src/game/map.ts` are original editable vector studies. The two provisional roof silhouettes follow the builder of each district. The sound cues are original sequences of synthesized tones in `src/game/play.ts`. All original visual and audio material is credited to OpenDynasty contributors under CC BY-SA 4.0. Source code is AGPL-3.0-only.
+The selection screen uses Living Antiquity as a backdrop. The globe projects the same tiles as the game. The playable landscape draws from the [geography model](geography.md), textured terrain in [paint.ts](../src/earth/paint.ts), and original city and unit designs in [pieces.ts](../src/earth/pieces.ts). The crest and interface glyphs are editable SVG in [index.html](../index.html) and [icons.ts](../src/earth/icons.ts). The [score and effects](audio.md) are synthesized from original compositions.
+
+The provisional city silhouettes follow the founder across conquests. Colors and labels track the current owner. The Merchant Quay image remains a reference for future port artwork. Each family still requires comparison of three options before production.
+
+Original visual and musical material is credited to OpenDynasty contributors under CC BY-SA 4.0 where applicable. Code is AGPL-3.0-only.

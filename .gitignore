@@ -19,3 +19,5 @@ OpenDynasty.html
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
+
+dist-worker/

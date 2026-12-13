@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Private hosting only. The upstream identity gateway must replace any
+// client-supplied identity header and reject anonymous traffic.
+import { civs } from '../src/earth/content.ts'
+import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+
+const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
+const encoder = new TextEncoder()
+const conflict = 'The world changed. Refresh before sending another order.'
+
+class Failure extends Error {
+  constructor(status, message) {
+    super(message)
+    this.status = status
+  }
+}
+
+function check(ok, status, message) {
+  if (!ok) throw new Failure(status, message)
+}
+
+async function identity(request) {
+  const id = request.headers.get('oai-authenticated-user-id')
+  check(id?.trim(), 401, 'Sign in to enter this world.')
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode('OpenDynasty:worlds:v1:' + id))
+  return 'Ruler-' + hex(new Uint8Array(digest, 0, 8))
+}
+
+function player(user, civ, seat) {
+  check(typeof civ === 'string' && Object.hasOwn(civs, civ), 400, 'Choose an available civilization.')
+  return { user, civ, seat }
+}
+
+function summary(code, revision, members, state) {
+  const { host, bots, turn, status } = state
+  return { code, revision, host, bots, turn, status, players: members.map(({ user, civ }) => ({ user, civ })) }
+}
+
+function describe(code, revision, members, state, seat) {
+  return { ...summary(code, revision, members, state), view: state.game ? project(state.game, seat) : null }
+}
+
+const membership = `EXISTS (SELECT 1 FROM json_each(worlds.members) AS member
+  WHERE json_extract(member.value, '$.user') = ?)`
+
+async function list(db, user) {
+  const rows = await db.prepare(`SELECT code, revision, members,
+    json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
+    json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status
+    FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
+  return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), row)) }
+}
+
+async function checkCapacity(db, user) {
+  const row = await db.prepare(`SELECT COUNT(*) AS n FROM worlds
+    WHERE ${membership} AND json_extract(state, '$.status') != 'finished'`).bind(user).first()
+  check(row.n < 24, 409, 'Leave an unused room before creating or joining another.')
+}
+
+async function create(db, user, { civ, bots }) {
+  check(Number.isInteger(bots) && bots >= 0 && bots < 8, 400, 'Choose between zero and seven bots.')
+  const members = [player(user, civ, 0)]
+  const state = { format: 1, host: user, bots, turn: 0, status: 'lobby', game: null }
+  await checkCapacity(db, user)
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const code = hex(crypto.getRandomValues(new Uint8Array(4))).toUpperCase()
+    const result = await db.prepare(`INSERT OR IGNORE INTO worlds
+      (code, revision, members, state, updated) VALUES (?, 0, ?, ?, ?)`)
+      .bind(code, JSON.stringify(members), JSON.stringify(state), Date.now()).run()
+    if (result.meta.changes === 1) return describe(code, 0, members, state, 0)
+  }
+  throw new Failure(503, 'Could not reserve a room code. Try again.')
+}
+
+async function dispatch(request, db) {
+  const user = await identity(request)
+  const url = new URL(request.url)
+  const path = url.pathname
+  const supplied = request.headers.get('x-opendynasty-user')
+  if (supplied !== null) check(supplied === user, 409, 'Your signed-in account changed. Refresh first.')
+  const read = request.method === 'GET'
+  if (read && path === '/api/session') return { user, managed: true }
+  if (read && path === '/api/rooms') return list(db, user)
+  let body
+  if (read) {
+    check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
+  } else {
+    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command))?$/.test(path),
+      404, 'Unknown endpoint.')
+    check(request.headers.get('origin') === url.origin, 403, 'Use the same site to play.')
+    check(supplied, 400, 'Specify the current player.')
+    check(request.headers.get('content-type')?.split(';')[0].trim() === 'application/json', 415, 'Send JSON.')
+    check(Number(request.headers.get('content-length')) <= 8192, 413, 'Order too large.')
+    const raw = await request.text()
+    check(encoder.encode(raw).length <= 8192, 413, 'Order too large.')
+    try { body = JSON.parse(raw) } catch { throw new Failure(400, 'Send a valid JSON object.') }
+    check(body && typeof body === 'object' && !Array.isArray(body), 400, 'Send a valid JSON object.')
+    if (path === '/api/rooms') return create(db, user, body)
+  }
+  const rawCode = read ? path.split('/').pop() : body.code
+  check(typeof rawCode === 'string' && /^[a-f0-9]{8}$/i.test(rawCode.trim()), 400, 'Enter the eight-character room code.')
+  const code = rawCode.trim().toUpperCase()
+  const since = read ? url.searchParams.get('since') : null
+  const row = await db.prepare(`SELECT revision, members,
+    CASE WHEN CAST(revision AS TEXT) = ? THEN NULL ELSE state END AS state
+    FROM worlds WHERE code = ?`).bind(since, code).first()
+  check(row, 404, 'Room unavailable.')
+  const members = JSON.parse(row.members)
+  let member = members.find(entry => entry.user === user)
+  const joining = path === '/api/rooms/join'
+  check(joining || member, 404, 'Room unavailable.')
+  const revision = row.revision
+  if (read && since === String(revision)) return { unchanged: true, revision }
+  const state = JSON.parse(row.state)
+  check(state.format === 1, 409, 'This world needs a rules migration.')
+  if (read || (joining && member)) return describe(code, revision, members, state, member.seat)
+  if (!joining) check(body.revision === revision, 409, conflict)
+  const leaving = path === '/api/rooms/leave'
+  if (joining) {
+    check(state.status === 'lobby', 409, 'This world has already started.')
+    check(members.length + state.bots < 8, 409, 'All seats are taken.')
+    check(!members.some(entry => entry.civ === body.civ), 409, 'Another player chose that civilization.')
+    member = player(user, body.civ, members.length)
+    await checkCapacity(db, user)
+    members.push(member)
+  } else if (leaving) {
+    members.splice(members.indexOf(member), 1)
+    if (!members.length) {
+      const deleted = await db.prepare('DELETE FROM worlds WHERE code = ? AND revision = ?').bind(code, revision).run()
+      check(deleted.meta.changes === 1, 409, conflict)
+      return { left: true }
+    }
+    if (state.host === user) state.host = members[0].user
+    if (!state.game) members.forEach((entry, index) => { entry.seat = index })
+    else {
+      if (state.status === 'active') state.game = applyCommand(state.game, member.seat, { type: 'retire' })
+      state.bots++
+    }
+  } else if (path === '/api/rooms/start') {
+    check(state.host === user, 403, 'Only the host can start the game.')
+    check(!state.game, 409, 'This world has already started.')
+    check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
+    state.game = createGame(members.map(entry => entry.civ), state.bots)
+  } else {
+    check(state.status === 'active', 409, 'This world is not taking orders.')
+    check(typeof body.command?.type === 'string' && body.command.type !== 'retire', 400, 'Choose a valid order.')
+    try {
+      state.game = applyCommand(state.game, member.seat, body.command)
+    } catch (error) {
+      if (error instanceof Error && error.constructor === Error) throw new Failure(400, error.message)
+      throw error
+    }
+  }
+  if (state.game) {
+    state.turn = state.game.turn
+    state.status = state.game.winner === null ? 'active' : 'finished'
+  }
+  // Commit membership, human orders and bot actions together. A concurrent
+  // writer may have won since the read, in which case discard our simulation.
+  const updated = await db.prepare(`UPDATE worlds SET revision = revision + 1,
+    members = ?, state = ?, updated = ? WHERE code = ? AND revision = ?`)
+    .bind(JSON.stringify(members), JSON.stringify(state), Date.now(), code, revision).run()
+  check(updated.meta.changes === 1, 409, conflict)
+  return leaving ? { left: true } : describe(code, revision + 1, members, state, member.seat)
+}
+
+export async function serve(request, env) {
+  const options = { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }
+  try {
+    return Response.json(await dispatch(request, env.DB), options)
+  } catch (error) {
+    const known = error instanceof Failure
+    return Response.json({ error: known ? error.message : 'Unexpected server error.' },
+      { ...options, status: known ? error.status : 500 })
+  }
+}

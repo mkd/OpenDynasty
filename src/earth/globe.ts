@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Orthographic projection of the same tile data used by the game. The pin is
+// the center of the selected civilization's actual starting tile.
+import { terrain, WIDTH, HEIGHT } from './geography.ts'
+import { origin } from './state.ts'
+const colors={
+  coast:[46,144,157],ocean:[18,76,105],plains:[205,177,106],forest:[92,139,92],
+  desert:[225,181,114],hills:[164,141,98],mountains:[203,191,172],tundra:[166,167,133],
+  grass:[157,177,98],ice:[227,244,241],jungle:[67,127,81],
+}
+const radians=Math.PI/180
+export function globe(canvas:HTMLCanvasElement) {
+  const size=canvas.width, half=size/2
+  const context=canvas.getContext('2d')!
+  const pixels=context.createImageData(size,size)
+  const {data}=pixels
+  function draw(lon:number,lat:number,step=1) {
+    const cos=Math.cos(lat),sin=Math.sin(lat)
+    for(let y=0;y<size;y+=step) for(let x=0;x<size;x+=step) {
+      const i=(y*size+x)*4
+      const u=(x-half)/half,v=(half-y)/half,z2=1-u*u-v*v
+      if(z2<0) {data[i+3]=0;continue}
+      const z=Math.sqrt(z2)
+      const longitude=lon+Math.atan2(u,z*cos-v*sin)
+      const latitude=Math.asin(v*cos+z*sin)
+      const a=((longitude/radians+540)%360)/2,b=(90-latitude/radians)/2
+      const tile=Math.min(HEIGHT-1,Math.floor(b))*WIDTH+Math.floor(a)
+      const rgb=colors[terrain[tile]]
+      const light=.27+.9*Math.max(0,.82*z-.6*u+.43*v)
+      const edge=80*Math.pow(1-z,3)
+      const lines=(a%10<.085||b%10<.085)?14:0
+      const texture=((Math.imul(i,19777)>>>5)%17)-8
+      data[i]=rgb[0]*light+edge*.6+lines+texture
+      data[i+1]=rgb[1]*light+edge+lines+texture
+      data[i+2]=rgb[2]*light+edge*1.35+lines+texture
+      data[i+3]=255
+    }
+    context.putImageData(pixels,0,0)
+  }
+  let lon=0,lat=0,frame=0,first=true
+  return (name:string)=>{
+    const start=origin(name)
+    const x=(start%WIDTH*2-179)*radians,y=(89-Math.floor(start/WIDTH)*2)*radians
+    const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))
+    const begin=performance.now()
+    const instant=first || matchMedia('(prefers-reduced-motion: reduce)').matches
+    first=false
+    cancelAnimationFrame(frame)
+    function spin(time:number) {
+      const n=instant?1:Math.min(1,(time-begin)/450)
+      const t=n*n*(3-2*n)
+      lon=fromX+dx*t
+      lat=fromY+(y-fromY)*t
+      draw(lon,lat)
+      if(n<1) frame=requestAnimationFrame(spin)
+    }
+    spin(begin)
+  }
+}

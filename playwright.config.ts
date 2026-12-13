@@ -14,7 +14,8 @@ export default defineConfig({
     { name: 'webkit', use: { browserName: 'webkit' } },
   ],
   webServer: {
-    command: 'npm run dev -- --port 5182 --strictPort',
+    command: 'npm run build && OD_DATA_DIR="$(mktemp -d)" node server/index.mjs',
+    env: { OD_PORT: '5182', OD_ORIGIN: '', OD_BIND: '127.0.0.1', OD_GUEST: '1', OD_SIGNUP: '1' },
     url: baseURL,
     reuseExistingServer: false,
   },

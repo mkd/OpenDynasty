@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Overlay for compose.yaml. All relative paths resolve from the project root.
+services:
+  game:
+    ports: !reset []
+    environment:
+      OD_ORIGIN: "https://${OD_DOMAIN:?Set OD_DOMAIN to the game hostname}"
+      OD_SIGNUP: "${OD_SIGNUP:-0}"
+      OD_GUEST: "${OD_GUEST:-0}"
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      game:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      OD_DOMAIN: "${OD_DOMAIN:?Set OD_DOMAIN to the game hostname}"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - proxy-config:/config
+
+volumes:
+  certificates:
+  proxy-config:

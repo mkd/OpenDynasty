@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { sites, paths, type Game, type City, type Side } from './rules.ts'
 import { sight } from './economy.ts'
-import { icon } from './icons.ts'
+import { icon } from '../earth/icons.ts'
 
 const w = 1671, h = 941
 const colors = ['#7df1dc', '#ffa28e', '#f9d189']

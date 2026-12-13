@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+export type Kind = 'settler' | 'warrior' | 'worker' | 'explorer'
+export type Improvement = 'farm' | 'mine' | 'road'
+export type Unit = {
+  id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
+  auto:boolean, target:number|null, asleep:boolean
+}
+export type City = {
+  id:number, owner:number, founder:number, tile:number, name:string, population:number,
+  food:number, production:number, building:string, buildings:string[], founded:number
+}
+export type News = { turn:number, text:string, tile?:number }
+export type Leader = {
+  civ:string, bot:boolean, ready:boolean, eliminated:boolean, era:number,
+  government:string, religion:string, progress:number
+}
+export type Empire = Leader & {
+  gold:number, faith:number, goal:string, techs:string[], science:number,
+  projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
+  policyTurn:number
+}
+export type Game = {
+  version:1, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
+  improvements:Record<number,Improvement>, relations:string[][], nextId:number
+}
+export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
+export type View = {
+  me:number, turn:number, winner:number|null, reason:string, players:Leader[],
+  self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
+  visible:number[], explored:number[], relations:string[], income:Yield, yields:Record<number,Yield>
+}
+export type Command =
+ | {type:'end'|'retire'}
+ | {type:'move'|'goto',unit:number,tile:number}
+ | {type:'found'|'sleep'|'wake'|'auto',unit:number}
+ | {type:'improve',unit:number,choice:Improvement}
+ | {type:'build',city:number,choice:string}
+ | {type:'rush'|'festival',city:number}
+ | {type:'research'|'government'|'religion',choice:string}
+ | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
+export type RoomSummary = {
+  code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
+  turn:number,status:'lobby'|'active'|'finished'
+}
+export type Room = RoomSummary & { view:View|null }

@@ -4,52 +4,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#102429">
-  <title>OpenDynasty · The River Valley</title>
+  <meta name="theme-color" content="#0c2027">
+  <title>OpenDynasty · Earth</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="./src/game/game.css">
+  <link rel="stylesheet" href="./src/earth/earth.css">
 </head>
 <body>
   <header>
-    <div class="brand"><svg viewBox="0 0 52 54" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-      <path d="M4 13 26 3l22 10v17Q47 42 26 51 5 42 4 30Z"/>
-      <path d="m5 30 12-15 9 10 6-7 15 15M10 35q7-6 16-2t16 0M15 40q5-4 12-1t10 0M26 25l5 4M12 22l6-3 2 3"/>
-      <circle cx="32" cy="12" r="3" fill="currentColor" stroke="none"/>
-    </svg>OpenDynasty</div>
-    <div id="stock" aria-label="Treasury"></div>
-    <div class="tools">
-      <button data-ui="log" title="Chronicle" aria-label="Chronicle"></button>
-      <button data-ui="help" title="How to play" aria-label="How to play">?</button>
-      <button data-ui="menu" title="Game menu and saves" aria-label="Game menu"></button>
-    </div>
+    <button class="brand plain" data-do="menu" aria-label="OpenDynasty menu">
+      <svg viewBox="0 0 52 54" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 13 26 3l22 10v17Q47 42 26 51 5 42 4 30Z"/>
+        <path d="m5 30 12-15 9 10 6-7 15 15M10 35q7-6 16-2t16 0M15 40q5-4 12-1t10 0M26 25l5 4M12 22l6-3 2 3"/>
+        <circle cx="32" cy="12" r="3" fill="currentColor" stroke="none"/>
+      </svg><span>OpenDynasty</span>
+    </button>
+    <div id="resources"></div>
+    <nav>
+      <button id="sound" class="plain" data-do="sound" aria-label="Music and sounds" aria-pressed="false" title="Music and sounds"></button>
+      <button class="plain" data-do="help" aria-label="How to play" title="How to play">?</button>
+      <button id="profile" data-do="account">Sign in</button>
+      <button id="menu" data-do="menu" aria-label="Game menu" hidden></button>
+    </nav>
   </header>
-  <main>
-    <section id="map" aria-label="River valley map">
-      <div id="scene">
-        <img src="./concepts/quay.png" draggable="false" alt="The valley from the river mouth to the mountain pass">
-        <div id="overlay"></div>
-      </div>
-      <div id="weather"></div>
-      <div id="map-tools" class="tools">
-        <button data-ui="out" aria-label="Zoom out">−</button>
-        <button data-ui="home" aria-label="Center the valley"></button>
-        <button data-ui="in" aria-label="Zoom in">+</button>
-      </div>
-      <div id="notice" role="status" aria-live="polite"></div>
+  <main id="lobby">
+    <section id="world">
+      <div class="orb"><canvas id="planet" width="720" height="720" aria-label="Earth centered on your starting location"></canvas></div>
+      <div id="homeland"></div>
     </section>
-    <aside aria-label="Council">
-      <div id="objective"></div>
-      <nav id="tabs" aria-label="Council pages"></nav>
-      <section id="details" tabindex="-1"></section>
-      <footer id="orders"></footer>
+    <section id="setup">
+      <div id="setup-heading"></div>
+      <div id="roster"></div>
+      <div id="settings"></div>
+    </section>
+  </main>
+  <main id="game" hidden>
+    <div id="board">
+      <canvas id="earth" aria-label="Earth map, drag to pan, click a highlighted tile to move"></canvas>
+      <div id="report"></div>
+      <div id="navigation">
+        <button id="overview" data-do="overview" aria-expanded="false" aria-controls="mini">World map</button>
+        <canvas id="mini" aria-label="World overview, select a location to center"></canvas>
+        <div class="row"><button data-do="out" aria-label="Zoom out">−</button><button data-do="center">Center</button><button data-do="in" aria-label="Zoom in">+</button></div>
+      </div>
+    </div>
+    <aside id="panel">
+      <div id="date"></div>
+      <nav id="tabs"></nav>
+      <section id="details"></section>
+      <footer id="footer"></footer>
     </aside>
   </main>
   <dialog id="modal" aria-labelledby="modal-title">
-    <div class="dialog-head"><h2 id="modal-title"></h2><button data-ui="close" aria-label="Close">×</button></div>
-    <div id="body"></div>
+    <div class="between"><h2 id="modal-title"></h2><button class="plain" data-do="close" aria-label="Close">×</button></div>
+    <div id="content"></div>
   </dialog>
-  <input id="import" type="file" accept=".json,application/json" hidden>
-  <noscript>Enable JavaScript to play OpenDynasty.</noscript>
-  <script type="module" src="./src/game/play.ts"></script>
+  <div id="notice" role="status" hidden></div>
+  <noscript>OpenDynasty needs JavaScript and a connection to its game server.</noscript>
+  <script type="module" src="./src/earth/client.ts"></script>
 </body>
 </html>

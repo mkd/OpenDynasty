@@ -1,0 +1,36 @@
+# The release build receives only the chosen commit from git archive.
+# This second allowlist also limits COPY when building a clean source ZIP.
+**
+!.dockerignore
+!.gitignore
+!Dockerfile
+!compose.yaml
+!deploy/Caddyfile
+!deploy/build.sh
+!deploy/https.yaml
+!LICENSE.md
+!LICENSES/README.md
+!LICENSES/*.txt
+!README.md
+!docs/*.md
+!package.json
+!package-lock.json
+!playwright.config.ts
+!tsconfig.json
+!vite.config.ts
+!index.html
+!atlas.html
+!study.html
+!public/concepts/*.png
+!server/*.mjs
+!src/*.ts
+!src/*.css
+!src/game/*.ts
+!src/game/*.css
+!src/earth/*.ts
+!src/earth/*.css
+!tests/*.spec.ts
+!tests/*.test.mts
+!drizzle/*.sql
+!deploy/worker.mjs
+!deploy/gateway.mjs

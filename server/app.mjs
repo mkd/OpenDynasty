@@ -3,6 +3,7 @@ import { createReadStream, readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { lifetime, openStore, RequestError } from './store.mjs'
+import { openRooms } from './rooms.mjs'
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
@@ -40,9 +41,10 @@ async function payload(req) {
   throw new RequestError(400, 'Send a valid JSON object.')
 }
 
-export function createHost({ dist, database, restore, origin, signup = true }) {
+export function createHost({ dist, database, restore, origin, signup = true, guest = true }) {
   const files = publicFiles(dist)
   const store = openStore(database)
+  const rooms = openRooms(store.db)
   const cookie = origin ? '__Host-od' : 'od'
   function setCookie(res, token) {
     res.setHeader('Set-Cookie', `${cookie}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? lifetime : 0}`
@@ -60,18 +62,33 @@ export function createHost({ dist, database, restore, origin, signup = true }) {
     if (account !== undefined && account !== user)
       throw new RequestError(409, 'Your signed-in account changed. Refresh before continuing.')
 
+    if (path === '/api/rooms' || path.startsWith('/api/rooms/')) {
+      if (!user) throw new RequestError(401, 'Please sign in or start a guest session.')
+      if (write && !account) throw new RequestError(400, 'Specify the current player.')
+      const since = new URLSearchParams(req.url.split('?')[1]).get('since')
+      return rooms(req.method, path, user, body, since)
+    }
+
     switch (req.method + ' ' + path) {
       case 'GET /api/session':
         return { user }
+      case 'POST /api/guest': {
+        if (user) return { user }
+        if (!guest) throw new RequestError(403, 'Guest sessions are closed on this server.')
+        const name = store.guest()
+        setCookie(res, store.issue(name, token))
+        return { user: name }
+      }
       case 'POST /api/register':
       case 'POST /api/login': {
         const register = path.endsWith('register')
         if (register && !signup) throw new RequestError(403, 'Registration is closed on this server.')
-        const name = await store.signIn(body.user, body.password, register)
+        const name = await store.signIn(body.user, body.password, register, token)
         setCookie(res, store.issue(name, token))
         return { user: name }
       }
       case 'POST /api/logout':
+        if (user && !account) throw new RequestError(400, 'Specify the current player.')
         store.revoke(token)
         setCookie(res, '')
         return {}
@@ -117,7 +134,8 @@ export function createHost({ dist, database, restore, origin, signup = true }) {
       else createReadStream(file.path).on('error', () => res.destroy()).pipe(res)
     } catch (error) {
       req.resume()
-      if (!(error instanceof RequestError)) console.error('Host error', error.code ?? error.name)
+      if (!(error instanceof RequestError))
+        console.error('Host error', error instanceof Error ? error.code ?? error.name : 'Unexpected failure')
       res.statusCode = error instanceof RequestError ? error.status : 500
       res.end(JSON.stringify({ error: res.statusCode === 500 ? 'Unexpected server error.' : error.message }))
     }
