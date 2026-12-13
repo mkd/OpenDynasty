@@ -55,3 +55,10 @@ Next balance checks should compare human expansion and technology paths against 
 - Keep names for resources and wildlife in the side panel across all three map styles. Preserve the city and unit labels needed for orders.
 - Place regional wildlife deterministically on visible, unoccupied hexes. Give resources priority. Check the rendered shoreline before drawing marine mammals. Keep wildlife density local to the browser so players can adjust the view independently in the same game.
 - Reuse the map artwork and animations in **Map style → Nature**. Keep the existing Fish yield and save format for all four varieties of fish.
+
+## 2026-12-13 · OD-009
+
+- Keep a single [roster](../src/earth/roster.ts) for production, discovery unlocks, commands, automated play and previews. Document the [comparison with ten rulesets](units.md) separately from the original unit behavior. Keep automatic embarkation. Use naval escorts to support nearby passengers.
+- Use the same [forecast](../src/earth/forecast.ts) in city and map displays. Simulate future harvests with current policies and discoveries. Mark citizen requirements and show delivery separately from paying for the work. On changing orders, return paid gold and retain earned work.
+- Persist orders and combat counters with the world. Expose private orders only to their owner. Require a refreshed browser for the new roster. Use optional fields so older saves load directly.
+- Keep regional species and scenery deterministic. Keep the same resource yields. Derive ambient sound from the selected hex, population and era. Respect separate volume settings and reduced motion.

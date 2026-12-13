@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { civs, techs } from '../src/earth/content.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
-import { distance, land, neighbors, origin, radius, terrain } from '../src/earth/geography.ts'
+import { coordinates, distance, land, neighbors, origin, radius, terrain } from '../src/earth/geography.ts'
 import { order } from '../src/earth/orders.ts'
 import { cityResources, resourceAt, resourceEffect, resources, type ResourceId } from '../src/earth/resources.ts'
 import { cityIncome, siteError } from '../src/earth/rules.ts'
@@ -35,6 +35,33 @@ test('resources fit Earth biomes, with richer fishing along the coasts',()=>{
     if(resources[id].requires) assert.ok(techs[resources[id].requires])
   }
   for(const tile of [-1,.3,NaN,terrain.length]) assert.equal(resourceAt(tile),undefined)
+})
+
+test('local fruit replaces deer in Africa south of the Sahara and Australasia with the same yield',()=>{
+  const {name:deer,...deerYield}=resources.deer
+  const {name:fruit,...fruitYield}=resources.fruit
+  assert.deepEqual(deerYield,fruitYield)
+  let africanFruit=0,australianFruit=0,tundraDeer=0
+  for(const [tile,ground] of terrain.entries()) {
+    const id=resourceAt(tile)
+    if(id!=='fruit' && id!=='deer') continue
+    const {lat,lon}=coordinates(tile)
+    if(ground==='tundra') {
+      assert.equal(id,'deer')
+      tundraDeer++
+    }
+    if(lon>=-18 && lon<=52 && lat<20) {
+      assert.equal(id,'fruit')
+      africanFruit++
+    }
+    if(lon>112 && lat< -10) {
+      assert.equal(id,'fruit')
+      australianFruit++
+    }
+  }
+  assert.ok(africanFruit>100 && australianFruit>100 && tundraDeer>100)
+  for(const civ of ['china','japan','inca','norse','haudenosaunee','mongolia'])
+    assert.equal(cityResources({tile:origin(civ),population:1},{techs:[]}).deposits[0].id,'deer',civ)
 })
 
 test('all starting districts have two visible resources including one ready for harvest',()=>{

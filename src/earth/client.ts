@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { combatCue, readyForOrders as available } from './duty.ts'
+import { roster } from './roster.ts'
 import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
 import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
+import { cityName, escapeHtml } from './names.ts'
 import { byId as el, describe, displayName, lobby, waiting, type Mode } from './lobby.ts'
 import { openCity, refreshCity, closeCity } from './city.ts'
 import { openResearch, refreshResearch } from './research.ts'
@@ -30,6 +33,7 @@ audioButton.textContent='♫'
 el('menu').innerHTML=icon('menu')
 score.setMusicVolume(prefs.music)
 score.setEffectsVolume(prefs.effects)
+score.setAmbienceVolume(prefs.ambience)
 let enabled=false
 function sound(on:boolean) {
   enabled=on
@@ -107,7 +111,7 @@ async function saves() {
   if(!api.user) return account()
   const entries=await api.saves()
   modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
-    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${x.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')}</b><small>${civs[x.civ].name} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
+    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${civs[x.civ].name} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
     <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
     ${api.guest?'<button data-do="register">Create account to keep my games</button>':''}`)
 }
@@ -126,8 +130,9 @@ function parseInvite(value:string) {
 function soundPanel() {
   modal('Music and sound',`<button data-do="toggle">${enabled?'Mute all':'Enable audio'}</button>
     <label>Music<input id="music" type="range" min="0" max="100" value="${Math.round(prefs.music*100)}"></label>
+    <label>Ambient sounds<input id="ambience" type="range" min="0" max="100" value="${Math.round(prefs.ambience*100)}"></label>
     <label>Sound effects<input id="effects" type="range" min="0" max="100" value="${Math.round(prefs.effects*100)}"></label>
-    <small>The score changes with each era. Volume settings are saved on this device.</small>`)
+    <small>Select a hex to hear its surroundings. Towns and music change with the era. Volume settings are saved on this device.</small>`)
 }
 function manageCity(id:number) {
   openCity(room!.view!,id,cmd=>void run(()=>send(cmd)))
@@ -139,6 +144,8 @@ function help() {
     <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
     <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
     <p>Hover over a resource or select its hex to see details in the side panel. Open Map style and choose Nature to browse animals and trees or change how often wildlife appears. Wild animals leave the hex when a unit arrives. They have no effect on harvests.</p>
+    <h3>Unit orders</h3><p>The small badge on each unit shows its orders. Sentry wakes if an enemy comes within two hexes. Fortify holds a fresh combat unit in place and raises its defense next turn. Recover rests until fully healed. Wait skips one turn. Use Wake to resume manual control.</p>
+    <p>Look in a city’s Units tab for land, naval, air and civilian roles. Train ships in a coastal city. Fleets return to friendly ports with Go to. Aircraft can contest occupied hexes but cannot capture cities. A single-use unit retires after one clash.</p>
     <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
     <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
@@ -183,6 +190,7 @@ async function home(keepInvite=false) {
     invite='';taken=[]
     history.replaceState(null,'',location.pathname)
   }
+  score.setLocation()
   score.setEra(0)
   rooms=[]
   mode='solo';bots=3
@@ -196,7 +204,6 @@ function select(tile:number,unit:number|null=null,focus=false) {
   s={tile,unit,section:'land',route:false}
   if(focus) map?.focus(tile)
 }
-function available(u:Unit) {return u.moves>0 && !u.auto && !u.asleep && u.target===null}
 function first(v:View) {
   const mine=unitsOf(v)
   const unit=mine.find(available)
@@ -209,11 +216,18 @@ function renderGame(reset=true) {
   const interactive=!p.ready&&!p.eliminated&&v.winner===null
   legal=u && interactive && (available(u)||s.route)?availableMoves(u,p,v.units,v.cities,v.relations,v.improvements):[]
   const offset=el('details').scrollTop
+  // A rival's order can refresh the council while a name is being typed.
+  const draft=!reset && document.querySelector<HTMLInputElement>('#found-name')
+  const editing=draft===document.activeElement
   actions=[]
   el('resources').innerHTML=resources(v)
   el('date').innerHTML=dateCard(v)
   el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${label}</button>`).join('')
   el('details').innerHTML=council(v,s,actions,map?.selectedWildlife(v,s.tile))
+  if(draft && draft.dataset.unit===String(u?.id)) {
+    document.querySelector('#found-name')?.replaceWith(draft)
+    if(editing) draft.focus({preventScroll:true})
+  }
   el('details').scrollTop=reset?0:offset
   const open=unitsOf(v).filter(available).length
   const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated)
@@ -223,8 +237,9 @@ function renderGame(reset=true) {
     '<div class="between"><b>Orders submitted</b><small>Waiting for '+others.length+' · '+others.map(x=>civs[x.civ].name).join(', ')+'</small></div>':
     `<button data-do="next" ${open?'':'disabled'}>Next unit · ${open}</button><button data-do="end" class="gold">End turn ${icon('next')}</button>`
   const story=p.news.at(-1)
-  el('report').innerHTML=story?`<button data-do="log">${icon('log')}<span>${story.text}</span></button>`:''
+  el('report').innerHTML=story?`<button data-do="log">${icon('log')}<span>${escapeHtml(story.text)}</span></button>`:''
   el('board').classList.toggle('route',s.route)
+  score.setLocation(v,s.tile)
   map?.update(v,s.tile,s.unit,legal)
   refreshCity(v)
   refreshResearch(v)
@@ -260,6 +275,8 @@ function receive(next:Room,cmd?:Command) {
   else s.unit=null
   if(cmd) s.route=false
   score.setEra(v.self.era)
+  const cue=before?combatCue(before.self,v.self):undefined
+  if(cue) score.play(cue)
   if(v.winner!==null&&before?.winner!==v.winner) {
     closeCity()
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
@@ -270,7 +287,7 @@ function receive(next:Room,cmd?:Command) {
     score.play('research')
     message('Discovered '+techs[v.self.techs.at(-1)!].name)
   } else if(changed) score.play('turn')
-  else if(cmd) score.play(cmd.type==='move'&&before.units.some(x=>x.tile===cmd.tile&&x.owner!==v.me)?'battle':
+  else if(cmd&&!cue) score.play(
     cmd.type==='move'||cmd.type==='goto'?'move':cmd.type==='found'?'found':
     ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
@@ -285,6 +302,11 @@ function enter(next:Room) {
 }
 async function send(cmd:Command) {
   if(!room?.view||room.view.self.ready||room.view.winner!==null) return
+  if(cmd.type==='found') {
+    const field=document.querySelector<HTMLInputElement>('#found-name')
+    if(field?.dataset.unit===String(cmd.unit) && field.value.trim())
+      cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}
+  }
   if(cmd.type==='religion'&&!confirm('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.')) return
   if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm('Declare war on '+civs[room.view.players[cmd.player].civ].name+'?')) return
   receive(await api.change(room,cmd),cmd)
@@ -391,13 +413,18 @@ async function control(key:string) {
     }
     case 'economy':return modal('Empire income',summary(v!))
     case 'log':return modal('Chronicle',v!.self.news.slice().reverse().map(e=>
-      `<div class="line"><small>${year(e.turn)} · Turn ${e.turn}</small><p>${e.text}</p>
+      `<div class="line"><small>${year(e.turn)} · Turn ${e.turn}</small><p>${escapeHtml(e.text)}</p>
       ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">Locate</button>'}</div>`).join(''))
   }
 }
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target as HTMLFormElement
+  if(form.id==='found-city') {
+    const button=form.querySelector('button')!
+    if(!button.disabled) void run(()=>send(actions[Number(button.dataset.action)]))
+    return
+  }
   if(form.id==='checkpoint') {
     return void run(async()=>{
       await api.save(room!,String(new FormData(form).get('name')))
@@ -427,11 +454,12 @@ document.addEventListener('input',e=>{
       field.setSelectionRange(field.value.length,field.value.length)
     }
   }
-  if(input.id==='music'||input.id==='effects') {
+  if(input.id==='music'||input.id==='effects'||input.id==='ambience') {
     const level=input.valueAsNumber/100
     prefs[input.id]=level
     writePref(input.id,String(level))
     if(input.id==='music') score.setMusicVolume(level)
+    else if(input.id==='ambience') score.setAmbienceVolume(level)
     else score.setEffectsVolume(level)
     if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent='Mute all'}
   }
@@ -487,10 +515,11 @@ document.addEventListener('click',e=>{
   })
 })
 document.addEventListener('keydown',e=>{
+  if(e.isComposing || e.target instanceof HTMLInputElement) return
   if(e.repeat||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||!room?.view) return
   const key=e.key.toLowerCase()
   if(key==='escape'&&s.route) {s.route=false;renderGame();return}
-  if(key==='f'&&s.unit&&room.view.units.some(u=>u.id===s.unit&&u.kind==='settler'))
+  if(key==='f'&&s.unit&&room.view.units.some(u=>u.id===s.unit&&roster[u.kind].skill==='found'))
     return void run(()=>send({type:'found',unit:s.unit!}))
   const choice=({e:'end',n:'next',escape:'menu','?':'help','+':'in','-':'out'} as Record<string,string>)[key]
   if(choice) void run(()=>control(choice))

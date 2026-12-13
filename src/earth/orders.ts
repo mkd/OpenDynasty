@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { mission, onWatch } from './duty.ts'
+import { roster, canAutomate } from './roster.ts'
 import { civs, governments, production, religions, techs } from './content.ts'
 import { directStep, distance, neighbors, terrain } from './geography.ts'
-import { availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, passable, siteError, strength } from './rules.ts'
+import { cityName, nextCityName } from './names.ts'
+import { movement, canFortify, localDefense, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, passable, productionPrice, rushCost, siteError, strength } from './rules.ts'
 import { check, news, observe, visible } from './state.ts'
 import type { Command, Game, Improvement, Unit } from './types.ts'
 
@@ -16,8 +19,15 @@ function remove(g:Game,u:Unit) {
 function casualties(g:Game,u:Unit,damage:number) {
   u.hp-=damage
   if(u.hp<=0) {
-    news(g,u.owner,'Lost a '+u.kind+'.',u.tile)
+    news(g,u.owner,'Lost '+roster[u.kind].name+'.',u.tile)
     remove(g,u)
+  }
+}
+export function wakeWatch(g:Game) {
+  for(const u of g.units) {
+    if(u.stance!=='sentry'||!onWatch(u,g.units,g.relations[u.owner])) continue
+    delete u.stance
+    news(g,u.owner,roster[u.kind].name+' spotted a hostile unit nearby.',u.tile)
   }
 }
 function enter(g:Game,u:Unit,tile:number) {
@@ -25,28 +35,40 @@ function enter(g:Game,u:Unit,tile:number) {
   check(availableMoves(u,p,g.units,g.cities,g.relations[me],g.improvements).includes(tile),'That tile is out of reach or occupied. Check movement, treaties and sailing.')
   u.moves-=moveCost(u.tile,tile,g.improvements)
   const city=g.cities.find(c=>c.tile===tile&&c.owner!==me)
-  const enemy=g.units.filter(x=>x.tile===tile&&x.owner!==me)
-    .sort((a,b)=>strength(b,g.players[b.owner])-strength(a,g.players[a.owner]))[0]
+  const hold=(a:Unit)=>strength(a,g.players[a.owner])+localDefense(a,g.units)
+  const enemy=g.units.filter(x=>x.tile===tile&&x.owner!==me).sort((a,b)=>hold(b)-hold(a))[0]
+  const meta=roster[u.kind]
   if(enemy) {
     const garrison=city?cityDefense(city,g.players[city.owner]):0
-    const attack=strength(u,p)
-    const defense=strength(enemy,g.players[enemy.owner])+garrison
+    const attack=strength(u,p)+(city && meta.skill==='siege'?6:0)
+    const defense=hold(enemy)+garrison
     u.moves=0
+    u.task='clash'
+    if(enemy.stance==='sentry'||enemy.stance==='recover') delete enemy.stance
+    p.battles=(p.battles??0)+1
+    const opponent=g.players[enemy.owner]
+    opponent.defenses=(opponent.defenses??0)+1
     news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.',tile)
     news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.',tile)
     casualties(g,enemy,Math.ceil(56*attack/defense))
+    if(meta.skill==='strike') {remove(g,u);return}
     casualties(g,u,Math.ceil(35*defense/attack))
+    if(meta.domain==='air') return
     if(u.hp<=0||g.units.some(x=>x.tile===tile && x.owner!==me)) return
   }
   if(city) {
     const old=city.owner
+    p.captures=(p.captures??0)+1
+    g.players[old].losses=(g.players[old].losses??0)+1
     city.owner=me
     city.building='governor'
     city.production=0
+    delete city.purchased
     u.moves=0
     for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile)
   }
   u.tile=tile
+  wakeWatch(g)
   if(u.target===tile) u.target=null
   observe(g,me)
 }
@@ -58,7 +80,9 @@ export function stepToward(g:Game,u:Unit,destination:number) {
   const p=g.players[u.owner]
   const seen=visible(g,u.owner)
   const blocked=new Set([...g.units,...g.cities].filter(x=>x.owner!==u.owner&&seen.has(x.tile)).map(x=>x.tile))
-  if(u.tile===destination || blocked.has(destination) || !passable(destination,p)) return -1
+  const docks=roster[u.kind].domain==='sea'?new Set(g.cities.filter(c=>c.owner===u.owner).map(c=>c.tile)):null
+  const allowed=(tile:number)=>docks?.has(tile)||passable(tile,p,u.kind)
+  if(u.tile===destination || blocked.has(destination) || !allowed(destination)) return -1
   const queue:number[][]=[]
   const start=distance(u.tile,destination)
   queue[start]=[u.tile]
@@ -79,7 +103,7 @@ export function stepToward(g:Game,u:Unit,destination:number) {
       adjacent[index]=adjacent[adjacent.length-1]
       adjacent[adjacent.length-1]=direct
       for(const next of adjacent) {
-        if((best.get(next)?.steps??Infinity)<=steps || blocked.has(next) || !passable(next,p)) continue
+        if((best.get(next)?.steps??Infinity)<=steps || blocked.has(next) || !allowed(next)) continue
         best.set(next,{steps,first:here.steps===0?next:here.first})
         const score=steps+distance(next,destination)
         const candidates=queue[score]??=[]
@@ -103,20 +127,21 @@ export function march(g:Game,u:Unit,first?:number) {
   }
 }
 export function improve(g:Game,u:Unit,choice:Improvement) {
-  check(u.moves>0 && u.kind==='worker' && ['farm','mine','road'].includes(choice),'Select an available worker.')
+  check(u.moves>0 && roster[u.kind].skill==='improve' && ['farm','mine','road'].includes(choice),'Select an available worker.')
   const reason=improveError(u.tile,choice,g.cities,u.owner,g.players[u.owner],g.improvements)
   check(!reason,reason)
   g.improvements[u.tile]=choice
+  u.task=choice
   u.moves=0
   news(g,u.owner,'Completed a '+choice+'.',u.tile)
 }
-function found(g:Game,u:Unit) {
+function found(g:Game,u:Unit,customName?:string) {
   const me=u.owner, p=g.players[me]
-  check(u.kind==='settler'&&u.moves>0,'Choose a settler with movement remaining.')
+  check(roster[u.kind].skill==='found'&&u.moves>0,'Choose a settler with movement remaining.')
   const reason=siteError(u.tile,g.cities)
   check(!reason,reason)
-  const list=civs[p.civ].cities
-  const name=list[p.founded]??(list[p.founded%list.length]+' '+(Math.floor(p.founded/list.length)+1))
+  const owned=g.cities.filter(c=>c.owner===me)
+  const name=customName===undefined?nextCityName(p,owned):cityName(customName,owned)
   g.cities.push({id:g.nextId++,owner:me,founder:me,tile:u.tile,name,founded:g.turn,population:1,food:0,production:0,building:'governor',buildings:[]})
   p.founded++
   remove(g,u)
@@ -135,7 +160,28 @@ function diplomacy(g:Game,me:number,id:number,action:string) {
   } else if((action==='decline'&&current.endsWith('offered'))||(action==='cancel'&&(current.endsWith('sent')||current==='allied'))) {
     a[id]=b[me]=current.startsWith('truce')?'war':'peace'
   } else throw new Error('That agreement is unavailable.')
+  if(a[id]==='war') wakeWatch(g)
   for(const [x,y] of [[me,id],[id,me]]) news(g,x,civs[g.players[y].civ].name+' · '+g.relations[x][y]+'.')
+}
+function completeMission(g:Game,u:Unit) {
+  const p=g.players[u.owner],action=mission(u,p,g.units,g.cities)
+  check(action,'No special mission for this unit.')
+  check(!action.error,action.error)
+  if(roster[u.kind].skill==='restore') {
+    for(const ally of g.units) if(ally.owner===u.owner&&ally.tile===u.tile) {
+      ally.hp=Math.min(100,ally.hp+30)
+      if(ally.hp===100 && ally.stance==='recover') delete ally.stance
+    }
+    u.moves=0
+    u.task='repair'
+  } else {
+    if(roster[u.kind].skill==='migrate') g.cities.find(c=>c.tile===u.tile&&c.owner===u.owner)!.population++
+    p.gold+=action.gold??0
+    p.faith+=action.faith??0
+    p.science+=action.science??0
+    remove(g,u)
+  }
+  news(g,u.owner,roster[u.kind].name+' · '+action.label+'.',u.tile)
 }
 export function order(g:Game,me:number,c:Command) {
   const p=g.players[me]
@@ -172,9 +218,12 @@ export function order(g:Game,me:number,c:Command) {
       } else {
         const key=currentBuild(city,p)
         const item=production[key]
-        check(item && item.category!=='project' && city.production<item.cost,'Choose a regular construction or training order.')
-        const price=(item.cost-city.production)*3
-        check(p.gold>=price,'You need '+price+' gold.')
+        const price=rushCost(city,key)
+        check(price,'Choose an unfinished building or unit.')
+        check(p.gold>=price,'You need '+(price-p.gold)+' more gold.')
+        // Reserve paid work for this specific order, including governor picks.
+        city.building=key
+        city.purchased=item.cost-city.production
         city.production=item.cost
         p.gold-=price
         news(g,me,city.name+' funded '+item.name+'.',city.tile)
@@ -186,18 +235,55 @@ export function order(g:Game,me:number,c:Command) {
       check(city && typeof c.choice==='string','Choose a city and a production order.')
       const error=buildError(city,c.choice,p,g.cities)
       check(!error,error)
+      if(city.purchased && c.choice!==city.building) {
+        const refund=city.purchased*productionPrice
+        city.production-=city.purchased
+        delete city.purchased
+        p.gold+=refund
+        news(g,me,city.name+' refunded '+refund+' gold.',city.tile)
+      }
       city.building=c.choice
       return
     }
     case 'diplomacy': return diplomacy(g,me,c.player,c.choice)
-    case 'found': return found(g,unitOf(g,me,c.unit))
+    case 'found': return found(g,unitOf(g,me,c.unit),c.name)
+    case 'rename': {
+      const owned=g.cities.filter(x=>x.owner===me)
+      const city=owned.find(x=>x.id===c.city)
+      check(city,'Choose your city.')
+      const name=cityName(c.name,owned,city.id)
+      if(name===city.name) return
+      news(g,me,city.name+' is now called '+name+'.',city.tile)
+      city.name=name
+      return
+    }
+    case 'mission':case 'sentry':case 'fortify':case 'recover':case 'wait':
     case 'move': case 'goto': case 'auto': case 'wake': case 'sleep': case 'improve': {
       const u=unitOf(g,me,c.unit)
       u.auto=false;u.target=null;u.asleep=false
+      delete u.stance
+      if(c.type==='sentry') {
+        check(!onWatch(u,g.units,g.relations[me]),'A hostile unit is already in sight within two hexes.')
+        u.stance='sentry'
+        return
+      }
+      if(c.type==='fortify') {
+        check(canFortify(u)&&u.moves===movement(u.kind,p),'Fortifying requires a fresh combat unit on its own terrain.')
+        u.stance='fortifying'
+        u.moves=0
+        return
+      }
+      if(c.type==='recover') {
+        check(u.hp<100,'This unit is already healthy.')
+        u.stance='recover'
+        return
+      }
+      if(c.type==='wait') {check(u.moves>0,'Movement spent.');u.task='wait';u.moves=0;return}
+      if(c.type==='mission') return completeMission(g,u)
       if(c.type==='sleep') {u.asleep=true;return}
       if(c.type==='wake') return
       if(c.type==='auto') {
-        check(['explorer','worker'].includes(u.kind),'Only workers and explorers automate.')
+        check(canAutomate(u.kind),'Only scouts and builders automate.')
         u.auto=true
         return
       }

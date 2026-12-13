@@ -6,7 +6,7 @@ import { Mesh, add, mix, tau, type Point } from './modelmesh.ts'
 
 export type Costume = {
   kind: Kind, style: Style, era: number, heraldry: number
-  phase: number, moving: boolean
+  phase: number, moving: boolean, identity?:Kind
 }
 
 export const gold=0xe6ae52, bronze=0xad6e36, steel=0x9ca9aa, linen=0xffebc4
@@ -15,6 +15,40 @@ const skin=0xb87854, hair=0x302021, shadow=0x241d21
 const {sin,cos} = Math
 const hands = [-1,1]
 const dyes = {stone:0xab3021, tile:0xa33427, timber:0x235362, adobe:0x164558, step:0x177866}
+
+// Different occupations share a base walking rig. Keep the original identity
+// for headwear, fabric, badges and the accessory held by each hand.
+const colours:Partial<Record<Kind,number>>={
+  militia:0x854525,phalanx:0x194765,legion:0xb12921,pikeman:0x374b7a,
+  horseman:0x345055,dragoon:0x21533c,cavalry:0x1d3d65,crusader:0xe6ddc2,
+  fanatic:0xe57828,mercenary:0x652639,knight:0x961f29,elephant:0x7d2827,
+  archer:0x466832,hunter:0x8c5328,tracker:0x46342a,musketeer:0x2d4580,
+  partisan:0x514c2d,rifleman:0x9d3028,alpine:0xd9d8c8,marine:0x354c41,
+  paratrooper:0x72664b,spy:0x222334,leader:0x572c68,chieftain:0x9e4421,
+  emissary:0x2b795e,diplomat:0x22334b,migrant:0x94582f,caravan:0xa33822,
+  engineer:0x315e6e,mechanic:0x36538a,exosuit:0xd4962e,android:0x365671,
+  seed:0x359474,nomad:0x853724,skyguard:0x1e528f
+}
+function sealed(c:Costume) {
+  return c.identity==='exosuit'||c.identity==='android'||c.identity==='skyguard'
+}
+function dressed(c:Costume):Costume {
+  const identity=c.kind
+  switch(identity) {
+    case 'warrior': case 'phalanx': case 'legion': case 'militia': case 'mercenary':
+    case 'horseman': case 'chariot': case 'chieftain':
+      return {...c,identity,kind:'warrior',era:identity==='warrior' ? 0 : 1}
+    case 'knight': case 'crusader': case 'pikeman': case 'android': case 'exosuit': case 'skyguard':
+      return {...c,identity,kind:'warrior',era:2}
+    case 'engineer': case 'mechanic': return {...c,identity,kind:'worker'}
+    case 'hunter': case 'archer': case 'tracker': case 'spy': case 'partisan':
+    case 'rifleman': case 'alpine': case 'marine': case 'paratrooper': case 'musketeer':
+    case 'nomad': case 'dragoon': case 'cavalry':
+      return {...c,identity,kind:'explorer'}
+    case 'caravan': case 'migrant': return {...c,identity,kind:'settler'}
+    default:return {...c,identity}
+  }
+}
 
 export function pennant(m:Mesh,at:Point,width:number,h:number,t:number,color:number) {
   function flag(u:number,v:number):Point {
@@ -78,7 +112,35 @@ function face(m:Mesh,c:Costume,metal:number,coat:number,mounted:boolean) {
         [s*(.009+.008*j),-.178+.0015*j*j,.14-.001*j*j],.009,.003,j%2 ? hair : 0x41291d,8,6)
     }
   }
-  if(guard) {
+  const id=c.identity
+  if(sealed(c)) {
+    m.oval([0,.019,.016],.207,.229,.215,metal,108,18)
+    m.oval([0,.023,.136],.189,.137,.116,0x1a273b,67,17)
+    m.oval([0,.027,.154],.163,.111,.108,0x19576a,123,15)
+    m.oval([0,.051,.234],.122,.016,.029,id==='skyguard' ? 0x7fdbef : c.heraldry,102,12)
+    for(const s of hands) m.oval([s*.176,.029,.026],.043,.089,.092,coat,72,11)
+  } else if(id==='leader' || id==='emissary' || id==='fanatic') {
+    m.oval([0,.121,0],.166,.164,.183,coat)
+    m.lathe([[.069,.18,.179],[.134,.179,.188],[.169,.169,.179]],gold,93)
+    for(let i=0;i<8;i++) {
+      const a=i*tau/8
+      m.rod([.158*sin(a),.149,.161*cos(a)],[.18*sin(a),.291+.062*cos(a),.181*cos(a)],.047,.005,gold,87)
+    }
+    m.oval([0,.131,.189],.029,.041,.016,c.heraldry,87)
+  } else if(id==='mechanic'||id==='engineer'||id==='partisan'||id==='rifleman'||id==='alpine'||
+    id==='marine'||id==='paratrooper'||id==='dragoon'||id==='cavalry'||id==='diplomat'||id==='musketeer') {
+    const brim=id==='musketeer'||id==='cavalry'
+    const tint=id==='engineer' ? gold : id==='diplomat' ? dark : coat
+    const h=id==='dragoon'||id==='rifleman'||id==='diplomat' ? .337 : .185
+    m.oval([0,.076,brim ? 0 : .041],brim ? .391 : .198,.033,brim ? .339 : .231,tint,23,19)
+    m.lathe([[.055,.163,.167],[h,.173,.169],[h+.041,.132,.127],[h+.056,0,0]],tint,25)
+    m.lathe([[.104,.175,.174],[.133,.176,.173]],leather)
+    m.oval([0,.134,.172],.029,.035,.017,gold,89)
+    if(brim || id==='dragoon') for(let i=0;i<6;i++) {
+      const plume:Point=[-.149,.112,-.007]
+      m.rod(plume,add(plume,[-.134-.032*sin(phase),.163+.043*i,-.263+.038*i]),.046,.009,linen,15,7,'fur')
+    }
+  } else if(guard) {
     m.oval([0,.077,0],.156,.146,.168,metal,122,16)
     m.lathe([[.039,.176,.193],[.052,.172,.181],[.083,.165,.177],[.095,.164,.174]],metal,98)
     m.lathe([[.044,.177,.194],[.058,.175,.189]],gold,102)
@@ -266,16 +328,19 @@ function cape(m:Mesh,c:Costume,chest:number,mounted:boolean,coat:number) {
 
 // A passenger shares the same head and torso rig, with separate leg poses for
 // the saddle. The walk cycle offsets knees, heels and opposite arms by phase.
-export function person(m:Mesh,c:Costume,mounted=false,standard=true) {
+export function person(m:Mesh,figure:Costume,mounted=false,standard=true) {
+  const c=dressed(figure)
   const {kind,style,era,phase:t,moving}=c
   const guard=kind==='warrior', scout=kind==='explorer', worker=kind==='worker'
-  const coat=guard ? dyes[style] : scout ? mounted ? 0x203967 : 0x404a31 : worker ? 0xb67827 : 0x366687
-  const metal=era>=2 || style==='timber' ? steel : 0xb27b43
+  const coat=colours[figure.kind] ?? (guard ? dyes[style] : scout ? mounted ? 0x203967 : 0x404a31 : worker ? 0xb67827 : 0x366687)
+  const suit=sealed(c)
+  const trousers=suit || ['mechanic','engineer','diplomat','leader','migrant','emissary','seed'].includes(figure.kind)
+  const metal=figure.kind==='skyguard' ? 0xe9f1f0 : era>=2 || style==='timber' ? steel : 0xb27b43
   const stride=moving && !mounted ? .351 : .014
   const bounce=(moving ? .048 : .01)*cos(t*2)
   const hip=.953+bounce
   const chest=hip+.466+.017*sin(t)
-  const fabric=guard ? metal : scout && !mounted ? 0x504434 : 0xecd2a2
+  const fabric=guard ? metal : colours[figure.kind] ?? (scout && !mounted ? 0x504434 : 0xecd2a2)
   const breeches=guard ? dark : scout ? 0x524535 : worker ? 0x825232 : 0x814839
   for(const side of hands) {
     const swing=stride*sin(t)*side
@@ -283,11 +348,11 @@ export function person(m:Mesh,c:Costume,mounted=false,standard=true) {
     const upper:Point=[side*.125,hip,.004]
     const knee:Point=mounted ? [side*.548,hip-.224,.243] : [side*.142,.508+lift*.46,.079+swing*.54+lift*.55]
     const foot:Point=mounted ? [side*.556,hip-.641,.062] : [side*.148,.097+lift,swing+.088*side]
-    const legs=guard && mounted ? steel : scout || mounted ? breeches : skin
+    const legs=suit ? metal : guard && mounted ? steel : scout || mounted || trousers ? breeches : skin
     m.rod(upper,knee,.124,.084,legs,guard && mounted ? 61 : 11)
     m.oval(knee,.087,.095,.089,legs)
     const calf=mix(knee,foot,.343)
-    const boot=guard ? metal : scout ? leather : skin
+    const boot=guard ? metal : scout || trousers ? leather : skin
     m.rod(knee,calf,.074,.086,boot,guard ? 78 : 11)
     m.rod(calf,foot,.086,.049,boot,guard ? 71 : 13)
     m.oval(calf,.086,.086,.087,boot,guard ? 74 : 14)
@@ -309,12 +374,12 @@ export function person(m:Mesh,c:Costume,mounted=false,standard=true) {
       m.rod(mix(knee,foot,f),mix(knee,foot,f+.046),r,r-.003,guard ? bronze : leather,guard ? 72 : 14)
     }
     m.oval(add(foot,[0,-.019,.032]),.071,.069,.113,leather,12)
-    m.oval(add(foot,[0,-.043,.116]),.08,.044,.114,scout || mounted ? leather : skin,14)
+    m.oval(add(foot,[0,-.043,.116]),.08,.044,.114,suit ? metal : scout || mounted || trousers ? leather : skin,14)
     m.oval(add(foot,[0,-.072,.071]),.083,.022,.166,dark)
     if(m.detailed) for(let j=0;j<3;j++)
       m.oval(add(foot,[0,-.039,.083+j*.035]),.079,.054-.004*j,.013,guard ? bronze : leather,26)
   }
-  if(!mounted) {
+  if(!mounted && !suit) {
     const length=kind==='settler' || worker ? .548 : .394
     const skirt=(u:number,v:number):Point=>{
       const a=u*tau,r=.201+.113*v+.021*sin(a*10+sin(t)*.32+v)+.009*sin(18*a-v*4)
@@ -334,7 +399,13 @@ export function person(m:Mesh,c:Costume,mounted=false,standard=true) {
       return [x*1.021,y,z*1.021]
     },guard ? gold : scout ? wood : 0xc49b65,12,true)
   }
-  if(guard || scout) cape(m,c,chest,mounted,coat)
+  if(suit) {
+    m.oval([0,hip,.014],.235,.163,.189,coat,65)
+    for(const s of hands) {
+      m.rod([s*.163,hip+.107,-.201],[s*.163,chest+.122,-.201],.119,.141,metal,91)
+      m.oval([s*.163,chest+.112,-.201],.141,.088,.141,coat,84)
+    }
+  } else if(guard || scout || kind==='leader' || kind==='emissary') cape(m,c,chest,mounted,coat)
   // The ribcage counter-rotates against the stepping legs.
   const twist=mounted ? .022 : moving ? .129 : .027
   const pose={mounted,standard,hip,chest,stride,coat,metal,fabric}
@@ -404,7 +475,7 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
     const shoulder:Point=[side*.246,chest+.026,0]
     const carrying=worker && side===1
     const elbow:Point=carrying ? [.385,chest-.119,.113] : [side*.339,chest-.253,-.032-.389*stride*sin(t)*side]
-    const hold=side===1 && (scout || guard)
+    const hold=side===1 && !sealed(c) && (scout || guard || kind==='leader' || kind==='emissary')
     const hand:Point=mounted ? [side*.195,chest-.228,.383] :
       carrying ? [.346,chest+.017+armLift,.277] :
       hold ? [.421,chest-.121+armLift,.256] :
@@ -416,7 +487,7 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
       m.oval(add(shoulder,[side*.027,.026,0]),.119,.099,.132,metal,78)
       m.oval(add(shoulder,[side*.027,.006,0]),.123,.018,.136,gold,87)
     }
-    const arm=(guard && !mounted) || kind==='settler' ? skin : fabric
+    const arm=(guard && !mounted && !sealed(c)) || kind==='settler' ? skin : fabric
     m.rod(shoulder,elbow,.102,.069,arm,guard && mounted ? 74 : 10)
     if(arm!==skin) m.rod(mix(shoulder,elbow,.67),mix(shoulder,elbow,.81),.102,.089,guard ? gold : fabric,guard ? 76 : 11)
     if(m.detailed && arm===fabric) for(let j=0;j<3;j++) {
@@ -424,7 +495,7 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
       m.rod(mix(shoulder,elbow,a),mix(shoulder,elbow,a+.086),.102-.005*j,.096-.005*j,arm,guard ? 73 : 9)
     }
     m.oval(elbow,.074,.09,.078,guard && mounted ? steel : skin)
-    const bracer=guard ? mounted ? metal : bronze : scout ? leather : skin
+    const bracer=guard ? mounted || sealed(c) ? metal : bronze : scout ? leather : skin
     const forearm=mix(elbow,hand,.31)
     m.rod(elbow,forearm,.069,.074,bracer,guard ? 79 : 12)
     m.rod(forearm,hand,.074,.043,bracer,guard ? 78 : 12)
@@ -435,16 +506,48 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
       }
     }
     m.rod(mix(elbow,hand,.697),mix(elbow,hand,.809),.061,.058,guard ? gold : leather,guard ? 87 : 14)
-    fist(m,hand,side,guard && mounted,hold || carrying || mounted)
-    if(side===-1 && guard && !mounted) m.group(add(hand,[-.026,0,.081]),-.58,1,()=>shield(m,coat,metal,heraldry))
-    if(carrying) fieldTool(m,hand)
+    fist(m,hand,side,guard && (mounted || sealed(c)),hold || carrying || mounted)
+    if(side===-1 && guard && !mounted) m.group(add(hand,[-.026,0,.081]),-.58,1,()=>{
+      if(c.identity==='legion') {
+        const face=(u:number,v:number):Point=>[(u-.5)*.622,(v-.5)*.912,.144*sin(u*Math.PI)]
+        m.surface(16,3,face,coat,39)
+        for(const f of [.019,.95]) {
+          m.surface(18,1,(u,v)=>add(face(u,f+.029*v),[0,0,.01]),gold,89)
+          m.surface(2,2,(u,v)=>add(face(f+.03*u,v),[0,0,.01]),gold,89)
+        }
+        m.oval([0,0,.139],.112,.117,.086,gold,98)
+      } else if(!sealed(c)) {
+        m.group([0,0,0],0,c.identity==='phalanx' ? 1.22 : 1,()=>shield(m,coat,metal,heraldry))
+      }
+    })
+    if(carrying) {
+      if(c.identity==='worker') fieldTool(m,hand)
+      else m.rod(add(hand,[0,-.344,0]),add(hand,[0,.349,0]),.054,.064,c.identity==='engineer' ? linen : steel,62)
+    }
+    if(side===-1 && !mounted && (kind==='seed'||kind==='diplomat'||kind==='emissary'||c.identity==='spy')) {
+      const at=add(hand,[0,-.171,0])
+      m.oval(at,.129,.19,.231,kind==='seed' ? 0x3a9d77 : leather,23)
+      m.oval(add(at,[-.117,.021,0]),.021,.044,.049,gold,91)
+    }
     if(hold && !mounted) {
+      if(c.identity==='archer' || c.identity==='hunter') {
+        const point=(u:number):Point=>add(hand,[.07*sin(3*u),u*.759,-.446*u*u])
+        for(let i=-8;i<8;i++) m.rod(point(i/8),point((i+1)/8),.025,.024,wood,14,7,'timber')
+        m.rod(point(-1),point(1),.005,.005,linen)
+        continue
+      }
+      if(c.identity && ['spy','marine','partisan','paratrooper','rifleman'].includes(c.identity)) {
+        m.oval(hand,.071,.074,.081,leather)
+        continue
+      }
       const sway=sin(t)*stride*.43
-      const top:Point=[hand[0]+.047,guard ? 2.26 : 2.166,hand[2]+sway]
+      const top:Point=[hand[0]+.047,guard || kind==='leader' || kind==='emissary' ? 2.26 : 2.166,hand[2]+sway]
       m.rod([hand[0]-.042,.026,hand[2]-sway],top,.021,.017,wood,16,9,'timber')
       m.rod(add(top,[0,-.062,0]),top,.03,.031,gold,91)
       m.oval(top,.031,.023,.031,bronze,83,8)
-      if(standard && guard && era>=1) pennant(m,top,.728,.259,t,heraldry)
+      if(standard && (guard && era>=1 || kind==='leader' || kind==='emissary')) {
+        m.group(top,-1.319,1,()=>pennant(m,[0,0,0],.728,.259,t,heraldry))
+      }
       if(scout) {
         m.rod(add(top,[0,-.181,0]),top,.031,.034,leather)
         m.oval(top,.052,.054,.052,gold,107)

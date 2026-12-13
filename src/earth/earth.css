@@ -122,7 +122,7 @@ header nav button.plain{width:38px;border:var(--line);padding:0;border-radius:50
 .unitlist,.citylist{display:flex;flex-wrap:wrap;gap:5px}
 .unitlist button,.citylist button{display:flex;align-items:center;gap:6px;font-size:13px;padding:7px 9px}
 .unitlist button{color:var(--gold)}
-.unitlist button .icon{width:20px;height:20px}
+.unitlist button .unit-portrait{width:23px;height:24px}
 .citylist button{font-size:12px;padding:5px 8px}
 .rate{display:inline-flex;font-size:14px;gap:4px;margin-right:8px}
 .rate .icon{width:17px;height:17px}
@@ -271,3 +271,10 @@ dialog.inspection{width:min(590px,96vw);overflow:auto}
   .nature-guide .map-modes button{font-size:12px}
   .nature-scene button{padding:2px 9px}
 }
+.order-state{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:var(--gold)}
+.order-state span{color:var(--dim);line-height:1.55}
+.unit-orders{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.unit-orders button{padding:9px 3px;font-size:14px}
+.unitlist small{display:flex;align-items:center}
+.unitlist button small .icon{width:15px;height:15px;color:var(--mint)}
+@media(max-width:680px){.unit-orders button{font-size:13px}}

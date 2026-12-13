@@ -84,16 +84,28 @@ test('reduced motion is stable and all swimming, breathing and jumping poses sta
     drawCetaceans(c,10,20,620,460,tile,0,species,open,area)
     const preview=displayed as ImageData|undefined
     assert.ok(preview && preview.width>=620 && preview.data.some(v=>v>192))
+    const frozen=preview.data.slice()
     drawCetaceans(c,10,20,620,460,tile,1600,species,open,area)
     assert.equal(displayed,preview,'preview buffer is reused')
+    assert.ok(preview.data.some((v,i)=>v!==frozen[i]))
+    drawCetaceans(c,10,20,620,460,tile,0,species,open,area)
+    assert.deepEqual(preview.data,frozen,'reduced-motion guide restores the same visible pose')
     const still=render(0)
     assert.equal(still.width,256,'close-ups do not enlarge the map cache')
-    for(let time=1;time<=9000;time+=40) frames.add(render(time))
+    const first=render(1)
+    for(let time=1;time<=12000;time+=40) {
+      const current=render(time)
+      if(frames.size>1 && current===first) {
+        assert.ok(time>=(species==='whale'?9800:6000),'passing animals should not loop rapidly')
+        break
+      }
+      frames.add(current)
+    }
     assert.ok(frames.size>=60)
     assert.equal(still,render(0))
     const areas=new Set<number>()
     for(const {width,height,data} of frames) {
-      let opaque=0
+      let opaque=0,bright=0
       for(let p=0;p<data.length/4;p++) {
         const a=data[p*4+3]
         if(a<22) continue
@@ -101,10 +113,19 @@ test('reduced motion is stable and all swimming, breathing and jumping poses sta
         const dy=Math.abs(Math.floor(p/width)/height-.5)
         if(2*dx+3*dy>2 || dx>.46 || dy>.46) assert.fail('Cropped or off-water pose')
         if(a>196) opaque++
+        if(a>196 && data[p*4]>210) bright++
       }
+      assert.ok(bright<width*height*.003,'foam and glints should remain small')
       areas.add(opaque)
     }
     assert.ok(areas.size>24,'Silhouette should change during the dive and leap')
-    assert.ok(still.data.some((value,i)=>i%4===0 && value>210 && still.data[i+3]>196))
+    // Both the dark cape and the lighter flanks are legible at rest, without
+    // depending on a single near-white reflection.
+    let dark=0,light=0
+    for(let i=0;i<still.data.length;i+=4) if(still.data[i+3]>196) {
+      if(still.data[i]<64) dark++
+      if(still.data[i]>136) light++
+    }
+    assert.ok(dark>500 && light>40)
   }
 })

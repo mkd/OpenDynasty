@@ -115,7 +115,7 @@ async function dispatch(request, db) {
   if (read && path === '/api/session') return { user, managed: true }
   if (read && path === '/api/rooms') return list(db, user)
   if (path.startsWith('/api/rooms/'))
-    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'Earth now uses hexagons. Reload this page before continuing.')
+    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'The rules for hexagons and units changed. Reload this page before continuing.')
   let body
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')

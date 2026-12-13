@@ -11,6 +11,10 @@ const tau=2*PI, angle=PI/4
 const up=sin(angle), forward=cos(angle)
 const clamp=(x:number)=>max(0,min(1,x))
 const ramp=(a:number,b:number,x:number)=>clamp((x-a)/(b-a))
+function ease(a:number,b:number,x:number) {
+  const u=ramp(a,b,x)
+  return u*u*(3-2*u)
+}
 const progress=(phase:number)=>phase-.5-.091*sin(tau*phase)
 function random(i:number) {
   const h=Math.imul(i+73,2654435761)
@@ -59,7 +63,7 @@ class Sea {
       const crest=clamp(1-abs(wet)*196)
       const light=l+u*(b[4]-l)+v*(c[4]-l)
       const caustic=clamp(1-abs(wave+.55*sin(.21*i+this.time*18))*3.9)
-      const f=light*(1-immersion*.53)+immersion*(caustic*76+13)+crest*127
+      const f=light*(1-immersion*.53)+immersion*(caustic*41+14)+crest*79
       const p=4*k,rgba=this.pixels
       rgba[p]=f*.93
       rgba[p+1]=f+12+immersion*26
@@ -84,7 +88,7 @@ class Sea {
       const sun=max(0,-nx*.54-ny*.29+nz*.79)
       const glint=max(0,-nx*.328+ny*.253+nz*.91)
       const edge=1-(ny*forward+nz*up)
-      const l=albedo*(.48+.85*sun)+148*glint**48+28*glint**8+41*edge**3
+      const l=albedo*(.48+.85*sun)+91*glint**32+20*glint**6+34*edge**3
       vertices.push([width*(.5+x),height*.5+width*(y*up-z*forward),y*forward+z*up,z,l])
       if(i && j) {
         this.triangle(vertices[k-stride-1],vertices[k-1],vertices[k])
@@ -146,16 +150,20 @@ const bottlenose=[
 
 function swim(sea:Sea,whale:boolean,t:number,lane:number) {
   const size=whale ? .73 : [.369,.336,.318][lane]
-  const yaw=whale ? -.201+.105*sin(t*tau) : .167+.143*sin(t*tau+lane)
+  const yaw=whale ? -.201+.087*sin(t*tau) : .167+.114*sin(t*tau+lane)
   const dx=cos(yaw),dy=sin(yaw)
   const x=whale ? (t-.5)*.145 : progress(t)*.288+[.131,-.126,-.118][lane]
   const y=whale ? .013-.051*(t-.5) : progress(t)*.047+[.058,-.159,.204][lane]
-  const lift=whale ? ramp(.05,.35,t)*ramp(.91,.55,t) : clamp(1-((t-.468)/.193)**2)
-  const transit=ramp(0,.114,t)*ramp(1,.889,t)
-  const surface=whale ? -.211-.132*(1-transit)+.216*lift : -.581+.523*transit+.465*lift
-  const pitch=whale ? .088*sin((t-.194)*tau)-.343*ramp(.501,.73,t)*ramp(.946,.79,t) :
-    .702*sin((.467-t)*10.8)*ramp(.097,.309,t)*ramp(.816,.648,t)
-  const tailLift=whale ? .227*ramp(.487,.703,t)*ramp(.897,.746,t) : 0
+  // Only the leading dolphin clears the water. Its companions roll their
+  // backs through the surface at different depths and phases of the stroke.
+  const leader=!whale && lane===0
+  const lift=whale ? ease(.046,.37,t)*ease(.906,.528,t) : clamp(1-((t-.468)/.193)**2)
+  const transit=ease(0,.149,t)*ease(1,.856,t)
+  const surface=whale ? -.202-.141*(1-transit)+.204*lift :
+    -.581+.491*transit+[.239,.106,.074][lane]*lift
+  const pitch=whale ? .072*sin((t-.194)*tau)-.292*ease(.481,.74,t)*ease(.94,.78,t) :
+    (leader ? .449 : .185)*sin((.467-t)*10.8)*ease(.097,.309,t)*ease(.816,.648,t)
+  const tailLift=whale ? .198*ease(.487,.703,t)*ease(.897,.746,t) : 0
   const flick=t*tau*(whale ? 2 : 4)+lane*1.6
   const cp=cos(pitch),sp=sin(pitch)
   const project=(u:number,v:number,z:number):Point=>[x+size*(u*dx-v*dy),y+size*(u*dy+v*dx),z*size]
@@ -163,8 +171,8 @@ function swim(sea:Sea,whale:boolean,t:number,lane:number) {
   // with the peduncle as it sweeps up out of the water during a sounding dive.
   const body=(u:number,v:number,z:number,shade:number):Sample=>{
     const f=ramp(.12,-.49,u)
-    const bend=(.087*sin(flick-f*3.1)+tailLift)*f*f
-    const curl=whale ? .016 : .371*lift
+    const bend=(.074*sin(flick-f*3.1)+tailLift)*f*f
+    const curl=whale ? .016 : (leader ? .262 : .12)*lift
     const h=z+bend-curl*u*u
     const px=u*cp-h*sp+.027*f*f*(1-cos(flick-2.6))+tailLift*.461*f*f*f
     const [a,b,c]=project(px,v+.023*f*sin(flick-2*f),surface+u*sp+h*cp)
@@ -239,8 +247,8 @@ function swim(sea:Sea,whale:boolean,t:number,lane:number) {
     sea.mist([a,b,z],.017,.008,.91*ramp(-.025,.01,z),0x06161d)
     sea.mist([a,b-.004,z],.013,.003,.64*ramp(-.025,.01,z),0x93bdc9)
   }
-  const hide=ramp(.271,.367,t)*ramp(.651,.556,t)
-  const wash=whale ? lift*lift : (1-hide)*ramp(.147,.271,t)*ramp(.779,.639,t)
+  const hide=leader ? ease(.29,.406,t)*ease(.647,.544,t) : 0
+  const wash=whale ? lift*lift : (1-hide)*ease(.147,.271,t)*ease(.779,.639,t)*(leader ? 1 : .38)
   // Widening, broken wave fronts peel off the shoulders. The oldest bubbles
   // stay behind the animal and the leading water curls up around its crown.
   if(wash>0) for(const side of [-1,1]) {
@@ -250,17 +258,17 @@ function swim(sea:Sea,whale:boolean,t:number,lane:number) {
       const u=.45-.828*age
       const v=.037+.15*sqrt(age)+(.019+age*.109)*spread+.01*sin(age*33+t*21)
       const p=project(u,side*v,0)
-      sea.mist(p,size*(.014+.033*age),size*.014,.46*wash*(1-age),0x6abbd3)
-      if(i%4!==0) sea.mist(p,size*.012,size*.006,.92*wash*(1-age))
+      sea.mist(p,size*(.014+.033*age),size*.014,.37*wash*(1-age),0x6abbd3)
+      if(i%4!==0) sea.mist(p,size*.012,size*.006,.55*wash*(1-age))
     }
     for(let i=0;i<42;i++) {
       const f=i/41
       const p=project(.431-.194*f,side*(.06+.069*sin(f*1.52)),0)
-      sea.mist(p,size*.012,size*.009,wash*(.28+.47*cos(f*45+t*41)**2))
+      sea.mist(p,size*.012,size*.009,wash*(.21+.23*cos(f*45+t*32)**2))
     }
   }
   if(whale) plume(sea,t,size,tailLift,body)
-  else splash(sea,t,x,y)
+  else if(leader) splash(sea,t,x,y)
 }
 
 function plume(sea:Sea,t:number,size:number,tailLift:number,
@@ -277,15 +285,15 @@ function plume(sea:Sea,t:number,size:number,tailLift:number,
   // Paired blowholes drive a short, spreading jet. Fine droplets are carried
   // backwards in the wind while heavier ones fall on ballistic arcs.
   const [a,b,z]=body(.283,0,.085,0)
-  const breath=ramp(.313,.369,t)*ramp(.545,.423,t)
-  if(breath>0) for(let i=0;i<162;i++) {
-    const age=(i/162+t*6.38)%1
+  const breath=ease(.313,.369,t)*ease(.545,.423,t)
+  if(breath>0) for(let i=0;i<120;i++) {
+    const age=(i/120+t*6.38)%1
     const dx=(random(i*7)-.5)*.212,dy=(random(i*19)-.5)*.083
     const drift=(dx-.064)*age**1.5+(i%2 ? -.017 : .017)*sin(2.4*age)
-    const h=age*(.57+.378*random(i*31)-.665*age)
+    const h=age*(.494+.304*random(i*31)-.58*age)
     const p:Point=[a+drift,b+dy*age,z+h*size]
-    sea.mist(p,.006+.026*age,.011+.031*age,.36*breath*(1-age*.67),0xcde6ef)
-    sea.mist(p,.0035,.005,.88*breath*(1-age*.48))
+    sea.mist(p,.006+.026*age,.011+.031*age,.247*breath*(1-age*.67),0xcde6ef)
+    sea.mist(p,.0035,.005,.59*breath*(1-age*.48))
   }
 }
 
@@ -298,13 +306,13 @@ function splash(sea:Sea,t:number,x:number,y:number) {
     const shift=progress(entry)-progress(t)
     const sx=x+shift*.288+ahead,sy=y+shift*.047+ahead*.169
     for(let j=0;j<68;j++) {
-      const a=tau*j/68,r=.031+.089*age+.009*sin(3*a+age)
+      const a=tau*j/68,r=.026+.075*age+.007*sin(3*a+age)
       const p:Point=[sx+r*cos(a),sy+r*sin(a),0]
-      sea.mist(p,.013,.005,(1-age)*(.57+.36*sin(7*a)))
+      sea.mist(p,.013,.005,(1-age)*(.36+.24*sin(7*a)))
       if(j%2 || age>.72) continue
       const reach=(.043+random(j)*.101)*age
-      sea.mist([sx+cos(a)*reach,sy+sin(a)*reach,.76*age*(.72-age)*random(j*17)],
-        .004,.009,.97*(1-age))
+      sea.mist([sx+cos(a)*reach,sy+sin(a)*reach,.49*age*(.72-age)*random(j*17)],
+        .004,.009,.61*(1-age))
     }
   }
 }
@@ -332,9 +340,9 @@ function pose(species:Species,frame:number,steps:number,large:boolean) {
   sea.reset(t)
   if(species==='whale') swim(sea,true,t,0)
   else {
-    swim(sea,false,(t+.064)%1,1)
+    swim(sea,false,(t+.139)%1,1)
     swim(sea,false,t,0)
-    swim(sea,false,(t+.907)%1,2)
+    swim(sea,false,(t+.837)%1,2)
   }
   sea.resolve()
   ctx.putImageData(sea.image,0,0)
@@ -370,13 +378,15 @@ export function drawCetaceans(c:CanvasRenderingContext2D,x:number,y:number,w:num
   tile:number,timeMs:number,species:Species,water:Water,area=swimmingArea(tile,water,species)):void {
   if(!area) return
   const hash=Math.imul(tile+31,2654435761)>>>0
-  const whale=species==='whale',steps=whale ? 84 : 72
-  const cycle=(whale ? 7800 : 4330)+(hash%717)
+  const whale=species==='whale',large=w>384
+  // Sample the uncached guide more finely as the animals move more slowly.
+  const steps=large ? (whale ? 210 : 132) : (whale ? 84 : 72)
+  const cycle=(whale ? 10100 : 6270)+(hash%717)
   const t=timeMs===0 ? whale ? .408 : .461 : (timeMs/cycle+hash/4294967296)%1
   const frame=floor(t*steps)
   c.save()
   c.translate(x+area.dx*w,y+area.dy*h)
   c.scale(hash&8 ? -area.scale : area.scale,area.scale)
-  c.drawImage(pose(species,frame,steps,w>384),-w*.5,-h*.5,w,h)
+  c.drawImage(pose(species,frame,steps,large),-w*.5,-h*.5,w,h)
   c.restore()
 }

@@ -25,11 +25,11 @@ The provisional city silhouettes follow the founder across conquests. Colors and
 
 Original visual and musical material is credited to OpenDynasty contributors under CC BY-SA 4.0 where applicable. Code is AGPL-3.0-only.
 
-## 0.5 map studies
+## 0.5 and 0.6 map studies
 
-The six transparent [WebP sheets](../public/art) are original OpenAI image generation studies made on 13 December 2026 for OpenDynasty. They are credited under the same terms as the concepts above. WebP exports use quality 93 and alpha quality 95. The game loads them locally. Each sheet is the editable raster source in this release. They have no layered originals or hidden 3D geometry. The [atlas](../src/earth/atlas.ts) records the source rectangles and ground anchors.
+The twelve transparent [WebP sheets](../public/art) are original OpenAI image generation studies made on 13 December 2026 for OpenDynasty. They are credited under the same terms as the concepts above. The original six WebP exports use quality 93 and alpha quality 95. The game loads them locally. Each sheet is the editable raster source in this release. They have no layered originals or hidden 3D geometry. The [atlas](../src/earth/atlas.ts) records the source rectangles and ground anchors.
 
-| Sheet | Subjects, left to right and top to bottom |
+| Sheet | Subjects |
 | --- | --- |
 | units.webp | Settler, warrior, explorer, worker, knight, camel rider, coastal boat, seagoing ship and caravan |
 | cities.webp | Stone, tile, adobe, timber and stepped architecture. Rows show small, developed and walled settlements |
@@ -37,9 +37,17 @@ The six transparent [WebP sheets](../public/art) are original OpenAI image gener
 | resources.webp | Fish, fruit, cattle, deer, stone, iron, copper, gold and horses |
 | fauna.webp | Elephant, zebra, tiger, red kangaroo, American bison, brown bear, red fox, wild boar, ibex, llama, polar bear and yak |
 | trees.webp | Silver birch, autumn maple, fir, weeping willow, umbrella acacia, baobab, cedar, mangrove and cherry blossom |
+| company.webp | Sixteen infantry, scout and engineering studies |
+| stable.webp | Sixteen mounted, diplomatic and support figures |
+| fleet.webp | Sixteen coastal, ocean and submersible vessels |
+| machines.webp | Sixteen land vehicles, siege units and aircraft |
+| frontier.webp | Sixteen speculative land, aquatic and aerial units |
+| expedition.webp | Six additional late-game studies |
+
+The six new unit sheets add 86 portraits to the four starting roles. The [portrait index](../src/earth/atlas.ts) gives the exact order. The city menu, unit selector and map share the same source rectangles. The animated miniatures use original procedural [land](../src/earth/modelland.ts), [marine](../src/earth/modelnavy.ts), [aerial](../src/earth/modelair.ts) and [animal](../src/earth/modelbeasts.ts) geometry.
 
 The map camera stays at a fixed angle. Cinematic and Tactical use static [illustrations](../src/earth/figures.ts) at rest. Sculpted uses the procedural meshes continuously. Moving and rotating figures always use the mesh renderer, so some costumes, vehicles and poses differ between the close portrait and its animated counterpart. Fish on the map are independently drawn [animated schools](../src/earth/shoals.ts). The water mask keeps them off the beach. The still fish illustration is used in the interface.
 
-The [nature guide](../src/earth/natureguide.ts) uses the same art as the map. The [humpback and dolphin models](../src/earth/cetaceans.ts) surface and dive through the water. Schools of sardines, yellowfin tuna, butterflyfish and salmon each have their own silhouettes and motion. Reduced motion freezes the water and its inhabitants in a visible pose. The land mammals and new trees are still illustrations. The [habitats](../src/earth/habitats.ts) and [tree distributions](../src/earth/woodland.ts) approximate regional ranges for play.
+The [nature guide](../src/earth/natureguide.ts) uses the same art as the map. The [humpback and dolphin models](../src/earth/cetaceans.ts) surface and dive through the water. Schools of sardines, yellowfin tuna, butterflyfish, salmon and lake perch each have their own silhouettes and motion. Reduced motion freezes the water and its inhabitants in a visible pose. The land mammals and new trees are still illustrations. The [habitats](../src/earth/habitats.ts) and [tree distributions](../src/earth/woodland.ts) approximate regional ranges for play.
 
 Open **Map style** to compare presentations. Formation count is an independent setting. All of these assets remain studies pending separate comparisons for each family.

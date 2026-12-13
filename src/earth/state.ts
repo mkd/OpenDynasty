@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
 import { land, neighbors, distance, origin } from './geography.ts'
 import { resourceAt } from './resources.ts'
@@ -27,7 +28,7 @@ export function visible(g:Game,owner:number) {
   function reveal(tile:number,r:number) {
     for(const i of radius(tile,r)) seen.add(i)
   }
-  for(const u of g.units) if(u.owner===owner) reveal(u.tile,u.kind==='explorer'?4:2)
+  for(const u of g.units) if(u.owner===owner) reveal(u.tile,roster[u.kind].sight)
   for(const c of g.cities) if(c.owner===owner) reveal(c.tile,3)
   return seen
 }
@@ -113,8 +114,9 @@ export function project(g:Game,me:number):View {
     civ:p.civ,bot:p.bot,ready:p.ready,eliminated:p.eliminated,era:p.era,
     government:p.government,religion:p.religion,progress:progress(p)
   }))
-  const units=g.units.filter(u=>sight.has(u.tile)).map(u=>u.owner===me?u:{...u,target:null,auto:false,asleep:false})
-  const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0})
+  const units=g.units.filter(u=>sight.has(u.tile)).map(u=>u.owner===me?u:{
+    id:u.id,owner:u.owner,kind:u.kind,tile:u.tile,hp:u.hp,moves:u.moves,target:null,auto:false,asleep:false})
+  const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}

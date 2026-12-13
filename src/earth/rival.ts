@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Strategic decisions read the same view as a human. Automation uses local sight.
+import { kinds, roster, canAutomate, isUnit } from './roster.ts'
 import { projects, religions } from './content.ts'
 import { distance, neighbors, land, rivers, terrain } from './geography.ts'
 import { improve, march, order, stepToward } from './orders.ts'
@@ -44,7 +45,7 @@ function explore(g:Game,u:Unit) {
     .filter(i=>!g.units.some(o=>o.tile===i&&o.owner!==u.owner))
   let best=-1,score=-1
   for(const t of choices) {
-    const value=radius(t,4).filter(i=>!seen.has(i)).length+((t*37+g.turn*73+u.id)%101)/110
+    const value=radius(t,roster[u.kind].sight).filter(i=>!seen.has(i)).length+((t*37+g.turn*73+u.id)%101)/110
     if(value>score){best=t;score=value}
   }
   if(best<0) return
@@ -74,8 +75,8 @@ export function automatic(g:Game,me:number) {
     if(u.target!==null) march(g,u)
     while(u.auto && u.moves>0) {
       const was=u.moves
-      if(u.kind==='worker') work(g,u)
-      if(u.kind==='explorer') explore(g,u)
+      if(roster[u.kind].skill==='improve') work(g,u)
+      if(roster[u.kind].skill==='scout') explore(g,u)
       if(was===u.moves) break
     }
   }
@@ -109,8 +110,8 @@ export function runBot(g:Game,me:number) {
   const p=g.players[me]
   if(p.eliminated||p.ready) return
   for(const u of g.units.filter(u=>u.owner===me)) {
-    if(u.kind==='settler'&&u.moves) settle(g,u)
-    if(u.kind==='explorer'||u.kind==='worker') u.auto=true
+    if(roster[u.kind].skill==='found'&&u.moves) settle(g,u)
+    if(canAutomate(u.kind)) u.auto=true
   }
   const v=project(g,me)
   const cities=v.cities.filter(c=>c.owner===me), units=v.units.filter(u=>u.owner===me)
@@ -125,7 +126,7 @@ export function runBot(g:Game,me:number) {
     } else if(current==='peace' && !ambition && (g.turn+me)%17===0)
       order(g,me,{type:'diplomacy',player,choice:'offer'})
   }
-  for(const u of units) if(u.kind==='warrior') guard(g,me,u,project(g,me))
+  for(const u of units) if(roster[u.kind].combat&&u.moves) guard(g,me,u,project(g,me))
   const goals=['farming','writing','stone','law','academy','republic','wheel','navigation','steam','parliament','flight','robotics','ecology','fusion','mars']
   const goal=goals.find(t=>!p.techs.includes(t))
   if(goal && p.goal!==goal) order(g,me,{type:'research',choice:goal})
@@ -134,7 +135,7 @@ export function runBot(g:Game,me:number) {
   const policy=p.techs.includes('parliament')?(p.techs.includes('mars')?'planned':'democracy'):
     p.techs.includes('republic')?'republic':p.techs.includes('law')?'monarchy':'clan'
   if(p.government!==policy&&p.policyTurn<=g.turn) order(g,me,{type:'government',choice:policy})
-  let expanding=units.some(u=>u.kind==='settler')||cities.some(c=>c.building==='settler')
+  let expanding=units.some(u=>roster[u.kind].skill==='found')||cities.some(c=>isUnit(c.building)&&roster[c.building].skill==='found')
   for(const city of cities) {
     if(city.building!=='governor') continue
     let choice=projects.find(id=>!buildError(city,id,p,g.cities))
@@ -142,7 +143,13 @@ export function runBot(g:Game,me:number) {
       choice='settler'
       expanding=true
     }
-    if(!choice && v.relations.some(r=>r==='war'||r.startsWith('truce')) && units.filter(u=>u.kind==='warrior').length<cities.length && !cities.some(c=>c.building==='warrior')) choice='warrior'
+    if(!choice && v.relations.some(r=>r==='war'||r.startsWith('truce')) && units.filter(u=>roster[u.kind].combat).length<cities.length &&
+        !cities.some(c=>isUnit(c.building)&&roster[c.building].combat)) {
+      // Prefer a mobile defender over a cheaper obsolete formation.
+      const rating=(k:typeof kinds[number])=>roster[k].power+2*roster[k].moves
+      choice=kinds.filter(k=>roster[k].combat&&roster[k].domain==='land'&&!buildError(city,k,p,g.cities))
+        .sort((a,b)=>rating(b)-rating(a))[0]
+    }
     if(choice) order(g,me,{type:'build',city:city.id,choice})
   }
 }

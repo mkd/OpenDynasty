@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-export type Kind = 'settler' | 'warrior' | 'worker' | 'explorer'
+import type { Kind } from './roster.ts'
+export type { Kind } from './roster.ts'
 export type Improvement = 'farm' | 'mine' | 'road'
 export type Unit = {
   id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
-  auto:boolean, target:number|null, asleep:boolean
+  auto:boolean, target:number|null, asleep:boolean,
+  stance?:'fortifying'|'fortified'|'sentry'|'recover',
+  task?:'farm'|'mine'|'road'|'clash'|'repair'|'wait', origin?:number
 }
 export type City = {
   id:number, owner:number, founder:number, tile:number, name:string, population:number,
-  food:number, production:number, building:string, buildings:string[], founded:number
+  food:number, production:number, purchased?:number, building:string, buildings:string[], founded:number
 }
 export type News = { turn:number, text:string, tile?:number }
 export type Leader = {
@@ -17,7 +20,7 @@ export type Leader = {
 export type Empire = Leader & {
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
-  policyTurn:number
+  policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Game = {
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
@@ -31,8 +34,11 @@ export type View = {
 }
 export type Command =
  | {type:'end'|'retire'}
+ | {type:'sentry'|'fortify'|'recover'|'wait'|'mission',unit:number}
  | {type:'move'|'goto',unit:number,tile:number}
- | {type:'found'|'sleep'|'wake'|'auto',unit:number}
+ | {type:'found',unit:number,name?:string}
+ | {type:'rename',city:number,name:string}
+ | {type:'sleep'|'wake'|'auto',unit:number}
  | {type:'improve',unit:number,choice:Improvement}
  | {type:'build',city:number,choice:string}
  | {type:'rush'|'festival',city:number}

@@ -3,7 +3,7 @@ import { civs } from './content.ts'
 import { channels, continents, deserts, inlandWaters, islands, mountainChains, waterways, type Shape } from './land.ts'
 
 export const WIDTH = 720, HEIGHT = 360
-export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex`
+export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex-2`
 export const CELL_DEGREES = 360 / WIDTH
 export type Terrain = 'ocean' | 'coast' | 'plains' | 'forest' | 'desert' | 'hills' |
   'mountains' | 'tundra' | 'ice' | 'grass' | 'jungle'
@@ -109,7 +109,7 @@ export function radius(tile:number,range:number) {
 }
 
 /** Intersect closed coastline polygons with the center of each row. */
-function raster(polygons: Shape[]) {
+export function raster(polygons: Shape[]) {
   const mask = new Uint8Array(cells)
   for (const shape of polygons) {
     for (let y=0;y<HEIGHT;y++) {

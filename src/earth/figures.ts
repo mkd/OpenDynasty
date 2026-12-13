@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Static, high detail illustration for the strategy camera. Marches, a free
 // orbit and the entire Sculpted mode use the articulated renderer instead.
-import { stamp } from './atlas.ts'
+import { roster } from './roster.ts'
+import { stamp, unitSheet } from './atlas.ts'
 import type { Terrain } from './geography.ts'
 import type { Formation } from './models.ts'
 import type { Kind } from './types.ts'
@@ -23,10 +24,12 @@ export function contact(c:Brush,x:number,y:number,width:number,aspect=.28) {
 
 export function illustration(c:Brush,x:number,y:number,size:number,kind:Kind,era:number,
   terrain:Terrain,variant:Formation,facing:1|-1=1) {
-  const water=terrain==='coast'||terrain==='ocean'
-  const name=water?(era>=2?'ship':'boat'):kind==='warrior'&&era>=2?'knight':
-    terrain==='desert'&&kind==='explorer'?'camel':terrain==='desert'&&kind==='settler'?'caravan':kind
-  const broad=name==='settler'||name!==kind
+  const entry=roster[kind]
+  const embarked=entry.domain==='land' && (terrain==='coast'||terrain==='ocean')
+  const name=embarked?(era>=2?'ship':'boat'):terrain==='desert'&&kind==='explorer'?'camel':
+    terrain==='desert'&&kind==='settler'?'caravan':kind
+  const page=name===kind?unitSheet(kind):'units'
+  const broad=name!==kind||!['warrior','worker','explorer','infantry','civil'].includes(entry.form)
   const count=variant==='column'?3:variant==='company'?2:1
   const scale=count===1?1:count===2?(broad?.72:.85):(broad?.56:.71)
   c.save()
@@ -42,7 +45,8 @@ export function illustration(c:Brush,x:number,y:number,size:number,kind:Kind,era
     const py=foot-(lead?0:.092*size)
     const s=size*scale*(lead?1:.92)
     contact(c,px,py-s*(broad?.058:.032),s*(broad?.82:.4))
-    drawn=stamp(c,'units',name,px,py,s*.81,s*.653)
+    const rise=entry.domain==='air'?s*.14:entry.domain==='sea'?s*.085:0
+    drawn=stamp(c,page,name,px,py-rise,s*.81,s*.653)
   }
   c.restore()
   return drawn

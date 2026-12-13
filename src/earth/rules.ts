@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // This module is shared by the server, order previews and bot decisions.
+import { roster, isUnit } from './roster.ts'
 import { civs, production, projects, techs } from './content.ts'
 import { radius, neighbors, distance, land, terrain, rivers } from './geography.ts'
 import { cityResources } from './resources.ts'
@@ -8,9 +9,13 @@ import type {City, Empire, Improvement, Kind, Unit, Yield} from './types.ts'
 const river = new Set(rivers)
 export { radius }
 export function movement(kind:Kind,p:Empire) {
-  return (kind==='explorer'?3:kind==='settler'?1:2)+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))
+  return roster[kind].moves+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))
 }
-export function passable(tile:number,p:Empire) {
+export function passable(tile:number,p:Empire,kind?:Kind) {
+  if(!terrain[tile]) return false
+  if(kind && roster[kind].domain==='air') return true
+  if(kind && roster[kind].domain==='sea')
+    return terrain[tile]==='coast'||(terrain[tile]==='ocean' && p.techs.includes('navigation'))
   if (land(tile)) return true
   return terrain[tile]==='coast' ? p.techs.includes('sailing') : terrain[tile]==='ocean' && p.techs.includes('navigation')
 }
@@ -41,6 +46,10 @@ export function buildError(city:City,id:string,p:Empire,cities:City[]) {
   const item=production[id]
   if(!Object.hasOwn(production,id)) return 'Unknown production'
   if(item.requires&&!p.techs.includes(item.requires)) return 'Requires '+techs[item.requires].name
+  if(isUnit(id) && roster[id].domain==='sea') {
+    if(!p.techs.includes('sailing')) return 'Requires Sailing'
+    if(!neighbors(city.tile).some(t=>passable(t,p,id))) return 'Needs a harbor on navigable water'
+  }
   if(city.buildings.includes(id)||p.projects.includes(id)) return 'Complete'
   if(item.category==='project' && cities.some(c=>c.owner===city.owner && c.id!==city.id && c.building===id)) return 'Under construction elsewhere'
   if(id==='colony'&&!projects.slice(0,3).every(key=>p.projects.includes(key))) return 'Finish the shipyard, core and habitat first'
@@ -51,6 +60,13 @@ export function governor(city:City,p:Empire) {
 }
 export function currentBuild(city:City,p:Empire) {
   return city.building==='governor'?governor(city,p):city.building
+}
+export const productionPrice=3
+/** Null means the order cannot be funded. Zero means production is complete. */
+export function rushCost(city:City,key:string) {
+  const item=production[key]
+  if(!Object.hasOwn(production,key)||item.category==='project') return null
+  return Math.max(0,item.cost-city.production)*productionPrice
 }
 export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvement>):Yield {
   const has=(name:string)=>Number(c.buildings.includes(name))
@@ -89,8 +105,29 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
 }
 export function growth(c:City) { return 12+6*c.population }
 export function strength(unit:Unit,p:Empire) {
-  return unit.kind==='warrior' ? 8+3*Number(p.techs.includes('metal'))+2*Number(p.government==='monarchy')+p.era*2 :
-    unit.kind==='explorer'?3:1
+  const entry=roster[unit.kind]
+  if(!entry.combat) return unit.kind==='explorer'?3:1
+  const metal=unit.kind==='warrior' && p.techs.includes('metal')?3:0
+  const veteran=unit.kind==='warrior'?p.era*2:0
+  return entry.power+metal+veteran+(p.government==='monarchy'?2:0)
+}
+export function localDefense(u:Unit,all:Unit[]) {
+  const skill=roster[u.kind].skill
+  const fort=u.stance==='fortified'?Math.ceil(roster[u.kind].power*.35)+(skill==='guard'?4:0):0
+  const terrainBonus=skill==='terrain' && ['forest','hills','mountains'].includes(terrain[u.tile])?4:0
+  let support=0
+  for(const a of all) {
+    if(a.owner!==u.owner || a.id===u.id || distance(a.tile,u.tile)>1) continue
+    const helper=roster[a.kind].skill
+    if(helper==='rally') support=Math.max(support,3)
+    if(helper==='patrol'&&!land(u.tile)) support=4
+  }
+  return fort+terrainBonus+support
+}
+export function atWar(relation:string) {return relation==='war'||relation.startsWith('truce')}
+export function canFortify(u:Unit) {
+  const item=roster[u.kind]
+  return item.combat && item.domain!=='air' && (item.domain==='sea'||land(u.tile))
 }
 export function cityDefense(city:City,p:Empire) {
   return cityResources(city,p).defense+(city.buildings.includes('walls')?5:0)
@@ -101,8 +138,12 @@ export function progress(p:Empire) {
 }
 export function availableMoves(u:Unit,p:Empire,units:Unit[],cities:City[],relations:string[],improvements:Record<number,Improvement>) {
   return neighbors(u.tile).filter(tile=>{
-    if(!passable(tile,p)||moveCost(u.tile,tile,improvements)>u.moves) return false
+    const meta=roster[u.kind]
+    const harbor=meta.domain==='sea'&&cities.some(c=>c.tile===tile&&c.owner===u.owner)
+    if((!harbor && !passable(tile,p,u.kind))||moveCost(u.tile,tile,improvements)>u.moves) return false
     const occupants=[...units,...cities].filter(x=>x.tile===tile&&x.owner!==u.owner)
-    return occupants.every(other=>(relations[other.owner]==='war'||relations[other.owner].startsWith('truce')) && u.kind==='warrior')
+    if(!occupants.length) return true
+    if(meta.domain==='air'&&!occupants.some(other=>'kind' in other)) return false
+    return meta.combat && occupants.every(other=>atWar(relations[other.owner]))
   })
 }

@@ -33,7 +33,7 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body, map = '720x360-hex') {
+  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-2') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {

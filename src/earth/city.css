@@ -1,4 +1,19 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
+#found-city,#cs-rename { display:grid; gap:8px; align-items:stretch; grid-template-columns:minmax(0,1fr) auto; }
+#found-city label {
+  display:grid; min-width:0; gap:1px; border:var(--line); border-radius:6px; background:#0b1c22;
+  padding:4px 10px; font-size:11px; color:var(--dim); cursor:text;
+}
+#found-city label:focus-within { outline:2px solid #ffecad; outline-offset:1px; }
+#found-city input {
+  width:100%; padding:0; font-size:16px; border:0; outline:none; color:var(--ink); background:transparent;
+}
+#found-city input::placeholder { color:var(--dim); opacity:1; }
+#found-city button { justify-content:center; }
+.citylist button { overflow-wrap:anywhere; max-width:100%; }
+.citylist bdi { min-width:0; }
+.citylist button span { flex:none; }
+#details h2,#details p,.resource-row small,#content .line { overflow-wrap:anywhere; }
 dialog.city-sheet {
   width:min(985px,96vw); max-width:none; height:min(730px,94dvh); max-height:none;
   background:linear-gradient(120deg,#15333a,#0d252c 54%,#102830); overflow:clip;
@@ -12,9 +27,15 @@ dialog.city-sheet {
 .city-sheet .cs-unit { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 .cs-title,.cs-cycle,.cs-line { display:flex; align-items:center; gap:10px; }
 .cs-title { flex:none; padding:11px 17px; border-bottom:1px solid #dcbf7c63; background:#0b1c22; }
-.cs-title h2 { flex:1; min-width:0; text-align:center; font-size:30px; overflow-wrap:anywhere; margin-right:96px; }
+.cs-title h2 { flex:1; min-width:0; text-align:center; font-size:30px; overflow-wrap:anywhere; }
 .cs-title button { display:grid; place-items:center; width:38px; padding:0; color:var(--gold); }
-.cs-title>button { font:26px/1 var(--serif); color:var(--ink); }
+.cs-title [data-city-ui=close] { font:26px/1 var(--serif); color:var(--ink); }
+.cs-title [data-city-ui=rename] { width:auto; padding-inline:10px; font-size:13px; }
+#cs-rename {
+  flex:none; grid-template-columns:minmax(0,1fr) auto auto; padding:9px 16px;
+  border-bottom:var(--line); background:#0e2830;
+}
+#cs-rename input { font-size:16px; padding:7px 10px; }
 .cs-cycle { color:var(--dim); font-size:12px; }
 .cs-cycle button:first-child svg { transform:rotate(180deg); }
 .cs-cycle button:disabled { opacity:.4; }
@@ -61,7 +82,6 @@ dialog.city-sheet {
 .cs-panel { padding:14px 22px; border-bottom:var(--line); }
 .cs-line { justify-content:space-between; }
 .cs-population { --cs-accent:var(--mint); }
-.cs-production { --cs-accent:var(--gold); }
 .cs-time { color:var(--cs-accent); font-size:13px; white-space:nowrap; }
 .cs-panel .kicker { font-size:10px; letter-spacing:.13em; }
 .cs-panel>small,.cs-production h3 { margin-top:4px; }
@@ -72,6 +92,50 @@ dialog.city-sheet {
 .cs-panel progress::-webkit-progress-bar { background:#06181c99; }
 .cs-panel progress::-webkit-progress-value { background:var(--cs-accent); }
 .cs-panel progress::-moz-progress-bar { background:var(--cs-accent); }
+/* The active order stays above the independently scrolling city and catalogue. */
+.cs-panel.cs-production {
+  --cs-accent:var(--gold); flex:none; display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(215px,1.18fr) minmax(185px,.87fr);
+  gap:20px; align-items:center; padding:14px 22px;
+  background:radial-gradient(ellipse at 2% 16%,#c09a5e24,transparent 58%),linear-gradient(112deg,#18333a,#102a32);
+  border-bottom:1px solid #dcbf7c63;
+}
+.cs-job {
+  display:grid; grid-template-columns:56px minmax(0,1fr); gap:1px 14px; align-items:center;
+  min-width:0; overflow-wrap:anywhere;
+}
+.cs-production h3 { font-size:clamp(21px,2.1vw,27px); text-wrap:balance; }
+.cs-emblem {
+  grid-row:1 / 3; display:grid; place-items:center; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(ellipse at 35% 20%,#48534a,#15262a 80%);
+  border:1px solid #d6b571; box-shadow:inset 0 0 0 3px #081c23, inset 0 0 0 4px #d6b57161,0 3px 7px #0003;
+  color:#ffe2a3; font-size:22px;
+}
+.cs-job button {
+  min-height:29px; justify-self:start; display:flex; align-items:center; gap:5px;
+  background:none; border:none; font-size:13px; color:var(--gold); padding:3px 6px; margin-left:-6px;
+}
+.cs-job button .icon { width:15px; }
+.cs-timeline .cs-time { font:24px/1.1 var(--serif); color:var(--ink); }
+.cs-timeline .cs-line { align-items:baseline; gap:5px; font-size:13px; }
+.cs-timeline .cs-line:first-child small { color:var(--gold); text-align:right; }
+.cs-timeline .cs-line:last-child span:last-child { color:var(--dim); }
+.cs-timeline progress {
+  height:10px; margin:9px 0 6px; border-radius:5px;
+  box-shadow:0 0 0 1px #e3c48440, inset 0 1px 3px #06141c;
+}
+.cs-timeline progress::-webkit-progress-value {
+  background:linear-gradient(100deg,#b98442,#f3cb7c 80%,#ffe8ad);
+}
+.cs-timeline progress::-moz-progress-bar { background:linear-gradient(100deg,#b98442,#f3cb7c 80%,#ffe8ad); }
+.cs-funding,.cs-conversion,.cs-funded { text-align:center; }
+.cs-funding button { width:100%; min-height:42px; margin-bottom:6px; border-color:#ddbd7b88; }
+.cs-funding button:disabled { background:#eac67e13; color:#ecd3a2; }
+.cs-funding .icon { width:17px; margin-right:2px; }
+#cs-budget b { color:#f4c098; white-space:nowrap; }
+.cs-conversion b { color:#a0d8ed; }
+.cs-funded { color:var(--mint); }
+.cs-conversion small,.cs-funded small { margin-top:4px; }
 .cs-control { margin-top:12px; }
 .cs-control button { flex-shrink:0; }
 .cs-control button:enabled { color:var(--cs-accent); border-color:currentColor; }
@@ -109,8 +173,10 @@ dialog.city-sheet {
 }
 @media (max-width:760px) {
   dialog.city-sheet { width:100vw; height:100dvh; border:0; border-radius:0; }
-  .cs-title { padding:9px 12px; }
-  .cs-title h2 { font-size:24px; text-align:left; margin-right:0; }
+  .cs-title { padding:9px 12px; gap:7px; }
+  .cs-title h2 { font-size:clamp(18px,5.5vw,24px); text-align:left; }
+  .cs-title [data-city-ui=rename] { padding-inline:7px; }
+  #cs-rename { gap:6px; padding:9px; }
   .cs-cycle { gap:6px; }
   .cs-cycle span { display:none; }
   .cs-body { position:relative; display:block; overflow:auto; }
@@ -121,6 +187,18 @@ dialog.city-sheet {
   .cs-panel { padding:14px 16px; }
   .cs-ledger .district,.cs-ledger .resource-empty { padding-inline:16px; }
   .cs-panel h3 { font-size:21px; }
+  .cs-panel.cs-production { grid-template-columns:minmax(0,1fr); gap:11px; padding:10px 16px 13px; }
+  .cs-job { grid-template-columns:43px minmax(0,1fr) auto; column-gap:10px; }
+  .cs-emblem { grid-row:auto; font-size:17px; }
+  .cs-job button { min-height:40px; margin:0; padding:3px; }
+  .cs-job h3 { margin-top:2px; }
+  .cs-timeline .cs-time { font-size:20px; }
+  .cs-timeline progress { margin:6px 0; height:8px; }
+  .cs-funding,.cs-conversion { display:grid; align-items:center; grid-template-columns:auto 1fr; gap:10px; text-align:left; }
+  .cs-funding button { font-size:13px; margin:0; }
+  .cs-funding small,.cs-conversion small { text-align:right; margin:0; }
+  .cs-conversion { grid-template-columns:1fr 1fr; }
+  .cs-conversion b { font-size:13px; }
   .cs-intro { padding:16px 16px 0; }
   .cs-modes button { gap:6px; padding:8px; }
   .cs-modes svg { font-size:13px; }
@@ -132,3 +210,19 @@ dialog.city-sheet {
   .cs-time { font-size:12px; }
   .cs-built { padding:12px 16px; border-bottom:var(--line); }
 }
+@media (max-height:520px) {
+  dialog.city-sheet { overflow-y:auto; }
+  .cs-title { position:sticky; top:0; z-index:2; padding-block:6px; }
+  .cs-panel.cs-production { padding-block:9px; }
+  .cs-body { flex:none; overflow:visible; }
+  .cs-catalogue { scroll-margin-top:58px; }
+}
+.cs-search{display:grid;grid-template-columns:1fr minmax(110px,.65fr);gap:8px;padding:8px 18px;border-bottom:var(--line)}
+.cs-search input,.cs-search select{font-size:14px;padding:7px 10px}
+.cs-orders .cs-empty{padding:18px}
+.unit-portrait{height:46px;width:48px;display:block;overflow:hidden;filter:drop-shadow(1px 3px 2px #050e1666)}
+.cs-emblem .unit-portrait{width:85%;height:85%}
+.cs-order:disabled .unit-portrait{filter:saturate(.6)}
+.cs-order[hidden]{display:none}
+@media(max-width:680px){.cs-search{padding:7px 11px}.cs-order .unit-portrait{width:36px;height:40px}}
+@media(max-height:590px) and (min-width:761px){.cs-intro{padding:6px 13px 0}.cs-intro>small,.cs-intro h3{display:none}.cs-modes{margin:4px 0}}

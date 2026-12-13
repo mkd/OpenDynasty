@@ -35,7 +35,7 @@ The server checks session membership, turn rules and the expected room revision 
 
 The SQLite host allows 40 named solo saves per player, including guests. Registering a guest preserves these snapshots. Only the owner can list, restore or delete them. The server checks the current room revision, copies the position directly from its database and restores into a new room with the same civilization. Restoring uses one of the 24 active room slots. The managed host supports automatic room saves only.
 
-Requests for individual rooms and room orders include `X-OpenDynasty-Map: 720x360-hex`. HTTP 412 means the client needs a reload after the map upgrade. Older tabs using square tiles cannot submit orders based on outdated movement rules. See [the migration notes](geography.md) for the conversion rules.
+Requests for individual rooms and room orders include `X-OpenDynasty-Map: 720x360-hex-2`. HTTP 412 means the client needs a reload after the map upgrade. Older tabs without the expanded roster or using square tiles cannot submit orders based on outdated movement rules. See [the migration notes](geography.md) for the conversion rules.
 
 ## Settings
 

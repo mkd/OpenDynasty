@@ -96,9 +96,10 @@ export function ox(m:Mesh,c:Costume) {
   m.rod([-.37,.518,.644],[-.536,.866,.444],.008,.008,leather)
 }
 
-export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean) {
+export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean,harnessed=false) {
   const {moving,phase:t}=c
-  const pelt=camel ? 0xcb985e : 0x7d3924
+  const pelt=camel ? c.kind==='nomad' ? 0xa97741 : 0xcb985e :
+    c.kind==='crusader' ? 0xcbbba1 : c.kind==='cavalry' ? 0x453533 : c.kind==='dragoon' ? 0x9d6943 : 0x7d3924
   const marking=camel ? 0xe0b57d : 0x45231e
   const mane=camel ? 0x754421 : 0x2d1f20
   const offset=camel ? .146 : 0
@@ -189,7 +190,8 @@ export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean) {
       spine+.316-v*(.626+.062*sin(u*3.141))+.027*v*sin(u*21+t),
       .473-u*(camel ? .978 : 1.361)-.043*v*sin(t+u*4)
     ]
-    m.surface(m.detailed ? 39 : 14,9,drape,camel ? 0x842817 : 0x94251e,8)
+    m.surface(m.detailed ? 39 : 14,9,drape,camel ? 0x842817 :
+      c.kind==='crusader' ? linen : c.kind==='horseman' ? 0x315563 : c.kind==='cavalry' ? 0x1e3966 : 0x94251e,8)
     for(const edge of [.839,.939]) m.surface(31,1,(u,v)=>add(drape(u,edge+.028*v),[s*.009,0,0]),gold,39)
     if(m.detailed) for(let k=0;k<15;k++) {
       const f=(k+.5)/15
@@ -213,17 +215,19 @@ export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean) {
       for(const z of [-.78,-.349]) m.oval([s*.341,spine+.412,z],.119,.119,.021,bronze)
     }
   }
+  if(harnessed) return
   m.oval([0,spine+.333,0],.414,.122,.439,leather)
   m.group([0,spine-.326,-.019],-.17,.801,()=>person(m,c,true))
   if(standard && !camel) {
     const top:Point=[.194,spine+1.39,-.319]
     m.rod([.194,spine,-.202],top,.025,.023,wood)
-    m.group(top,-1.435,1,()=>pennant(m,[0,0,0],.82,.33,t,0x1e3966))
+    m.group(top,-1.435,1,()=>pennant(m,[0,0,0],.82,.33,t,c.heraldry))
   }
 }
 
 export function ship(m:Mesh,c:Costume,standard:boolean) {
   const {phase:t,heraldry,era}=c
+  const rowing=c.kind==='trireme' || c.kind==='longboat'
   const deck=.528+.037*sin(t)
   const hull=(u:number,v:number):Point => {
     const z=2*u-1
@@ -270,12 +274,18 @@ export function ship(m:Mesh,c:Costume,standard:boolean) {
         m.oval([s*.039,.016,.028],.005,.014,.014,linen,96,7)
       })
     }
-    if(era<3) for(let j=0;j<4;j++) {
+    if(rowing || era<3) for(let j=0;j<4;j++) {
       const p=hull(.238+j*.15,.723)
       const x=p[0]*s
       m.oval([x,p[1],p[2]],.043,.093,.092,bronze,66)
       m.oval([x+s*.017,p[1],p[2]],.039,.078,.078,j%2 ? heraldry : 0x92351e,27)
       m.oval([x+s*.043,p[1],p[2]],.032,.035,.038,gold,91)
+    }
+    if(rowing) for(let i=0;i<8;i++) {
+      const a=i/7-.5, pull=.29*sin(t)+(c.moving ? .163 : 0)
+      const oar:Point=[s*(.981-.32*a*a),.063+.073*cos(t),1.69*a+pull]
+      m.rod([s*.306,deck+.057,1.52*a],oar,.022,.018,wood,12,7,'timber')
+      m.rod(oar,add(oar,[s*.164,-.054,.031]),.036,.051,wood,12,7,'timber')
     }
     const stem:Point=[0,deck+.491,1.479*s]
     m.rod([0,deck+.211,1.373*s],stem,.071,.052,wood,19,10,'timber')
@@ -303,8 +313,24 @@ export function ship(m:Mesh,c:Costume,standard:boolean) {
   }
   const spans=[0,.234,.365,1]
   const panels=m.detailed ? 54 : 21
-  for(let j=0;j<3;j++) m.surface(panels,j===2 ? 11 : 4,(u,v)=>
-    sail(u,spans[j]+v*(spans[j+1]-spans[j])),j===1 ? 0x9b3123 : 0xe7d0a6,9)
+  const accent=c.kind==='boat' ? 0x3f6474 : c.kind==='longboat' ? 0x914024 :
+    c.kind==='trireme' ? 0x534273 : c.kind==='sail' ? heraldry : 0x9b3123
+  if(c.kind==='longboat') {
+    for(let i=0;i<8;i++) m.surface(5,13,(u,v)=>sail((i+u)/8,v),i%2 ? linen : accent)
+  } else for(let j=0;j<3;j++) m.surface(panels,j===2 ? 11 : 4,(u,v)=>
+    sail(u,spans[j]+v*(spans[j+1]-spans[j])),j===1 ? accent : 0xe7d0a6,9)
+  if(['caravel','galleon','frigate'].includes(c.kind)) {
+    for(const s of sides) {
+      if(s>0 && c.kind==='caravel') continue
+      const z=1.008*s, height=deck+1.141+.146*s
+      m.rod([0,deck+.046,z],[0,height+.156,z],.034,.021,wood)
+      m.rod([-.546,height,z-.144],[.546,height,z+.144],.019,.018,wood)
+      const canvas=(u:number,v:number):Point=>[(u-.5)*(1-.11*v),height-.739*v,
+        z+.279*(u-.5)+.158*sin(v*3.14)+.019*sin(21*u+t)]
+      m.surface(18,9,canvas,c.kind==='frigate' ? 0xc6d3c7 : linen)
+      m.surface(18,2,(u,v)=>add(canvas(u,.2+.123*v),[0,0,.006]),s<0 ? accent : heraldry)
+    }
+  }
   if(m.detailed) for(let j=0;j<=9;j++) {
     const f=j/9
     for(const s of sides) m.surface(1,17,(u,v)=>

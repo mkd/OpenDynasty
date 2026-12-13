@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
-import { order } from './orders.ts'
+import { order, wakeWatch } from './orders.ts'
 import { cost, currentBuild, growth, movement, progress } from './rules.ts'
 import { automatic, runBot } from './rival.ts'
 import { addUnit, check, news, observe, researchTarget, totals } from './state.ts'
@@ -23,11 +24,13 @@ function harvest(g:Game,me:number) {
     const item=production[key]
     c.production+=supply.production
     if(c.production<item.cost) continue
-    if(key==='settler' && c.population===1) {c.production=item.cost;continue}
+    if(usesCitizen(key) && c.population===1) {c.production=item.cost;continue}
     c.production-=item.cost
+    delete c.purchased
     if(item.category==='unit') {
-      if(key==='settler') c.population--
-      addUnit(g,me,key as Kind,c.tile)
+      if(usesCitizen(key)) c.population--
+      const recruit=addUnit(g,me,key as Kind,c.tile)
+      if(['migrate','trade'].includes(roster[recruit.kind].skill)) recruit.origin=c.id
     } else if(item.category==='project') {
       p.projects.push(key)
       for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,civs[p.civ].name+' completed '+item.name+'.')
@@ -58,7 +61,7 @@ function finish(g:Game) {
 }
 function checkSurvival(g:Game) {
   g.players.forEach((p,i)=>{
-    if(p.eliminated||g.cities.some(c=>c.owner===i)||g.units.some(u=>u.owner===i&&u.kind==='settler')) return
+    if(p.eliminated||g.cities.some(c=>c.owner===i)||g.units.some(u=>u.owner===i&&roster[u.kind].skill==='found')) return
     p.eliminated=true
     g.units=g.units.filter(u=>u.owner!==i)
     g.relations.forEach((row,j)=>row[i]=g.relations[i][j]='peace')
@@ -80,13 +83,17 @@ function resolveRound(g:Game) {
     if(g.winner!==null) return
   }
   for(let i=0;i<g.players.length;i++) if(!g.players[i].eliminated) harvest(g,i)
+  wakeWatch(g)
   finish(g)
   if(g.winner!==null) return
   g.turn++
   for(const p of g.players) p.ready=false
   for(const u of g.units) {
     const allowance=movement(u.kind,g.players[u.owner])
-    if(u.moves===allowance || u.asleep) u.hp=Math.min(100,u.hp+18)
+    if(u.moves===allowance || u.asleep || u.stance==='recover') u.hp=Math.min(100,u.hp+18)
+    if(u.stance==='fortifying') u.stance='fortified'
+    if(u.stance==='recover' && u.hp>=100) delete u.stance
+    delete u.task
     u.moves=allowance
   }
   for(let i=0;i<g.players.length;i++) observe(g,i)

@@ -25,7 +25,7 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex')=>{
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-2')=>{
     const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)

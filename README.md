@@ -26,13 +26,13 @@ For a shared online game, see [hosting and saves](docs/hosting.md) and [Docker a
 5. Choose **End turn**. Orders take effect as the server accepts them. After all active humans finish, computer players and automated units act, cities harvest and the calendar advances by **100 years**. There is no turn limit. The server saves every accepted order.
 6. Build an orbital shipyard, a fusion core and a living habitat. After planetary engineering, complete the Mars colony to win. A simultaneous finish favors the larger science reserve, then the earlier seat. The last independent civilization also wins. When all humans fall, the leading surviving rival wins.
 
-Drag the map, zoom with the wheel or pinch, and use the overview to jump between continents. Keyboard shortcuts include **N** for the next unit, **F** to found a city, **E** to end a turn and **Escape** for the menu. Tap the music note to toggle audio. The game menu has separate music and effects controls and an optional grid. Select a unit and open **3D view** to rotate it, preview its movement and choose a formation. Select the most recent report to review the chronicle.
+Drag the map, zoom with the wheel or pinch, and use the overview to jump between continents. Keyboard shortcuts include **N** for the next unit, **F** to found a city, **E** to end a turn and **Escape** for the menu. Tap the music note to toggle audio. The game menu has separate music, ambience and effects controls and an optional grid. Select a unit and open **3D view** to rotate it, preview its movement and choose a formation. Select the most recent report to review the chronicle.
 
 A guest session lasts 14 days. Register before it expires to recover your games on another device. **Return to worlds** preserves your seat. **Leave this world permanently** hands the seat to a bot and removes the world when the last human leaves.
 
 On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
 
-## Version 0.5.1
+## Version 0.6.0
 
 Earth has **259,200 hexes** on a 720 × 360 grid. Movement, sight, road links, settlement spacing, borders and combat share the same six neighbors. Longitude wraps. Honshu has 97 connected land hexes. Existing Earth games migrate automatically. Reload open tabs after upgrading. Version 0.4 positions stay in place, though a few improvements at the corners of the old square radius may now lie beyond a city’s two-hex reach.
 
@@ -40,9 +40,15 @@ Open **Map style** to compare three presentations on the same position. **Cinema
 
 Each citizen automatically works one of [nine resources](docs/resources.md) on the city hex or its neighbors. Check **First harvest** before settling and **Local resources** in any city you manage. Hover over a resource or select its hex to see its benefits in the side panel. Resource names stay off the map in every style. As Japan, try founding Kyoto and researching Sailing. Deer feed your first citizen and a second citizen can work the coastal fish.
 
-Open **Map style → Nature** to see six kinds of sea life, twelve land animals and nine regional trees. Choose **Quiet**, **Natural** (default) or **Abundant** to adjust how often you see wildlife on this device. Near Japan, look for dolphins northwest of the starting settler and a whale offshore to the southeast. These sightings leave food, production and saved positions unchanged.
+Open **Map style → Nature** to see seven kinds of aquatic life, twelve land animals and nine regional trees. Choose **Quiet**, **Natural** (default) or **Abundant** to adjust how often you see wildlife on this device. Near Japan, look for dolphins northwest of the starting settler and a whale offshore to the southeast. These sightings leave food, production and saved positions unchanged.
 
-The alternate-history setting uses simplified modern coastlines throughout. The campaign has 28 technologies across six eras, five governments, four founding beliefs and four unit roles. City architecture uses five provisional families and follows the original founder. Explorers ride camels on desert tiles, warriors gain mounts from the third era, and embarked units use boats. These appearances preserve the four original gameplay roles.
+Type a name before founding a city, or accept the suggested name and use **Rename** later. New neighborhoods appear as the population grows. Open a city to see the current order, stored production, rate per turn, turns left and expected completion year. The estimate includes growth and citizen requirements. New orders, discoveries and policy changes can alter it.
+
+**Fund now** buys the remaining work for three gold per point. The city shows how much you have, any shortfall and the earliest delivery date. A funded order completes at the next harvest, or when there are enough citizens to train the unit. Changing orders before delivery refunds the gold and carries earned production over. Space projects use earned production only. Research shows the empire’s progress toward the next discovery.
+
+The alternate-history campaign has 28 technologies across six eras, five governments, four founding beliefs and [90 unit types](docs/units.md). The **Units** tab in a city lets you search by unit or discovery and filter by role or availability. Coastal cities can launch ships after Sailing when adjacent water is navigable. Land units embark automatically. City architecture follows the original founder across five provisional styles.
+
+Small badges on the map and in the unit list show current orders. **Sentry** wakes when an enemy comes within two hexes. Eligible units with full movement can **Fortify** for extra defense from the next turn. **Wait** skips one turn. **Recover** rests a wounded unit until it heals. **Wake** returns a unit to manual control. Environmental sounds follow the selected place, population and era. Battles, defenses and captures have separate cues.
 
 Private rooms support two to eight participants including bots. A disconnected human can hold up the next turn. Public matchmaking, turn timers and multi-server hosting are outside this build. The previous valley experiment survives only in legacy save support and separate art studies. Its saves cannot become Earth campaigns.
 

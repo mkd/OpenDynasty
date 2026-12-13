@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roster } from './roster.ts'
 // Historical names are an alternate-history premise. Origins refer to modern Earth.
 export type Style = 'stone'|'timber'|'tile'|'adobe'|'step'
 type Civ = {
@@ -67,10 +68,7 @@ function item(name:string,cost:number,requires:string,detail:string,category:Ite
   return {name,cost,requires,detail,category}
 }
 export const production:Record<string,Item> = {
-  settler:item('Settler',24,'','Found another city. Uses one population upon training.','unit'),
-  worker:item('Worker',14,'','Improve nearby land.','unit'),
-  explorer:item('Explorer',10,'','Scout four tiles from your position.','unit'),
-  warrior:item('Warrior',16,'','Defend a city or contest a neighbor.','unit'),
+  ...roster,
   granary:item('Granary',16,'farming','+2 food'),
   shrine:item('Shrine',18,'lore','+3 faith'),
   library:item('Library',22,'writing','+4 science'),
@@ -88,7 +86,7 @@ export const projects=['orbit','reactor','habitat','colony']
 type Law = {name:string,requires:string,effect:string}
 export const governments:Record<string,Law> = {
   clan:{name:'Clan council',requires:'',effect:'+1 food per city'},
-  monarchy:{name:'Monarchy',requires:'law',effect:'+2 production per city, +2 warrior strength'},
+  monarchy:{name:'Monarchy',requires:'law',effect:'+2 production per city, +2 combat strength'},
   republic:{name:'Republic',requires:'republic',effect:'+2 science and +2 gold per city'},
   democracy:{name:'Democracy',requires:'parliament',effect:'+35% science in each city'},
   planned:{name:'Planned economy',requires:'parliament',effect:'+40% production in each city'}

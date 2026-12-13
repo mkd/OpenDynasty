@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
+import { drawStatus } from './status.ts'
+import { roster } from './roster.ts'
 import { onArt } from './atlas.ts'
 import { illustration } from './figures.ts'
 import { border, deposit, hex } from './hexpaint.ts'
@@ -372,8 +374,10 @@ export class EarthMap {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,terrain[id],
           this.reduced.matches?0:t,!!m,facing,0,nation.style,prefs.formation)
       }
+      if(u.owner===view.me && (w>=50||this.unit===u.id))
+        drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
       if(!inTown && w>70 || stack.length>1) {
-        const name=w>70?u.kind[0].toUpperCase()+u.kind.slice(1):''
+        const name=w>70?roster[u.kind].name:''
         c.save()
         const font=clamp(w*.108,11,15)
         c.font=(this.unit===u.id?'bold ':'')+font+'px Georgia, serif'
@@ -470,7 +474,7 @@ export class EarthMap {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[city.owner]
-      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era)
+      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain)
     }
   }
   private drawMini(view:View) {

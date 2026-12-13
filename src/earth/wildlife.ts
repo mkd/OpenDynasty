@@ -10,7 +10,8 @@ export const landAnimals={
   ibex:'Ibex', llama:'Llama', polar:'Polar bear', yak:'Yak'
 }
 export const oceanAnimals={whale:'Humpback whale',dolphins:'Bottlenose dolphins'}
-export const fishes={sardines:'Sardines',tuna:'Yellowfin tuna',butterflyfish:'Butterflyfish',salmon:'Salmon'}
+export const fishes={sardines:'Sardines',tuna:'Yellowfin tuna',butterflyfish:'Butterflyfish',
+  salmon:'Salmon',perch:'Lake perch'}
 export const trees={
   birch:'Silver birch',maple:'Autumn maple',fir:'Fir',willow:'Weeping willow',acacia:'Umbrella acacia',
   baobab:'Baobab',cedar:'Cedar',mangrove:'Mangrove',blossom:'Cherry blossom'

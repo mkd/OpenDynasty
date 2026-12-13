@@ -2,18 +2,22 @@
 import { civs, eras, governments, nextTech, production, projects, religions, techs, year } from './content.ts'
 import { terrain, rivers, coordinates } from './geography.ts'
 import { icon } from './icons.ts'
+import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
 import { growthLabel } from './pieces.ts'
 import { resourceAt, resources as deposits } from './resources.ts'
 import { district, hexResource } from './resourceui.ts'
-import { cityDefense, cost, currentBuild, growth, improveError, movement, siteError, strength } from './rules.ts'
+import { forecast } from './forecast.ts'
+import { portrait } from './atlas.ts'
+import { roster, canAutomate, skills } from './roster.ts'
+import { mission, onWatch } from './duty.ts'
+import { status } from './status.ts'
+import { localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { City, Command, Unit, View, Yield } from './types.ts'
 
 export const sections={land:'Map',science:'Research',state:'Society',world:'World'}
 export type Section=keyof typeof sections
 export type Selection={unit:number|null,tile:number,section:Section,route:boolean}
-const types={worker:'Worker',settler:'Settler',warrior:'Warrior',explorer:'Explorer'}
-const tools={worker:'wood',settler:'city',warrior:'guard',explorer:'compass'} as const
 const defs={food:'grain',production:'wood',science:'lore',gold:'coin',faith:'sun'} as const
 const names={food:'Food',production:'Production',science:'Science',gold:'Gold',faith:'Faith'}
 const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h2>${title}</h2>`
@@ -48,7 +52,7 @@ export function unitsOf(v:View){return v.units.filter(u=>u.owner===v.me)}
 export function summary(v:View) {
   const list=citiesOf(v)
   return `<p>Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.</p>
-    ${list.map(c=>`<div class="between line"><b>${c.name}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>Found a city to begin earning resources.</p>'}
+    ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>Found a city to begin earning resources.</p>'}
     <p>Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.</p>
     <p>Alliances add 10% science and 2 gold per partner. Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
 }
@@ -88,7 +92,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     return heading('Planetary race','Road to Mars')+
       '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
       projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${p.projects.includes(key)?'Complete':
-        mine.find(c=>c.building===key)?.name??(p.techs.includes(production[key].requires)?'Available':techs[production[key].requires].name)}</small></div>`).join('')+
+        escapeHtml(mine.find(c=>c.building===key)?.name??(p.techs.includes(production[key].requires)?'Available':techs[production[key].requires].name))}</small></div>`).join('')+
       '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]
@@ -105,45 +109,71 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   }
   function city(c:City) {
     const target=currentBuild(c,p), b=production[target], y=v.yields[c.id]
+    const eta=forecast(v,c)[target]
+    const price=rushCost(c,target)
     const cap=p.techs.includes('biology')?20:12
-    return heading('City · '+c.population+' population',c.name)+
+    return heading('City · '+c.population+' population',escapeHtml(c.name))+
       '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+year(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${b?.name??'Research'}</b><small>${c.building==='governor'?'Governor':'Your order'}</small></div>
-      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+(target==='settler'&&c.population===1?'Needs 2 population':Math.max(1,Math.ceil((b.cost-c.production)/y.production))+' turns')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
+      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+eta+(eta===1?' turn':' turns')+(price===null?'':price?' · '+price+' gold to fund':' · Funded')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
       `<button data-city="${c.id}" class="gold">Manage city</button>`+district(v,c)
   }
   function unit(u:Unit) {
     const tile=u.tile
-    const deposit=u.kind==='settler' && resourceAt(tile)
+    const meta=roster[u.kind], duty=status(u)
+    const deposit=meta.skill==='found' && resourceAt(tile)
     const home=mine.find(c=>c.tile===tile)
-    const defense=home?cityDefense(home,p):0
-    const combat=u.kind==='warrior'||defense?' · Strength '+strength(u,p)+(defense?' (+'+defense+' defending)':''):''
-    const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+deposits[deposit].name:''} · ${tilePosition(tile)}</div><div class="between"><h2>${types[u.kind]}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
-      `<p>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</p>`
-    if(u.asleep||u.auto||u.target!==null) return base+act({type:'wake',unit:u.id},'Take control',u.auto?'Automated at turn end.':u.asleep?'Resting until recalled.':'Heading to '+tilePosition(u.target!) +'.','',true)+hexResource(v,tile)
+    const defense=localDefense(u,v.units)+(home?cityDefense(home,p):0)
+    const combat=meta.combat||defense?' · Strength '+strength(u,p)+(defense?' (+'+defense+' defending)':''):''
+    const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+deposits[deposit].name:''} · ${tilePosition(tile)}</div><div class="between"><h2>${meta.name}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
+      `<div class="order-state">${duty.glyph}<b>${duty.label}</b><span>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</span></div>`
+    if(u.stance||u.asleep||u.auto||u.target!==null) {
+      const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
+        u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
+        u.stance==='recover'?'Wakes at full health.':u.asleep?'Resting until recalled.':
+        u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
+      return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
+    }
     let main=''
-    if(u.kind==='settler') {
+    if(meta.skill==='found') {
       const problem=siteError(tile,v.cities)
       main=act({type:'found',unit:u.id},'Found city','',!u.moves?'Movement spent':problem,true)
+      if(!problem&&u.moves&&!p.ready&&!p.eliminated&&v.winner===null) {
+        main=`<form id="found-city">
+          <label>City name<input id="found-name" data-unit="${u.id}" dir="auto" maxlength="${CITY_NAME_LIMIT}"
+            placeholder="${escapeHtml(nextCityName(p,mine))}" autocomplete="off" spellcheck="false"></label>
+          ${main}</form>`
+      }
       main+=problem?hexResource(v,tile):district(v,tile)
     }
-    if(u.kind==='worker') main=(['farm','mine','road'] as const).map(choice=>act({type:'improve',unit:u.id,choice},
+    if(meta.skill==='improve') main=(['farm','mine','road'] as const).map(choice=>act({type:'improve',unit:u.id,choice},
       'Build '+choice,({farm:'+2 food',mine:'+1 production',road:'Faster movement and +1 gold'})[choice],
       !u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements))).join('')
-    if(u.kind==='explorer'||u.kind==='worker') main+=act({type:'auto',unit:u.id},u.kind==='worker'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
-    return base+(u.kind==='settler'?'':hexResource(v,tile))+main+`<p>${s.route?'Choose a destination anywhere on Earth.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
-      <div class="row"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${s.route?'Cancel route':'Go to…'}</button>
-      <button data-action="${actions.push({type:'sleep',unit:u.id})-1}" ${p.ready||p.eliminated||v.winner!==null?'disabled':''}>Rest</button></div>`
+    if(canAutomate(u.kind)) main+=act({type:'auto',unit:u.id},meta.skill==='improve'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
+    const job=mission(u,p,v.units,v.cities)
+    if(job) main+=act({type:'mission',unit:u.id},job.label,job.help,job.error)
+    if(meta.combat) main+=`<small>${skills[meta.skill]}</small>`
+    function dutyButton(type:'sentry'|'fortify'|'sleep'|'wait'|'recover',label:string,hint:string,disabled=false) {
+      return `<button title="${hint}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${label}</button>`
+    }
+    const threat=onWatch(u,v.units,v.relations)
+    return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?'Choose a destination anywhere on Earth.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
+      <div class="unit-orders"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${s.route?'Cancel route':'Go to…'}</button>
+      ${dutyButton('sentry','Sentry',threat?'Hostile unit nearby':'Wake when an enemy is within two hexes',threat)}
+      ${canFortify(u)?dutyButton('fortify','Fortify','Start with full movement. Gain 35% base defense next turn.',u.moves!==movement(u.kind,p)):''}
+      ${dutyButton('wait','Wait','Skip this turn',u.moves<=0)}
+      ${dutyButton('sleep','Rest','Rest until recalled')}
+      ${u.hp<100?dutyButton('recover','Recover','Rest until fully healed'):''}</div>`
   }
   if(s.section==='science') return lab()
   if(s.section==='state') return domestic()
   if(s.section==='world') return foreign()
   const u=unitsOf(v).find(x=>x.id===s.unit), c=mine.find(x=>x.tile===s.tile)
   const other=[...v.units,...v.cities].find(x=>x.owner!==v.me&&x.tile===s.tile)
-  const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${types[x.kind]}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${types[x.kind]}">
-    ${icon(tools[x.kind])}<small>${x.asleep?'Rest':x.auto?'Auto':x.moves}</small></button>`).join('')}</div>`+
-    (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${x.name}" aria-pressed="${c===x&&!u}">${x.name} · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
+  const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${roster[x.kind].name} · ${status(x).label}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${roster[x.kind].name}">
+    ${portrait(x.kind)}<small>${status(x).glyph}</small></button>`).join('')}</div>`+
+    (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
-    (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?other.name:types[other.kind])+'</p>':'')+
+    (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

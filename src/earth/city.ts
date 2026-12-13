@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './city.css'
-import { cityIndex, cityTier } from './atlas.ts'
-import { civs, production, year, YEARS_PER_TURN } from './content.ts'
+import { cityIndex, cityTier, portrait } from './atlas.ts'
+import { civs, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { capacity, forecast, growthTime } from './forecast.ts'
 import { neighbors, terrain } from './geography.ts'
 import { icon } from './icons.ts'
+import { CITY_NAME_LIMIT, cityName } from './names.ts'
 import { district } from './resourceui.ts'
-import { buildError, cityIncome, currentBuild, governor, growth } from './rules.ts'
-import type { City, Command, View, Yield } from './types.ts'
+import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
+import { buildError, cost, currentBuild, governor, growth, productionPrice, rushCost } from './rules.ts'
+import { researchTarget } from './state.ts'
+import type { City, Command, View } from './types.ts'
 
 const filters = { all:'All', unit:'Units', city:'Buildings', project:'Space' }
 type Filter = keyof typeof filters
-type Session = { view:View, id:number, filter:Filter, submit:(command:Command)=>void }
+type Session = { view:View, id:number, filter:Filter, search?:string, branch?:string, submit:(command:Command)=>void }
 let session:Session|undefined
 let sheet:HTMLDialogElement|undefined
 
@@ -29,34 +33,6 @@ const disabled = (blocked:boolean)=>blocked?' disabled':''
 const turns = (n:number)=>n===1?'1 turn':n+' turns'
 const duration = (n:number)=>turns(n)+' · '+(n*YEARS_PER_TURN).toLocaleString('en-US')+' years'
 const owned = (v:View)=>v.cities.filter(c=>c.owner===v.me)
-const capacity = (v:View)=>v.self.techs.includes('biology')?20:12
-
-function growthTime(c:City,y:Yield) {
-  return Math.max(1,Math.ceil((growth(c)-c.food)/y.food))
-}
-// Estimate the alternatives in one pass. Population growth can change which
-// resources and improvements are worked. Future discoveries are unknown.
-function forecast(v:View,c:City) {
-  const future={...c}, eta:Record<string,number>={}
-  const cap=capacity(v)
-  let income=v.yields[c.id], elapsed=0
-  for(const [key,item] of Object.entries(production).sort(([,a],[,b])=>a.cost-b.cost)) {
-    while(future.production<item.cost) {
-      elapsed++
-      future.production+=income.production
-      future.food+=income.food
-      if(future.population<cap && future.food>=growth(future)) {
-        future.food=0
-        future.population++
-        income=cityIncome(future,v.self,v.improvements)
-      }
-    }
-    // Growth resolves before training. Settlers leave at least one citizen behind.
-    const earliest=key==='settler' && c.population===1?growthTime(c,v.yields[c.id]):1
-    eta[key]=Math.max(earliest,elapsed)
-  }
-  return eta
-}
 
 function cityPortrait(v:View,c:City) {
   const founder=civs[v.players[c.founder].civ]
@@ -93,24 +69,63 @@ function population(v:View,c:City) {
     </div>
   </div>`
 }
-function construction(v:View,c:City,eta:Record<string,number>) {
-  const key=currentBuild(c,v.self), item=production[key]
-  const n=eta[key]
-  const price=item?Math.max(0,item.cost-c.production)*3:0
-  const rushable=item && item.category!=='project' && price>0
-  const warning=key==='settler'&&c.population===1?'Needs size 2. Training uses one citizen.':''
-  return `<div class="cs-panel cs-production">
-    <div class="cs-line"><span class="kicker">${c.building==='governor'?'Governor’s choice':'In production'}</span>
-      <span class="cs-time">${n?duration(n):'Ongoing'}</span></div>
-    <h3 aria-live="polite">${display(key)}</h3>
-    ${item?`<small>${warning||item.detail}</small>
-      ${meter('production',c.production,item.cost)}`:`<small>Half of this city’s production goes to science each turn. ${c.production} production held in reserve.</small>`}
-    <div class="cs-line cs-control">
-      ${rushable?`<button data-city-ui="rush"${disabled(!unlocked(v)||v.self.gold<price)}>Rush · ${price} ${icon('coin')}<span class="cs-unit"> gold</span></button>`:''}
-      <span><b>${v.self.gold} gold</b><small>${!item?'':item.category==='project'?'Space projects cannot be rushed.':
-        !price?'Fully funded.':price>v.self.gold?'Need '+(price-v.self.gold)+' more gold to rush.':'Fund the remaining production.'}</small></span>
+function timeline(v:View,amount:number,total:number,rate:number,n:number,label:string,science=false) {
+  const units=science?'science':'production'
+  return `<div class="cs-timeline">
+    <div class="cs-line"><span class="cs-time">${n?turns(n):'Paused'}</span>
+      <small>${label}${n?' · '+year(v.turn+n):''}</small></div>
+    <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?'Empire research':'Production progress'}"></progress>
+    <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${units}</span>
+      <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+' per turn'}</span></div>
+  </div>`
+}
+
+function funding(v:View,c:City,key:string,n:number) {
+  const price=rushCost(c,key)
+  if(price===null) return '<div class="cs-funded">Space project<small>Only city production can finish this project.</small></div>'
+  const shortfall=price-v.self.gold
+  const waiting=usesCitizen(key)&&c.population===1
+  const soonest=waiting?growthTime(c,v.yields[c.id]):1
+  if(!price) return `<div class="cs-funded">${icon('check')} Fully funded
+    <small>${waiting?'Training needs population 2.':'Ready next turn.'}</small></div>`
+  const arrival=soonest===1?'next turn':'in '+turns(soonest)
+  return `<div class="cs-funding">
+    <button class="gold" data-city-ui="rush" aria-describedby="cs-budget"${disabled(!unlocked(v)||shortfall>0)}>
+      ${icon('coin')} Fund now · ${price} gold
+    </button>
+    <div id="cs-budget">
+      <small>${v.self.gold} gold available${shortfall>0?' · <b>Need '+shortfall+' more gold</b>':''}</small>
+      <small>${n>soonest?'If funded, ready ':'Ready '}${arrival}${waiting?' at size 2':''}${n===soonest?' either way':''}.</small>
     </div>
   </div>`
+}
+
+function construction(v:View,c:City,eta:Record<string,number>) {
+  const key=currentBuild(c,v.self), item=production[key], y=v.yields[c.id]
+  const glyph=isUnit(key)?unitIcon(key):symbols[key]??'lore'
+  let progress:string, action:string
+  if(item) {
+    const outcome=usesCitizen(key)?'Uses 1 citizen':'Due'
+    progress=timeline(v,c.production,item.cost,y.production,eta[key],outcome)
+    action=funding(v,c,key,eta[key])
+  } else {
+    // Research has no build cost. Show the empire discovery this city contributes to.
+    const goal=researchTarget(v.self), rate=v.income.science
+    const total=goal?cost(goal):0
+    const n=rate?Math.max(1,Math.ceil((total-v.self.science)/rate)):0
+    progress=goal?timeline(v,v.self.science,total,rate,n,techs[goal].name,true):'<b>All discoveries complete</b>'
+    action=`<div class="cs-conversion"><b>${y.production} production → +${Math.ceil(y.production/2)} base science</b>
+      <small>Each turn · ${c.production} production in reserve</small></div>`
+  }
+  return `<section class="cs-panel cs-production" aria-label="Current production">
+    <div class="cs-job">
+      <span class="cs-emblem">${isUnit(key)?portrait(key):icon(glyph)}</span>
+      <div><div class="kicker">${c.building==='governor'?'Production · Auto':'In production'}</div>
+        <h3 aria-live="polite">${display(key)}</h3></div>
+      <button data-city-ui="pick" aria-label="Change production"${disabled(!unlocked(v))}>Change ${icon('next')}</button>
+    </div>
+    ${progress}${action}
+  </section>`
 }
 
 function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
@@ -118,12 +133,16 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
     `<button data-city-ui="choose:${key}" aria-pressed="${c.building===key}"${disabled(!unlocked(v))}>
       ${icon(symbol)}<span>${label}<small>${detail}</small></span></button>`
   const rows=Object.entries(production).filter(([,item])=>filter==='all'||item.category===filter)
-    .map(([key,item])=> {
-      const problem=buildError(c,key,v.self,v.cities)
+    .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)}))
+    .filter(({key,problem})=>filter!=='all'||!isUnit(key)||!problem||c.building===key)
+    .sort((a,b)=>Number(!!a.problem)-Number(!!b.problem)||a.item.cost-b.item.cost)
+    .map(({key,item,problem})=> {
       const selected=c.building===key
+      const unit=isUnit(key)?roster[key]:undefined
+      const branch=unit?(unit.domain==='land'&&!unit.combat?'civil':unit.domain):''
       const time=eta[key]
-      return `<button class="cs-order" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
-        ${icon(symbols[key]??'city')}
+      return `<button class="cs-order" data-branch="${branch}" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
+        ${isUnit(key)?portrait(key):icon(symbols[key]??'city')}
         <span><b>${item.name}</b><small>${item.detail}</small>
           ${problem?`<small class="cs-lock">${problem}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+' Built':`${item.cost} ${icon('wood')}<span class="cs-unit"> production</span>`}
@@ -133,7 +152,7 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
   return `<div class="cs-catalogue">
     <div class="cs-intro">
       <h3>Choose production</h3>
-      <small>Switch freely. Stored production carries over. The governor takes over when an order finishes.</small>
+      <small>${c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?'Stored production carries over. Open Units to see future recruits.':'Stored production carries over when you switch.'}</small>
       <div class="cs-modes">
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
         ${choice('research','Research','Convert ½ to science','lore')}
@@ -142,8 +161,68 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
         ${Object.entries(filters).map(([id,label])=>`<button data-city-ui="filter:${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}
       </div>
     </div>
-    <div class="cs-orders">${rows}</div>
+    ${filter==='unit'?`<div class="cs-search">
+      <input type="search" aria-label="Find a unit" placeholder="Find a unit" maxlength="60">
+      <select aria-label="Unit group"><option value="">All roles</option>
+       <option value="ready">Available now</option><option value="land">Land</option>
+       <option value="sea">Naval</option><option value="air">Air</option><option value="civil">Civilian</option></select></div>`:''}
+    <div class="cs-orders">${rows}<small class="cs-empty" hidden>No matching units. Try another name or group.</small></div>
   </div>`
+}
+
+function toggleRename(open:boolean) {
+  const form=sheet?.querySelector<HTMLFormElement>('#cs-rename')
+  const button=sheet?.querySelector<HTMLButtonElement>('[data-city-ui="rename"]')
+  if(!form||!button) return
+  button.setAttribute('aria-expanded',String(open))
+  form.hidden=!open
+  if(!open) return button.focus()
+  const field=form.querySelector('input')!
+  field.value=sheet!.querySelector('#city-name')!.textContent!
+  field.setCustomValidity('')
+  field.focus()
+  field.select()
+}
+
+function rename(event:SubmitEvent) {
+  event.preventDefault()
+  event.stopPropagation()
+  if(!session||!unlocked(session.view)) return
+  const field=sheet?.querySelector<HTMLInputElement>('#cs-rename:not([hidden]) input')
+  if(!field) return
+  const {view,id,submit}=session
+  let name:string
+  try { name=cityName(field.value,owned(view),id) }
+  catch(error) {
+    field.setCustomValidity((error as Error).message)
+    field.reportValidity()
+    return
+  }
+  if(name===sheet!.querySelector('#city-name')!.textContent) return toggleRename(false)
+  submit({type:'rename',city:id,name})
+}
+
+function filterUnits(restore=false) {
+  if(!session||!sheet||session.filter!=='unit') return
+  const find=sheet.querySelector<HTMLInputElement>('.cs-search input')!
+  const group=sheet.querySelector<HTMLSelectElement>('.cs-search select')!
+  if(restore) {
+    find.value=session.search??''
+    group.value=session.branch??''
+  }
+  session.search=find.value
+  session.branch=group.value
+  const term=find.value.trim().toLowerCase()
+  let shown=0
+  for(const row of sheet.querySelectorAll<HTMLButtonElement>('.cs-order')) {
+    const key=row.dataset.cityUi!.split(':')[1]
+    const matchGroup=!group.value || group.value===row.dataset.branch || (group.value==='ready' && !row.querySelector('.cs-lock'))
+    const words=production[key].name+' '+key+' '+(techs[production[key].requires]?.name??'')
+    row.hidden=!matchGroup || !words.toLowerCase().includes(term)
+    if(!row.hidden) shown++
+  }
+  sheet.querySelector<HTMLElement>('.cs-empty')!.hidden=shown>0
+  if(!restore) sheet.querySelector('.cs-orders')!.scrollTop=0
 }
 
 function render(reset=false) {
@@ -153,8 +232,14 @@ function render(reset=false) {
   if(!c) return closeCity()
   const eta=forecast(v,c)
   const focus=sheet.querySelector<HTMLElement>(':focus')
+  const search=!reset && filter==='unit' && sheet.querySelector('.cs-search')
+  // Keep the draft and caret during polling. Close only when the server
+  // confirms the new name, the player switches cities or orders close.
+  const draft=!reset && sheet.querySelector<HTMLFormElement>('#cs-rename:not([hidden])')
+  const editing=draft && unlocked(v) && c.name===sheet.querySelector('#city-name')!.textContent
   const expanded=!reset && sheet.querySelector<HTMLDetailsElement>('.district')?.open
   const positions=new Map<string,number>()
+  const top=reset?0:sheet.scrollTop
   if(!reset) for(const node of sheet.querySelectorAll<HTMLElement>('.cs-body,.cs-ledger,.cs-orders')) {
     positions.set(node.className,node.scrollTop)
   }
@@ -164,23 +249,37 @@ function render(reset=false) {
         <span>${index+1} / ${cities.length}</span>
         <button data-city-ui="next" aria-label="Next city"${disabled(cities.length<2)}>${icon('next')}</button>
       </div>
-      <h2 id="city-name"></h2>
+      <h2 id="city-name" dir="auto"></h2>
+      <button data-city-ui="rename" aria-label="Rename city" aria-controls="cs-rename" aria-expanded="${!!editing}"${disabled(!unlocked(v))}>Rename</button>
       <button data-city-ui="close" aria-label="Close city" autofocus>×</button>
     </div>
+    <form id="cs-rename" hidden>
+      <input aria-label="City name" dir="auto" maxlength="${CITY_NAME_LIMIT}" autocomplete="off" spellcheck="false" required>
+      <button type="submit" class="gold">Save name</button>
+      <button type="button" data-city-ui="cancel">Cancel</button>
+    </form>
     ${!unlocked(v)?'<div class="cs-readonly">City orders are closed for this turn.</div>':''}
+    ${construction(v,c,eta)}
     <div class="cs-body">
       <div class="cs-ledger">
         ${cityPortrait(v,c)}
         ${district(v,c,expanded)}
         ${population(v,c)}
-        ${construction(v,c,eta)}
         ${c.buildings.length?`<div class="cs-built"><span class="kicker">Built</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
       </div>
       ${catalogue(v,c,filter,eta)}
     </div>`
   sheet.querySelector('#city-name')!.textContent=c.name
+  // Keep the search caret and group selection through multiplayer updates.
+  if(search) sheet.querySelector('.cs-search')!.replaceWith(search)
+  filterUnits(true)
+  if(draft && editing) sheet.querySelector('#cs-rename')!.replaceWith(draft)
+  sheet.scrollTop=top
   for(const [name,top] of positions) sheet.querySelector<HTMLElement>('.'+name)!.scrollTop=top
-  if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
+  if(draft && !editing) sheet.querySelector<HTMLButtonElement>('[data-city-ui="rename"]')!.focus({preventScroll:true})
+  else if(draft && focus && draft.contains(focus)) focus.focus({preventScroll:true})
+  else if(search && focus && search.contains(focus)) focus.focus({preventScroll:true})
+  else if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
     .find(button=>button.dataset.cityUi===focus.dataset.cityUi)?.focus({preventScroll:true})
   else if(focus?.tagName==='SUMMARY') sheet.querySelector<HTMLElement>('.district summary')?.focus({preventScroll:true})
 }
@@ -210,6 +309,13 @@ function interact(event:MouseEvent) {
     return
   }
   if(!unlocked(v)) return
+  if(action==='pick') {
+    const choices=sheet.querySelector<HTMLElement>('.cs-catalogue')!
+    choices.scrollIntoView({block:'start'})
+    choices.querySelector<HTMLButtonElement>('.cs-modes button:enabled')?.focus({preventScroll:true})
+    return
+  }
+  if(action==='rename'||action==='cancel') return toggleRename(action==='rename'&&button.getAttribute('aria-expanded')!=='true')
   if(action==='choose' && button.getAttribute('aria-pressed')!=='true') submit({type:'build',city:id,choice:value})
   if(action==='rush'||action==='festival') submit({type:action,city:id})
 }
@@ -221,6 +327,17 @@ export function openCity(view:View,cityId:number,submit:(command:Command)=>void)
     sheet.className='city-sheet'
     sheet.setAttribute('aria-labelledby','city-name')
     sheet.addEventListener('click',interact)
+    sheet.addEventListener('submit',rename)
+    sheet.addEventListener('input',e=>{
+      if(e.target instanceof Element && e.target.closest('.cs-search')) filterUnits()
+      if(e.target instanceof HTMLInputElement) e.target.setCustomValidity('')
+    })
+    sheet.addEventListener('cancel',e=>{
+      if(sheet?.querySelector('#cs-rename:not([hidden])')) {
+        e.preventDefault()
+        toggleRename(false)
+      }
+    })
     sheet.addEventListener('close',()=>{ if(!sheet?.open) session=undefined })
     document.body.append(sheet)
   }

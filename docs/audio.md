@@ -17,17 +17,36 @@ Edit the voicings, melodies and orchestration in [music.ts](../src/earth/music.t
 | 4 | High celesta doubles long melody notes |
 | 5 | The pulse recedes, the tempo eases and the celesta adds a second line |
 
-[Instrument designs](../src/earth/instruments.ts) define detuned ensemble voices, body and vowel resonances, bow and breath noise, plucked string decay, inharmonic bell tones and percussion. The player transposes nearby samples, shapes each sustained note's attack and brightness, adds vibrato to the flute and places the sections across a stereo stage. The two volume buses feed a shared hall and a compressor.
+[Instrument designs](../src/earth/instruments.ts) define detuned ensemble voices, body and vowel resonances, bow and breath noise, plucked string decay, inharmonic bell tones and percussion. The player transposes nearby samples, shapes each sustained note's attack and brightness, adds vibrato to the flute and places the sections across a stereo stage. Music and effects feed a shared hall. Outdoor ambience goes directly to the final compressor.
+
+## Listening to the map
+
+The selected hex sets the listening position. Call `setLocation(view, tile)` after a selection or game update, and `setLocation()` when leaving the map. This also updates the score's era. The [environment mixer](../src/earth/ambience.ts) checks explored terrain and visible cities up to two hexes away. Unexplored terrain and hidden settlements add no sound.
+
+| Setting | What to listen for |
+| --- | --- |
+| Forest, jungle and open country | Breezes and short birdsong phrases that vary in pitch and spacing |
+| Desert, mountain and frozen ground | Exposed wind with fewer calls, falling silent over ice except for wind and nearby water |
+| Rivers and shores | Rippling currents, breaking surf and intermittent gulls |
+| Early settlements | Voices and passing carts, growing busier with population and markets |
+| Industrial cities | Rhythmic machinery, louder at factories, and passing traffic |
+| Information and interplanetary cities | Traffic moving across the stereo field and occasional distant aircraft |
+
+Each layer fades independently as the listener moves. The [sound generator](../src/earth/fieldrecordings.ts) builds 24 kHz samples on demand. Overlapping wind, crowd and water recordings sustain the scene. The scheduler leaves gaps between individual calls and passing vehicles. The mixer uses the same audio clock as the score and keeps running with the music fader at zero.
+
+## Combat feedback
+
+Call `play('battle')` for an outgoing engagement, `play('defend')` when a rival attacks the player, or `play('capture')` for a city taken by the player. A clash and low impact mark an engagement. A double alarm bell announces an incoming attack, and rising horns mark a capture. Play the combat cue before `turn` or `research` when events arrive together. The scheduler leaves a short gap so an attack during a rival's turn remains audible.
 
 ## Playback and checks
 
-Use a single [Soundscape](../src/earth/audio.ts) per page. Call `setEnabled(true)` from a user gesture and `setEra(index)` as research advances. The next measure picks up the new arrangement. Music and effects can be adjusted independently even before audio starts. Both `setMusicVolume(level)` and `setEffectsVolume(level)` take values from 0 to 1. The defaults are 0.75 and 0.8 respectively.
+Use a single [Soundscape](../src/earth/audio.ts) per page. Call `setEnabled(true)` from a user gesture. The next measure picks up a change of era. The independent faders `setMusicVolume(level)`, `setEffectsVolume(level)` and `setAmbienceVolume(level)` accept values from 0 to 1, even before audio starts. They default to 0.75, 0.8 and 0.62 respectively.
 
-Call `play(cue)` once per relevant event. Supported cues are `join`, `select`, `move`, `turn`, `found`, `build`, `research`, `battle` and `victory`. Selection and movement use short, rate-limited sounds. The scheduler uses the audio clock and a short lookahead. Audio randomness stays independent of campaign state.
+Call `play(cue)` once per relevant event. In addition to combat, the player supports `join`, `select`, `move`, `turn`, `found`, `build`, `research` and `victory`. Selection and movement use short, rate-limited sounds. The scheduler uses the audio clock and a short lookahead. Audio randomness stays independent of campaign state.
 
 Muting with `setEnabled(false)` or hiding the tab fades the mix and suspends the audio context. The score resumes when the page is visible and sound is enabled. Call `dispose()` on permanent teardown to release the audio context and listeners.
 
-Run `node --experimental-strip-types --test tests/audio.test.mts` to check the arrangement, generated samples, cue throttling, volume controls and audio lifecycle. For a listening check, turn down the music and select a unit, move it and found a city. Listen for a pluck, two soft footfalls and a rising chord. Restore the music, mute effects and repeat. Switch tabs during playback and return. The score should resume without a burst of overdue notes.
+Run `node --experimental-strip-types --test tests/audio*.test.mts` to check arrangements, environmental layers, generated samples, combat timing, faders and the audio lifecycle. For a listening check, turn down the music and select a unit, move it and found a city. Listen for a pluck, two soft footfalls and a rising chord. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
 
 ## Credits
 

@@ -72,7 +72,7 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
       if (write && !account) throw new RequestError(400, 'Specify the current player.')
       // An old open tab must not interpret a new world with the old tile indices.
       if (path.startsWith('/api/rooms/') && req.headers['x-opendynasty-map'] !== MAP_VERSION)
-        throw new RequestError(412, 'Earth now uses hexagons. Reload this page before continuing.')
+        throw new RequestError(412, 'The rules for hexagons and units changed. Reload this page before continuing.')
       const since = new URLSearchParams(req.url.split('?')[1]).get('since')
       return rooms(req.method, path, user, body, since)
     }

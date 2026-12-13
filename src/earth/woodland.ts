@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original procedural miniature canopies, ground cover and scree, CC BY-SA 4.0.
 import { HEIGHT, coordinates, neighbors, terrain } from './geography.ts'
+import { marineWater, region, tibetanPlateau } from './habitats.ts'
 import { stamp } from './atlas.ts'
 import { CHUNK, GRAIN, SIZE, index, random, type Relief } from './relief.ts'
 
 const tones = {
-  oak:[126,142,58], pine:[77,105,58], cypress:[68,88,45], amber:[209,139,41],
+  broadleaf:[84,138,63], oak:[126,142,58], pine:[77,105,58], cypress:[68,88,45], amber:[209,139,41],
   jungle:[71,132,52], olive:[144,156,98], rock:[167,145,116], bloom:[157,132,176],
 }
 type Species=keyof typeof tones
@@ -16,7 +17,7 @@ const baseTree={
   baobab:'oak', cedar:'pine', mangrove:'jungle', blossom:'oak',
 } as const
 type RegionalTree=keyof typeof baseTree
-type Tree=RegionalTree|'oak'|'pine'|'amber'|'cypress'|'jungle'
+type Tree=RegionalTree|'broadleaf'|'oak'|'pine'|'amber'|'cypress'|'jungle'
 type Feature=Species|RegionalTree|'snow'|'peak'|'mesa'|'outcrop'
 function regional(kind:Feature):kind is RegionalTree { return kind in baseTree }
 type Brush=CanvasRenderingContext2D
@@ -25,7 +26,7 @@ export type Plant={x:number, y:number, scale:number, art:HTMLCanvasElement, rise
 const shadows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
 const ridges=new Set<Feature>(['peak','snow','mesa'])
 const ornaments:Partial<Record<Feature,string>>={
-  oak:'oak', pine:'pine', amber:'yellow', cypress:'cypress', jungle:'palm',
+  broadleaf:'oak', oak:'oak', pine:'pine', amber:'yellow', cypress:'cypress', jungle:'palm',
   outcrop:'rocks', snow:'snow', peak:'peak', mesa:'mesa',
 }
 
@@ -40,6 +41,10 @@ function landmark(kind:Feature,variant:number) {
   const c=canvas.getContext('2d')!
   if(!stamp(c,regional(kind)?'trees':'nature',name,anchorX*scale,anchorY*scale,23*scale,23*scale)) return
   c.globalCompositeOperation='source-atop'
+  if(kind==='broadleaf') {
+    c.fillStyle='#17573350'
+    c.fillRect(0,0,n,n)
+  }
   if(variant>0) {
     c.fillStyle=['','#1321252c','#f0b34916'][variant]
     c.fillRect(0,0,n,n)
@@ -200,46 +205,81 @@ function scatter(rand:()=>number) {
 
 type Canopy={x:number,y:number,scale:number,kind:Tree}
 
+// The same regional masks used for wildlife also distinguish habitats that
+// share a terrain label, such as the Congo forest and savanna in the Rift.
+const savanna=region(
+  [[-18,16],[-6,17],[16,15],[36,16],[42,12],[48,7],[37,-22],[27,-27],
+    [13,-20],[14,-8],[27,-7],[30,4],[12,7],[-14,8]],
+  [[43,-17],[46,-15],[46,-24],[43,-24]])
+const blossom=region([[108,30],[124,27],[146,33],[146,45],[129,43],[109,39]])
+const easternMaple=region([[-99,35],[-84,32],[-64,39],[-56,49],[-71,53],[-96,49]])
+const mediterranean=region([[-10,35],[0,30],[33,29],[43,34],[37,42],[10,46],[-9,43]])
+const cedar=region(
+  [[-8,30],[5,33],[6,37],[-8,36]], [[30,34],[39,32],[39,38],[30,38]],
+  [[70,35],[83,28],[84,31],[75,37]], [[-137,56],[-124,39],[-116,48],[-130,58]])
+const treeless=region(
+  [[-74,76],[-51,59],[-40,59],[-14,67],[-15,82]],              // Greenland
+  [[-72,-14],[-65,-17],[-65,-26],[-70,-22]])                  // Altiplano
+const steppe=region(
+  [[27,48],[51,51],[83,54],[114,50],[121,44],[106,41],[65,43],[46,44]],
+  [[-112,49],[-97,51],[-96,36],[-104,33]],
+  [[-70,-39],[-64,-39],[-65,-51],[-70,-52]])
+
 // Each stand has a dominant species, a companion and an occasional accent.
-// Terrain alone cannot distinguish a savanna from the plains near Kyoto.
-function woodlandMix(id:number,river:boolean,season:number):readonly [Tree,Tree,Tree] {
+// Broadleaf and amber are generic canopy shapes where no local species art
+// exists. Named tree types stay within their respective regional palettes.
+type Mix=readonly [Tree,Tree,Tree]
+function woodlandMix(id:number,river:boolean,season:number):Mix|undefined {
   const {lat,lon}=coordinates(id), latitude=Math.abs(lat)
   const upland=terrain[id]==='hills'||terrain[id]==='mountains'
-  if(terrain[id]==='mountains') return ['fir','pine','cedar']
-  if(latitude<25 && !upland && neighbors(id).some(n=>terrain[n]==='coast')) {
-    return ['mangrove','jungle','oak']
+  if(lat>=67 || treeless(id) || tibetanPlateau(id)) return
+  if(!river && steppe(id) && terrain[id]==='plains' && season<.75) return
+  const coldCoast=lon> -82 && lon< -69 && lat< -4 || lon>6 && lon<20 && lat< -12
+  if(latitude<25 && !upland && !coldCoast && lon> -135 && neighbors(id).some(marineWater))
+    return ['mangrove','jungle','broadleaf']
+  if(savanna(id)) {
+    if(lon>43) return lat<0 ? ['baobab','broadleaf','broadleaf'] : ['acacia','broadleaf','acacia']
+    return ['acacia','broadleaf','baobab']
   }
-  if(river && latitude>=22 && latitude<58) {
-    return latitude<35 ? ['willow','jungle','acacia'] : ['willow','oak','birch']
+  if(lat<0) {
+    if(latitude<24 && !upland && !coldCoast) return ['broadleaf','jungle','broadleaf']
+    return latitude>38 ? ['broadleaf','amber','broadleaf'] : ['broadleaf','broadleaf','broadleaf']
   }
-  if(lat>=28 && lat<46 && lon>=115 && lon<147) {
-    // Keep the pink spring blossom and russet autumn foliage in separate groves.
+  if(blossom(id)) {
+    // Separate pink spring blossom from russet autumn foliage.
+    if(river) return ['willow','oak','maple']
     if(season<(lon>=129 ? .5 : .12)) return ['cedar','blossom','oak']
     if(season<(lon>=129 ? .72 : .24)) return ['cedar','oak','blossom']
     return ['oak','cedar','maple']
   }
-  if(latitude>=54 || upland && latitude>=42) return ['fir','pine','birch']
-  if(terrain[id]==='jungle') return ['jungle','oak','jungle']
-  if(latitude<26 && lon>-18 && lon<52) return ['acacia','oak','baobab']
-  if(latitude<26) return ['acacia','oak',river?'jungle':'amber']
-  if(lat>=30 && lat<45 && lon>-11 && lon<41) {
-    return upland?['cedar','pine','cypress']:['oak','cypress','cedar']
+  if(river && lat>=22 && lat<53) {
+    if(lat<32 && lon>-18 && lon<55) return ['willow','jungle','broadleaf']
+    return lat<30 ? ['willow','broadleaf','broadleaf'] : ['willow','oak','amber']
   }
+  if(mediterranean(id)) {
+    if(cedar(id) && upland) return ['cedar','pine','cypress']
+    return lat<34 ? ['cypress','broadleaf','broadleaf'] : ['oak','cypress','pine']
+  }
+  if(latitude<25 || lat<30 && lon>-18 && lon<56)
+    return upland ? ['broadleaf','broadleaf','broadleaf'] : ['jungle','broadleaf','broadleaf']
+  if(cedar(id)) return ['cedar','fir','pine']
+  if(easternMaple(id)) return season<.2 ? ['oak','maple','pine'] : ['oak','pine','maple']
+  if(lon< -50) return lat>48 || upland ? ['fir','pine','pine'] : ['oak','pine','amber']
+  if(lat>=54 || upland && lat>=42) return ['fir','pine','birch']
+  if(lat>=38 && lon>110) return ['oak','birch','maple']
   if(upland) return ['pine','fir','oak']
-  if(lat>=38 && (lon<-60 && lon>-98 || lon>98)) {
-    return season<.2 ? ['oak','maple','birch'] : ['oak','birch','maple']
-  }
-  return latitude>=45 ? ['birch','oak','amber'] : ['oak','pine','amber']
+  return lat>=45 ? ['birch','oak','amber'] : ['oak','pine','amber']
 }
 
 // Plan in hex-local coordinates. Every renderer, including a neighbouring
 // chunk painting the same overhanging crown, sees the same groups of trees.
 export function treeStands(id:number,rivers:ReadonlySet<number>) {
   const kind=terrain[id], trees:Canopy[]=[]
-  if(kind==='coast'||kind==='ocean'||kind==='ice'||kind==='desert'||kind==='tundra') return trees
+  if(!kind||kind==='coast'||kind==='ocean'||kind==='ice'||kind==='desert'||kind==='tundra') return trees
   const rand=random(Math.imul(id+17,0x6ab632d7))
   const mix=woodlandMix(id,rivers.has(id),rand())
-  const dense=kind==='forest'||kind==='jungle'
+  if(!mix) return trees
+  const dense=(kind==='forest'||kind==='jungle') && !savanna(id)
   const groups=dense?7:kind==='hills'?3:1+Math.floor(rand()*2)
   for(let g=0;g<groups;g++) {
     const roll=rand()

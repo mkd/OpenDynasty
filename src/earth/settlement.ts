@@ -4,11 +4,51 @@ import type { Style } from './content.ts'
 import type { City } from './types.ts'
 import { Mesh, tau } from './modelmesh.ts'
 import { pennant } from './people.ts'
+import { cityTier } from './atlas.ts'
 
 const {sin,cos,PI}=Math
 const marble=0xeccba1, trim=0xf5dbac, sandstone=0xcb925e, brick=0xab4927
 const stone=0xb48c62, wood=0x66371f, shadow=0x35252a, gold=0xe2a447
 const wall:Record<Style,number>={stone:marble,adobe:0xdfa56b,timber:0xbc8551,tile:0xe9c999,step:0xc2aa83}
+
+// Width and height use hundredths of the hex width. A new settlement leaves
+// room to grow in both directions. Later growth fills lots and builds upward.
+const span=[44,63,74,80,85,89,92,94,96]
+const landmark=[43,50,56,62,65,67,69,70,71]
+export function cityShape(city:Pick<City,'population'|'buildings'>,era:number) {
+  const stage=Math.max(0,Math.min(span.length-1,city.population-1))
+  const tier=cityTier(city)
+  const development=Math.min(4,city.buildings.length)*.55+era*.48
+  const base=Math.min(21,13+stage*1.4)
+  return {
+    tier, base,
+    core:Math.min(base+51,landmark[stage]+development),
+    footprint:span[stage], districts:stage,
+    lots:Math.min(19,3+stage*2+Math.floor(city.buildings.length/3)),
+    floors:city.population>=10 ? 3 : city.population>=5 ? 2 : 1,
+  }
+}
+
+type Plot={x:number,y:number,width:number,side:0|1,rear:boolean}
+type Shoreline={hasWater:(tile:number,fx:number,fy:number)=>boolean}
+export function districtPlots(tile:number,shape:ReturnType<typeof cityShape>,shore?:Shoreline) {
+  const plots:Plot[]=[]
+  const size=shape.tier===0 ? 19.5 : shape.tier===1 ? 19 : 18.5
+  // Fill the low left quarter first, opposite the usual garrison. Check the
+  // foundation at both ends and the centre before extending along either bank.
+  const lots=[
+    [-1,14,1],[1,11,1],[-.99,-1,.91],[.95,-3,.97],
+    [-.59,21,.85],[.64,20,.89],[-.77,-12,.82],[.69,-13,.8],
+  ]
+  for(const [offset,y,factor] of lots) {
+    if(plots.length===shape.districts) break
+    const width=size*factor, x=(shape.footprint-width)*offset*.5
+    if(shore && [-.29,0,.29].some(dx=>shore.hasWater(tile,(x+dx*width)/100,(y-width*.1)/74))) continue
+    const side=(offset>0)!==(y<0)?0:1
+    plots.push({x,y,width,side,rear:y<0})
+  }
+  return plots
+}
 
 // Model each facade separately to keep the stone corners sharp in sunlight.
 function block(m:Mesh,x:number,y:number,z:number,w:number,h:number,d:number,color:number) {
@@ -54,12 +94,17 @@ function hipRoof(m:Mesh,y:number,w:number,d:number,h:number,style:Style) {
   m.rod([-w*ridge*.5,y+h,0],[w*ridge*.5,y+h,0],.47,.47,tile ? gold : color,31,5)
 }
 
-function house(m:Mesh,style:Style,n:number) {
-  const h=7+(n%4)*1.3, adobe=style==='adobe', tiled=style==='tile'
+function house(m:Mesh,style:Style,n:number,floors:number) {
+  const h=7+(n%4)*1.3+(floors-1)*4.3, adobe=style==='adobe', tiled=style==='tile'
   block(m,0,0,0,12.4,1.3,10.4,stone)
   block(m,0,1.3,0,12,h-1.3,10,wall[style])
   door(m,-1.7,1,5.04,2.4,4.7)
   door(m,3.2,h-4,5.04,1.66,2.63)
+  for(let floor=1;floor<floors;floor++) {
+    const ledge=h-floor*4.3
+    block(m,0,ledge,0,12.5,.51,10.5,adobe?trim:wood)
+    for(let i=0;i<2;i++) door(m,-4+i*3.6,ledge+.72,5.06,1.54,2.44)
+  }
   for(const s of [-1,1]) {
     block(m,-6.02,h-4.1,s*2,.19,2.9,1.43,shadow)
     if(tiled || style==='timber') block(m,s*5.49,1,5.03,.86,h,.74,tiled ? brick : wood)
@@ -220,11 +265,11 @@ function square(m:Mesh,level:number,style:Style) {
 
 const towns=new Map<string,HTMLCanvasElement>()
 export function settlement(city:City,style:Style,color:string,era:number) {
-  const size=Math.min(11,city.population+Math.floor(city.buildings.length/2))
-  const level=size>=9 ? 3 : size>=5 ? 2 : size>=2 ? 1 : 0
-  const walls=city.buildings.includes('walls')
+  const {lots:count,tier,floors}=cityShape(city,era)
+  const level=count>=17 ? 3 : count>=11 ? 2 : count>=7 ? 1 : 0
+  const walls=tier===2
   const seed=city.id%3
-  const key=[style,color,size,seed,walls,era<3?0:era].join('/')
+  const key=[style,color,count,floors,seed,walls,era<3?0:era].join('/')
   const cached=towns.get(key)
   if(cached) return cached
   const canvas=document.createElement('canvas')
@@ -237,13 +282,13 @@ export function settlement(city:City,style:Style,color:string,era:number) {
   const lots=[[-23,1],[22,-5],[-11,22],[16,18],[-13,-18],[8,-21],
     [-31,-12],[31,8],[-25,19],[27,-19],[1,28],[-1,-32],
     [24,22],[-34,8],[14,31],[-16,31],[-19,-30],[35,-4],[17,-32]]
-  for(let i=0;i<Math.min(lots.length,6+size+level);i++) {
+  for(let i=0;i<count;i++) {
     const [x,z]=lots[i]
     const variation=sin(i*17+seed*3)
     const s=(i<6 ? .97 : .788)+.121*variation
     m.group([x+variation*1.67,0,z],.41+variation*.35,s,()=>{
       if(era>=3 && (i===1 || i===4 || (i===6 && era>=4))) skyline(m,era,i)
-      else house(m,style,i+seed)
+      else house(m,style,i+seed,i%3===0?floors:1)
     })
   }
   m.group([0,0,-1.59],.441,.883+level*.045,()=>monument(m,style,level))

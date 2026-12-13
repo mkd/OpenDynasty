@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { civs } from './content.ts'
+import { civs, techs } from './content.ts'
 import { terrain,type Terrain } from './geography.ts'
+import { kinds, roster } from './roster.ts'
 import { drawFormation } from './models.ts'
 import { illustration } from './figures.ts'
 import { natureGuide } from './natureguide.ts'
@@ -15,22 +16,26 @@ const modes={
   sculpted:['Sculpted','Animated 3D units and modeled settlements. Drag the preview to rotate.'],
   tactical:['Tactical','Smaller figures and stronger hex lines make movement easier to plan.']
 }
-const roles={warrior:'Warrior',explorer:'Explorer',worker:'Worker',settler:'Settler'}
+
 const studies:Study[]=[
   {kind:'settler',ground:'plains',era:0,title:'Settlers'},
   {kind:'explorer',ground:'forest',era:0,title:'Explorer'},
   {kind:'worker',ground:'plains',era:0,title:'Worker'},
   {kind:'warrior',ground:'plains',era:0,title:'Warrior'},
   {kind:'explorer',ground:'desert',era:1,title:'Camel rider'},
-  {kind:'warrior',ground:'hills',era:2,title:'Mounted knight'},
-  {kind:'settler',ground:'desert',era:1,title:'Caravan'},
+  {kind:'knight',ground:'hills',era:2,title:'Mounted knight'},
+  {kind:'settler',ground:'desert',era:1,title:'Desert settlers'},
   {kind:'explorer',ground:'coast',era:1,title:'Coastal boat'},
   {kind:'explorer',ground:'ocean',era:2,title:'Sailing vessel'},
+  ...kinds.filter(id=>!['settler','worker','explorer','warrior','knight'].includes(id)).map((kind):Study=>{
+    const unit=roster[kind]
+    return {kind,ground:unit.domain==='sea'?'ocean':'plains',era:techs[unit.requires]?.era??0,title:unit.name}
+  }).sort((a,b)=>a.title.localeCompare(b.title)),
 ]
 export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=false) {
   const u=view.units.find(x=>x.id===id)
   const nation=civs[view.self.civ]
-  const catalog=u?[{kind:u.kind,ground:terrain[u.tile],era:view.self.era,title:'On map · '+roles[u.kind]},...studies]:studies
+  const catalog=u?[{kind:u.kind,ground:terrain[u.tile],era:view.self.era,title:'On map · '+roster[u.kind].name},...studies]:studies
   const sheet=document.createElement('dialog')
   sheet.className='inspection'
   sheet.setAttribute('aria-label','Unit formations')
@@ -43,6 +48,7 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     <div class="inspection-tools">
       <div class="between"><select aria-label="Model preview">${catalog.map((s,i)=>`<option value="${i}">${s.title}</option>`).join('')}</select>
       <button data-inspect="rotate">3D view</button><button data-inspect="march">March</button></div>
+      <small class="unit-summary"></small>
       <div class="kicker">Map style</div>
       <div class="map-modes">${displays.map(id=>`<button data-display="${id}">${modes[id][0]}</button>`).join('')}</div>
       <small class="mode-detail"></small>
@@ -81,7 +87,9 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     sheet.querySelector('.mode-detail')!.textContent=modes[prefs.display][1]
     sheet.querySelector('[data-inspect="rotate"]')!.textContent=orbit?'Portrait':'3D view'
     sheet.querySelector('[data-inspect="march"]')!.textContent=walk?'Stand still':'March'
-    sheet.dataset.ground=catalog[+select.value].ground
+    const study=catalog[+select.value], entry=roster[study.kind]
+    sheet.dataset.ground=study.ground
+    sheet.querySelector('.unit-summary')!.textContent=(techs[entry.requires]?.name??'Available at start')+' · '+entry.cost+' production · '+entry.detail
     paint(0)
   }
   function animate(t:number) {

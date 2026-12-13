@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { Soundscape, type Cue } from '../src/earth/audio.ts'
 import { hz, record, sampleKey, type Voice } from '../src/earth/instruments.ts'
 import { bars, scoreBar } from '../src/earth/music.ts'
+import type { View } from '../src/earth/types.ts'
 
 test('all six arrangements play through a full suite in audio-clock order', () => {
   const versions = new Set<number>()
@@ -68,7 +69,7 @@ test('audio is opt-in with independent faders, cue throttling, pause and disposa
     constructor() { created++ }
     createGain() { return { ...node, gain: new Parameter() } }
     createDynamicsCompressor() { return { ...node, threshold:{}, knee:{}, ratio:{}, attack:{}, release:{} } }
-    createStereoPanner() { return { ...node, pan:{} } }
+    createStereoPanner() { return { ...node, pan:new Parameter() } }
     createBiquadFilter() { return { ...node, Q:{}, frequency:new Parameter() } }
     createConvolver() { return { ...node } }
     createBuffer(_: number, size: number, rate: number) {
@@ -104,8 +105,10 @@ test('audio is opt-in with independent faders, cue throttling, pause and disposa
   assert.equal(starts.length, 0)
   sound.setMusicVolume(.45)
   sound.setEffectsVolume(.55)
+  sound.setAmbienceVolume(.65)
   assert.ok(faders.has(.45) && faders.has(.55))
-  assert.notEqual(faders.get(.45), faders.get(.55))
+  assert.ok(faders.has(.65))
+  assert.equal(new Set([.45,.55,.65].map(x=>faders.get(x))).size,3)
   schedule()
   assert.ok(starts.length > 0)
   const n = starts.length
@@ -116,12 +119,42 @@ test('audio is opt-in with independent faders, cue throttling, pause and disposa
   starts.length = 0
   schedule()
   assert.ok(starts.length > 0 && starts.length < 15 && starts.every(at => at >= now))
-  const cues: Cue[] = ['join','select','found','move','build','turn','research','victory','battle']
+  const cues: Cue[] = ['join','select','found','move','build','turn','research','victory','battle','capture']
   for (const cue of cues) {
     const count = starts.length
     sound.play(cue)
     assert.ok(starts.length > count)
   }
+  // An incoming battle at turn rollover gets its own space before the
+  // turn or discovery chime. Repeated commands in a burst are throttled.
+  now++
+  starts.length = 0
+  sound.play('defend')
+  const defense=starts.length
+  assert.ok(defense>=3 && starts[0]<now+.1)
+  sound.play('defend')
+  assert.equal(starts.length,defense)
+  sound.play('turn')
+  sound.play('research')
+  assert.ok(starts.length>defense && starts.slice(defense).every(at=>at>now+.6))
+  // Environment playback has no dependency on either of the other faders.
+  sound.setMusicVolume(0)
+  sound.setEffectsVolume(0)
+  const tile=11000
+  sound.setLocation({visible:[tile],explored:[tile],self:{era:3},cities:[]} as unknown as View,tile)
+  starts.length = 0
+  schedule()
+  assert.ok(starts.length>0)
+  const outdoors=starts.length
+  sound.play('battle')
+  schedule()
+  assert.equal(starts.length,outdoors)
+  sound.setLocation()
+  now+=40
+  schedule()
+  assert.equal(starts.length,outdoors)
+  sound.setMusicVolume(.45)
+  sound.setEffectsVolume(.55)
   starts.length = 0
   now++
   doc.hidden = true

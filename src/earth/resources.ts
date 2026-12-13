@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The client and the authoritative server derive deposits from the same
 // immutable Earth. A save needs no resource table and changing seats has no effect.
-import { neighbors, origin, terrain, type Terrain } from './geography.ts'
+import { coordinates, neighbors, origin, terrain, type Terrain } from './geography.ts'
 import type { City, Empire } from './types.ts'
 
 type Bonus = {food:number,production:number,gold:number,defense:number}
@@ -74,7 +74,17 @@ export function resourceAt(tile:number):ResourceId|undefined {
   let hash=Math.imul(tile+0x9e3779b9,0x85ebca6b)
   hash=Math.imul(hash^(hash>>>13),0xc2b2ae35)
   const roll=((hash^(hash>>>16))>>>0)*100/4294967296
-  if(roll<chance) return options[Math.floor(roll*options.length/chance)]
+  if(roll>=chance) return
+  const id=options[Math.floor(roll*options.length/chance)]
+  // Keep the original draw and its yield. In regions without native deer,
+  // the same food hex supplies fruit instead. Starting districts are fixed above.
+  if(id==='deer' && terrain[tile]!=='tundra') {
+    const {lon,lat}=coordinates(tile)
+    const africa=lon>=-18 && lon<60 && lat<24
+    const oceania=(lon>112 && lat< -10) || (lon>130 && lat<0) || (lon< -145 && lat<25)
+    if(africa||oceania) return 'fruit'
+  }
+  return id
 }
 
 type LocalDeposit={tile:number,id:ResourceId,locked:boolean,active:boolean}

@@ -4,6 +4,7 @@ import { shoalAt } from './shoals.ts'
 import { fishes } from './wildlife.ts'
 import { techs } from './content.ts'
 import { distance, hexNeighbor, neighbors } from './geography.ts'
+import { escapeHtml } from './names.ts'
 import { resourceArt } from './resourceart.ts'
 import { cityResources, resourceAt, resourceEffect, resources, type ResourceId } from './resources.ts'
 import { cityDefense, siteError } from './rules.ts'
@@ -53,7 +54,7 @@ function art(id:ResourceId) {
 function row(id:ResourceId,detail:string,active:boolean,name=resources[id].name) {
   return `<div class="resource-row" data-worked="${active}">
     ${art(id)}<div><div class="resource-label"><b>${name}</b>
-    <span>${resourceEffect(id)}</span></div><small>${detail}</small></div></div>`
+    <span>${resourceEffect(id)}</span></div><small>${escapeHtml(detail)}</small></div></div>`
 }
 
 export function hexResource(v:View,tile:number,seen?:ReadonlySet<number>) {
