@@ -88,19 +88,23 @@ dedicated domain block, and an existing user-defined Docker network shared
 with the proxy. The game has no published host ports. Guests and account
 registration are enabled. All applications on this origin must be trusted.
 
-The target needs Python 3, curl, Docker with Compose v2 and a working Caddy
+The target needs Python 3, GNU coreutils, curl, Docker with Compose v2 and a working Caddy
 admin endpoint inside the container. Run the package script from a clean Git
 checkout on a Mac after `npm ci`. Substitute the SSH destination, domain and
 network. If Caddy has exactly one custom network, `auto` selects it.
 
 ```sh
-python3 -B deploy/subpath/test_install.py
+python3 -B -m unittest discover -s deploy/subpath
 bash deploy/subpath/package.sh root@my-server example.org web /tmp/OpenDynasty-release
 bash /tmp/OpenDynasty-release/Deploy-OpenDynasty.command
 ```
 
 The launcher checks the release hash on both computers, verifies the SSH
-host key and streams only the prebuilt release. Keep its three files together.
+host key and sends the prebuilt archive on SSH standard input. Keep its three
+files together. The server reports bytes received during upload and checks
+the digest before unpacking. The ten-minute limit applies only to the transfer.
+If the transfer times out, check connectivity and rerun the launcher. An
+incomplete archive cannot pass the digest check or start the installer.
 The server stores releases under `/opt/opendynasty/releases`, with a
 `current` symlink and a separate `backups` directory for private Caddyfile
 snapshots. The launcher checks the game container's health before reloading

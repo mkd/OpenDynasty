@@ -9,19 +9,23 @@ archive=OpenDynasty.tar.gz
 printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
 echo "Installing OpenDynasty on $remote for https://$domain/opendynasty/"
 # The server receives only this release. SSH authentication stays in Terminal.
-ssh -o StrictHostKeyChecking=yes -o ConnectTimeout=15 "$remote" "
+ssh -T -o StrictHostKeyChecking=yes -o ConnectTimeout=15 \
+  -o ServerAliveInterval=15 -o ServerAliveCountMax=3 "$remote" "
   set -eu
   umask 077
   mkdir -p /opt/opendynasty/releases
   cd /opt/opendynasty/releases
   stage=\$(mktemp -d release.XXXXXXXX)
   cd \"\$stage\"
-  cat > release.tgz
+  echo 'Connected. Receiving the release archive (10 minute transfer limit).'
+  timeout 600 dd of=release.tgz bs=1M status=progress
+  echo 'Verifying the uploaded archive.'
   echo '$digest  release.tgz' | sha256sum -c -
   tar -xzf release.tgz
   rm release.tgz
-  python3 install.py '$domain' '$network'
-" 2>&1 | tee deployment.log
+  echo 'Archive verified. Checking Caddy and Docker.'
+  python3 -u install.py '$domain' '$network'
+" < "$archive" 2>&1 | tee deployment.log
 echo "Checking the public URL from this Mac"
 curl -fsSL --max-time 25 --proto-redir '=https' "http://$domain/opendynasty" | grep -F '<title>OpenDynasty'
 curl -fsS --max-time 25 "https://$domain/opendynasty/api/session" | grep -F '"user":null'
