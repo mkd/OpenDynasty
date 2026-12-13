@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, governments, production, religions, techs } from './content.ts'
 import { directStep, distance, neighbors, terrain } from './geography.ts'
-import { availableMoves, buildError, currentBuild, growth, improveError, moveCost, passable, siteError, strength } from './rules.ts'
+import { availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, passable, siteError, strength } from './rules.ts'
 import { check, news, observe, visible } from './state.ts'
 import type { Command, Game, Improvement, Unit } from './types.ts'
 
@@ -28,7 +28,9 @@ function enter(g:Game,u:Unit,tile:number) {
   const enemy=g.units.filter(x=>x.tile===tile&&x.owner!==me)
     .sort((a,b)=>strength(b,g.players[b.owner])-strength(a,g.players[a.owner]))[0]
   if(enemy) {
-    const attack=strength(u,p), defense=strength(enemy,g.players[enemy.owner])+(city?.buildings.includes('walls')?5:0)
+    const garrison=city?cityDefense(city,g.players[city.owner]):0
+    const attack=strength(u,p)
+    const defense=strength(enemy,g.players[enemy.owner])+garrison
     u.moves=0
     news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.',tile)
     news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.',tile)
@@ -49,7 +51,7 @@ function enter(g:Game,u:Unit,tile:number) {
   observe(g,me)
 }
 
-// A* with integer buckets. The wrapped eight-way distance never overestimates
+// A* with integer buckets. The wrapped hex distance never overestimates
 // the number of steps. Every neighbor's estimate is at least the current one,
 // so a short route does not need a queue or cost array the size of Earth.
 export function stepToward(g:Game,u:Unit,destination:number) {

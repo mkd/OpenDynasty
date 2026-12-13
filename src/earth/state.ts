@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, nextTech } from './content.ts'
-import { WIDTH, coord, land, nearestTile, neighbors, terrain, distance } from './geography.ts'
+import { land, neighbors, distance, origin } from './geography.ts'
+import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import type { Game, Empire, Kind, Leader, Unit, View, Yield } from './types.ts'
 
@@ -24,8 +25,7 @@ function empire(civ:string,bot:boolean):Empire {
 export function visible(g:Game,owner:number) {
   const seen=new Set<number>()
   function reveal(tile:number,r:number) {
-    for(const i of radius(tile,r)) if(r===2 || distance(tile,i)<r || Math.hypot(
-      Math.min(Math.abs(tile%WIDTH-i%WIDTH),WIDTH-Math.abs(tile%WIDTH-i%WIDTH)),Math.floor(tile/WIDTH)-Math.floor(i/WIDTH))<=r+.4) seen.add(i)
+    for(const i of radius(tile,r)) seen.add(i)
   }
   for(const u of g.units) if(u.owner===owner) reveal(u.tile,u.kind==='explorer'?4:2)
   for(const c of g.cities) if(c.owner===owner) reveal(c.tile,3)
@@ -59,10 +59,7 @@ export function observe(g:Game,owner:number) {
     }
   }
 }
-export function origin(civ:string) {
-  const location=civs[civ], center=coord(location.lon,location.lat)
-  return nearestTile(center,i=>land(i)&&terrain[i]!=='mountains')
-}
+export { origin }
 export function createGame(humans:string[],bots:number):Game {
   const count=humans.length+bots
   check(humans.length && count>=2 && count<=8 && Number.isInteger(bots) && bots>=0,'A game needs two to eight participants.')
@@ -76,14 +73,16 @@ export function createGame(humans:string[],bots:number):Game {
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:2,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,hex:true,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   const starts=names.map(origin)
   names.forEach((name,i)=>{
     const start=starts[i]
     addUnit(game,i,'settler',start)
     const free=(t:number)=>land(t)&&!starts.includes(t)&&!game.units.some(u=>u.tile===t)
-    const tiles=[...neighbors(start),...radius(start,2).filter(t=>distance(start,t)===2)]
+    // Keep the starting resources in view when several hexes are free.
+    const adjacent=neighbors(start).sort((a,b)=>Number(!!resourceAt(a))-Number(!!resourceAt(b)))
+    const tiles=[...adjacent,...radius(start,2).filter(t=>distance(start,t)===2)]
     for(const kind of ['worker','explorer','warrior'] as const) {
       const tile=tiles.find(free)??start
       addUnit(game,i,kind,tile)

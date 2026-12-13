@@ -41,8 +41,9 @@
   </main>
   <main id="game" hidden>
     <div id="board">
-      <canvas id="earth" aria-label="Earth map, drag to pan, click a highlighted tile to move"></canvas>
+      <canvas id="earth" aria-label="Earth map, drag to pan, click a highlighted hex to move"></canvas>
       <div id="report"></div>
+      <button id="mapstyle" data-do="mapstyle"><span aria-hidden="true">⬡</span> Map style</button>
       <div id="navigation">
         <button id="overview" data-do="overview" aria-expanded="false" aria-controls="mini">World map</button>
         <canvas id="mini" aria-label="World overview, select a location to center"></canvas>

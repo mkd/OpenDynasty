@@ -1,17 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // This module is shared by the server, order previews and bot decisions.
 import { civs, production, projects, techs } from './content.ts'
-import { WIDTH, HEIGHT, neighbors, distance, land, terrain, rivers } from './geography.ts'
+import { radius, neighbors, distance, land, terrain, rivers } from './geography.ts'
+import { cityResources } from './resources.ts'
 import type {City, Empire, Improvement, Kind, Unit, Yield} from './types.ts'
 
 const river = new Set(rivers)
-export function radius(tile:number, range:number) {
-  const tiles:number[]=[]
-  const x=tile%WIDTH,y=Math.floor(tile/WIDTH)
-  for(let row=Math.max(0,y-range);row<=Math.min(HEIGHT-1,y+range);row++)
-    for(let d=-range;d<=range;d++) tiles.push(row*WIDTH+(x+d+WIDTH)%WIDTH)
-  return tiles
-}
+export { radius }
 export function movement(kind:Kind,p:Empire) {
   return (kind==='explorer'?3:kind==='settler'?1:2)+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))
 }
@@ -24,7 +19,7 @@ export function moveCost(from:number,to:number,improvements:Record<number,Improv
 }
 export function siteError(tile:number,cities:City[]) {
   if(!land(tile)||terrain[tile]==='mountains') return 'Settle on open land below the mountains.'
-  if(cities.some(c=>distance(c.tile,tile)<3)) return 'Leave at least three tiles between cities.'
+  if(cities.some(c=>distance(c.tile,tile)<3)) return 'Found cities at least three hexes apart.'
   return ''
 }
 export function improveError(tile:number,id:Improvement,cities:City[],owner:number,player:Empire,improvements:Record<number,Improvement>) {
@@ -33,7 +28,7 @@ export function improveError(tile:number,id:Improvement,cities:City[],owner:numb
   if(!land(tile)) return 'Requires land'
   if(improvements[tile]===id) return 'Already here'
   if(id==='farm' && ['desert','tundra','mountains'].includes(terrain[tile])) return 'Unsuitable terrain'
-  if(!cities.some(c=>c.owner===owner && distance(c.tile,tile)<=2)) return 'Work within two tiles of your city'
+  if(!cities.some(c=>c.owner===owner && distance(c.tile,tile)<=2)) return 'Work within two hexes of your city'
   if(cities.some(c=>distance(c.tile,tile)<=1 && c.owner!==owner)) return 'Foreign territory'
   return ''
 }
@@ -71,6 +66,10 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
     faith:1+3*has('shrine')
   }
   out[civs[p.civ].gift]++
+  const local=cityResources(c,p)
+  out.food+=local.food
+  out.production+=local.production
+  out.gold+=local.gold
   const counts={farm:0,mine:0,road:0}
   for(const i of radius(c.tile,2)) if(improvements[i]) counts[improvements[i]]++
   out.food+=Math.min(counts.farm,c.population)*2
@@ -92,6 +91,9 @@ export function growth(c:City) { return 12+6*c.population }
 export function strength(unit:Unit,p:Empire) {
   return unit.kind==='warrior' ? 8+3*Number(p.techs.includes('metal'))+2*Number(p.government==='monarchy')+p.era*2 :
     unit.kind==='explorer'?3:1
+}
+export function cityDefense(city:City,p:Empire) {
+  return cityResources(city,p).defense+(city.buildings.includes('walls')?5:0)
 }
 export function progress(p:Empire) {
   const all=Object.keys(techs)

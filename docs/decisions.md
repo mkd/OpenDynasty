@@ -43,3 +43,9 @@ Next balance checks should compare human expansion and technology paths against 
 - Adopt a 720 × 360 Earth and a fixed 100-year calendar. [The migration notes](geography.md) explain how tile positions and dates change. Preserve the turn and all pending human orders when loading an existing game.
 - Display unit and city meshes in the same map projection as the terrain. Review Vanguard, Company and Column on real tiles before commissioning finer models. These choices affect presentation only. The three-option review also applies to future city, terrain and vegetation art.
 - Keep the simulation authoritative on the server. Solo players can branch from named snapshots. A shared world always has a single current turn. Opening an invitation selects the room and leaves joining to the player.
+
+## 2026-12-13 · OD-007
+
+- Use pointy-top hexagons throughout the simulation. Keep the existing Earth samples and tile IDs. Expand exploration on migration and require a refreshed client before accepting commands under the new geometry.
+- Tie [resources](resources.md) to terrain and technology. Each city has six neighboring hexes plus its center. One citizen works one unlocked resource. Keep the existing two-hex range for improvements. Food, production, defense and gold are the assignment priorities, in that order.
+- Use Cinematic as the initial view and keep Sculpted and Tactical selectable on the same save. The fixed camera supports high-detail still artwork while animated units use articulated geometry. These remain review options. Keep the three-option review for finished assets.

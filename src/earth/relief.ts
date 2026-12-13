@@ -5,10 +5,10 @@ import { HEIGHT, WIDTH, terrain, type Terrain } from './geography.ts'
 export const CHUNK=5, GRAIN=80, SIZE=GRAIN*CHUNK, TEXTURE_TILES=10
 const period=GRAIN*TEXTURE_TILES
 const colors:Record<Terrain, [number,number,number]> = {
-  ocean:[18,64,93], coast:[29,102,124], plains:[201,167,90],
-  forest:[105,120,59], desert:[222,178,112], hills:[156,140,80],
-  mountains:[128,129,91], tundra:[160,159,131], ice:[217,234,232],
-  grass:[158,165,78], jungle:[76,113,61],
+  ocean:[15,55,80], coast:[24,84,108], plains:[191,157,86],
+  forest:[94,103,54], desert:[217,170,107], hills:[154,134,86],
+  mountains:[124,121,90], tundra:[160,152,125], ice:[217,234,232],
+  grass:[147,148,74], jungle:[65,100,54],
 }
 export function mapColor(kind:Terrain) { return 'rgb('+colors[kind].join(',')+')' }
 export function index(x:number,y:number) {
@@ -27,7 +27,7 @@ function unit(x:number) { return Math.min(1,Math.max(0,x)) }
 function texture() {
   const rand=random(471073)
   const cloud=new Float32Array(period*period), ridge=new Float32Array(cloud.length)
-  const wind=new Float32Array(cloud.length)
+  const wind=new Float32Array(cloud.length), details=new Float32Array(cloud.length)
   for(const [step,amplitude] of [[80,1],[40,.55],[20,.35],[10,.22],[5,.14],[2,.08],[1,.045]]) {
     const n=period/step
     const lattice=Float32Array.from({length:n*n},()=>rand()-.5)
@@ -41,11 +41,12 @@ function texture() {
         const i=y*period+x
         cloud[i]+=amplitude*f
         if(step>=20) wind[i]+=amplitude*f
+        if(step<=5) details[i]+=amplitude*f
         if(step<80) ridge[i]+=amplitude*(.17-Math.abs(f))
       }
     }
   }
-  return {cloud,ridge,wind,period}
+  return {cloud,ridge,wind,details,period}
 }
 let fields:ReturnType<typeof texture> | undefined
 export function surfaceNoise() { return fields ??= texture() }
@@ -59,7 +60,7 @@ function material(kind:Terrain) {
 
 // Include an apron beyond the visible rectangle. A ridge in a southern
 // neighbour can project into this chunk, and slopes need a sample on each side.
-const apron=35, stride=SIZE+2*apron, rows=SIZE+GRAIN+apron*2
+const apron=GRAIN/2, stride=SIZE+2*apron, rows=SIZE+GRAIN+apron*2
 
 export class Relief {
   private elevation=new Float32Array(stride*rows)
@@ -72,24 +73,29 @@ export class Relief {
   }
 
   private build(left:number,top:number) {
-    const {cloud,ridge,wind}=surfaceNoise()
-    const size=CHUNK+5
+    const {cloud,ridge,wind,details}=surfaceNoise()
+    const size=CHUNK+7
     const cells=Array.from({length:size*size},(_,i)=>
-      material(terrain[index(left+i%size-2,top+Math.floor(i/size)-2)]))
+      material(terrain[index(left+i%size-3,top+Math.floor(i/size)-3)]))
     const color=this.albedo
     for(let y=0;y<rows;y++) {
-      const v=(top*GRAIN+y-apron+period)%period
+      const v=((top*GRAIN+y-apron)%period+period)%period
       for(let x=0;x<stride;x++) {
-        const u=(left*GRAIN+x-apron+period)%period
+        const u=((left*GRAIN+x-apron)%period+period)%period
         const p=y*stride+x, i=v*period+u, j=u*period+(v+173)%period
         const a=cloud[i], b=cloud[j], fold=ridge[i], crag=ridge[j]
         const fleck=ridge[((v*4+163)%period)*period+((u*3+65)%period)]
-        // Only the visual boundary is warped. A tile's centre retains its biome.
-        const wx=(x-apron+.5)/GRAIN+1.5+a*.38+crag*.25
-        const wy=(y-apron+.5)/GRAIN+1.5+b*.38+fold*.25
-        const col=Math.floor(wx), row=Math.floor(wy), dx=wx-col, dy=wy-row
-        const k=row*size+col, nw=cells[k], ne=cells[k+1], sw=cells[k+size], se=cells[k+size+1]
-        const l=(1-dx)*(1-dy), r=dx*(1-dy), m=(1-dx)*dy, n=dx*dy
+        // Interpolate across triangles of adjacent hex centres. The bottom
+        // corner is half a tile east of the upper left. Outside this middle
+        // triangle the far weight moves to the next southern neighbour.
+        const wy=(y-apron+.5)/GRAIN+2.5+b*.26+fold*.21
+        const row=Math.floor(wy), dy=wy-row, odd=(top+row-3)&1
+        const wx=(x-apron+.5)/GRAIN+2.5-odd*.5+a*.26+crag*.21
+        const col=Math.floor(wx), dx=wx-col
+        const k=row*size+col, lower=k+size+odd
+        const nw=cells[k], ne=cells[k+1], sw=cells[lower], se=cells[lower+(dx<.5?-1:1)]
+        const l=Math.min(1-dy,Math.max(0,1-dx-dy*.5)), r=1-dy-l
+        const n=Math.max(0,Math.abs(dx-.5)-.5*(1-dy)), m=dy-n
         const coast=l*nw.land+r*ne.land+m*sw.land+n*se.land
         const dry=coast>.475
         const sum=dry?coast:1-coast
@@ -103,32 +109,38 @@ export class Relief {
           const mountain=l*nw.mountain+r*ne.mountain+m*sw.mountain+n*se.mountain
           const hill=l*nw.hill+r*ne.hill+m*sw.hill+n*se.hill
           const sand=l*nw.sand+r*ne.sand+m*sw.sand+n*se.sand
-          const beach=unit((coast-.475)*7+.14*a)
-          const swell=.035+.018*a+.025*b+.022*crag
-          const rock=mountain*(.13+.39*mountain+fold*.42+crag*.18+b*.13)
-          const knoll=hill*(.12+.17*b+.11*crag)
-          const dune=sand>.1 ? sand*.07*Math.abs(Math.sin(v*Math.PI/25+wind[i]*3+wind[j]*3)) : 0
-          height=GRAIN*unit(swell+knoll+rock+dune)*(.12+beach*.88)
-          const grain=(1+.18*a+.1*b+.35*fleck+.22*fold)
-          red=223+(red*grain-223)*beach
-          green=190+(green*grain-190)*beach
-          blue=137+(blue*grain-137)*beach
-          const stone=unit((height/GRAIN-.085)*7+crag*1.7+fleck)
-          const snow=unit((height/GRAIN-.37+fold*.33+fleck*.29)*11)
-          red+=(151-red)*stone+(241-151)*snow
-          green+=(130-green)*stone+(239-130)*snow
-          blue+=(112-blue)*stone+(229-112)*snow
+          const grit=details[i]+details[j]*.55
+          const beach=unit((coast-.475)*8+.19*a)
+          const cliff=unit((.14-b+grit)*2)*unit((.76-coast)*4)
+          const swell=.037+.032*a+.026*b+.036*crag
+          const rock=mountain*(.14+.32*mountain+fold*.57+crag*.29+b*.14)
+          const knoll=hill*(.105+.14*b+.19*crag+.09*fold)
+          const dune=sand>.1 ? sand*.08*Math.abs(Math.sin(v*Math.PI/25+wind[i]*3+wind[j]*3)) : 0
+          height=GRAIN*unit(swell+knoll+rock+dune+cliff*(.05+grit*.28))*(.12+beach*.88)
+          // Warm dry tufts against olive undergrowth, with clustered flecks
+          // of sunlit blades. Weathered stone keeps its own fine grain.
+          const meadow=unit((a-b)*1.4+fleck*1.7+grit*3)*(1-sand)*unit((190-blue)*.012)
+          const grain=1+.14*a+.11*b+.39*fleck+.23*fold+.66*grit
+          red=(220+(red+meadow*27-220)*beach)*grain
+          green=(191+(green+meadow*11-191)*beach)*grain
+          blue=(147+(blue+meadow*4-147)*beach)*grain
+          const stone=unit((height/GRAIN-.094)*8+crag*1.8+fleck+grit+cliff*.9)
+          const snow=unit((height/GRAIN-.33+fold*.4+fleck*.32+grit)*10)
+          red+=(144+grit*175-red)*stone+(241-144)*snow
+          green+=(125+grit*161-green)*stone+(239-125)*snow
+          blue+=(110+grit*135-blue)*stone+(229-110)*snow
         } else {
           // A shallow shelf, breaking surf, and short, cross-cutting wavelets.
           const ripple=ridge[((v*7)%period)*period+u]
-          const shelf=unit((coast+.04*a)*2.6)
-          const reef=unit((coast+.19*b+fleck*.2-.23)*7)*shelf
-          const surf=unit((coast-.425+ripple*.28+fleck*.22)*28)
-          const glint=unit((ripple+.5*fleck-.13)*5)
-          const light=1+.16*a+.14*b+.46*ripple+fleck*.15
-          red=red*light+shelf*14+reef*38+surf*128+glint*37
-          green=green*light+shelf*43+reef*34+surf*72+glint*26
-          blue=blue*light+shelf*24+reef*21+surf*60+glint*19
+          const shelf=unit((coast+.1*a)*3)
+          const reef=unit((coast+.28*b+fleck*.35-.3)*7)*shelf
+          const foam=coast+ripple*.32+details[i]*.32+fleck*.18
+          const surf=unit((foam-.424)*27)+.35*unit(1-Math.abs(foam-.37)*59)
+          const glint=unit((ripple+.5*fleck-.14)*6)
+          const light=1+.19*a+.14*b+.46*ripple+fleck*.15
+          red=red*light+shelf*10+reef*47+surf*137+glint*47
+          green=green*light+shelf*46+reef*29+surf*81+glint*36
+          blue=blue*light+shelf*29+reef*12+surf*66+glint*24
         }
         this.elevation[p]=height
         color[4*p]=red; color[4*p+1]=green; color[4*p+2]=blue
@@ -156,9 +168,9 @@ export class Relief {
           const dx=(z[p+1]-z[p-1])*.5, dy=(z[p+stride]-z[p-stride])*.5
           const shadow=unit(Math.max(z[p-diagonal*5]-h-2.5,z[p-diagonal*16]-h-8)*.24)
           const sun=(.75*dx+.39*dy+.6)/Math.sqrt(1+dx*dx+dy*dy)
-          const light=Math.max(-.71,(sun-.57)*.84-shadow*.37)
-          red*=1+light; green*=1+light*.87; blue*=1+light*.72
-          blue+=Math.max(0,-light)*19
+          const light=Math.max(-.75,(sun-.57)*.9-shadow*.45)
+          red*=1+light; green*=1+light*.87; blue*=1+light*.68
+          blue+=Math.max(0,-light)*23
         }
         for(let row=Math.max(0,Math.min(end+1,sy));row<=Math.min(SIZE-1,sy);row++) {
           const t=row*SIZE+x, k=t*4

@@ -22,21 +22,34 @@ function aroundCity(tile:number,old:LegacyGame,game:Game) {
   old.cities.forEach((city,i)=>{
     const dx=wrap(tile%oldWidth-city.tile%oldWidth+oldWidth/2,oldWidth)-oldWidth/2
     const dy=Math.floor(tile/oldWidth)-Math.floor(city.tile/oldWidth)
-    const gap=dx*dx+dy*dy
-    if(Math.max(Math.abs(dx),Math.abs(dy))>2 || gap>=nearest) return
+    const gap=dx*dx+dy*dy, range=Math.max(Math.abs(dx),Math.abs(dy))
+    if(range>2 || gap>=nearest) return
     const at=game.cities[i].tile
-    const row=Math.floor(at/WIDTH)+dy
+    const homeRow=Math.floor(at/WIDTH), row=homeRow+dy
     if(row<0 || row>=HEIGHT) return
     nearest=gap
-    preferred=row*WIDTH+wrap(at%WIDTH+dx,WIDTH)
+    // Clip the corners of the old square to the same ring on the new grid.
+    const offset=((homeRow&1)-(row&1))/2, halfSpan=range-Math.abs(dy)/2
+    const column=Math.max(offset-halfSpan,Math.min(offset+halfSpan,dx))
+    preferred=row*WIDTH+wrap(at%WIDTH+column,WIDTH)
   })
   return preferred
 }
 
 export function migrateGame(saved:LegacyGame|Game):Game {
-  if(saved.version===2) return saved
+  if(saved.version===2) {
+    if(saved.hex) return saved
+    // All v2 tile IDs stay put. Mark newly visible parts of the outer hex
+    // rings as explored, without triggering contact events on load.
+    const players=saved.players.map((p,owner)=>{
+      const explored=new Set(p.explored)
+      for(const tile of visible(saved,owner)) explored.add(tile)
+      return {...p,explored:[...explored]}
+    })
+    return {...saved,hex:true,players}
+  }
   if(saved.version!==1) throw new Error('Unsupported world version.')
-  const game:Game={...structuredClone(saved),version:2,improvements:{},cities:[]}
+  const game:Game={...structuredClone(saved),version:2,hex:true,improvements:{},cities:[]}
   const moved=new Map<number,number>()
   const used=new Set<number>()
   // A city, road and several units on one old tile must stay together. Distinct

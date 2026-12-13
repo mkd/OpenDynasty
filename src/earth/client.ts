@@ -134,9 +134,11 @@ function manageCity(id:number) {
 }
 function help() {
   modal('From Earth to Mars',`
-    <h3>10,000 BC</h3><p>Choose your civilization. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three tiles away.</p>
-    <h3>Move across Earth</h3><p>Select a unit and a lit neighboring tile. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
-    <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two tiles. Building another improvement replaces the current one. Rest to regain health.</p>
+    <h3>10,000 BC</h3><p>Choose your civilization. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three hexes away.</p>
+    <h3>Move across Earth</h3><p>Select a unit and one of its six neighboring hexes highlighted for movement. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
+    <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
+    <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
+    <p>Hover over a resource to see what it offers. Choose Map style and select Tactical to show resource names. Drag a portrait to see the animated model from any angle.</p>
     <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
     <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
@@ -148,7 +150,7 @@ function menu() {
     ${room?'<p>World <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
     ${canSave()?'<button data-do="save">Save game</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
-    ${room?.view?`<button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} tile grid</button>`:''}
+    ${room?.view?`<button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
     <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
     <button data-do="help">How to play</button>
     <button data-do="mix">Music and sound settings</button>
@@ -343,7 +345,8 @@ async function control(key:string) {
     case 'save':return saveGame()
     case 'saves':return saves()
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
-    case 'inspect':dialog.close();return inspect(v!,s.unit,()=>map?.refresh())
+    case 'mapstyle':
+    case 'inspect':dialog.close();return inspect(v!,s.unit,()=>map?.refresh(),key==='inspect')
     case 'copy':{
       const link=shareLink()
       try {await navigator.clipboard.writeText(link);message('Invitation link copied. Wait for your friends to appear here.')}

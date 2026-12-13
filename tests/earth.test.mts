@@ -84,6 +84,33 @@ test('malformed, foreign, inaccessible and duplicate orders cannot mutate the wo
   assert.deepEqual(issue(reload(waiting),end,1),round(g))
 })
 
+test('a square corner now requires two hex steps, including on an automatic route',()=>{
+  const g=egypt(), settler=unit(g,'settler')
+  const destination=settler.tile+WIDTH+1
+  assert.ok(land(destination))
+  assert.equal(distance(settler.tile,destination),2)
+  assert.throws(()=>issue(g,{type:'move',unit:settler.id,tile:destination}),/out of reach/)
+  const routed=issue(g,{type:'goto',unit:settler.id,tile:destination})
+  const halfway=unit(routed,'settler')
+  assert.ok(neighbors(settler.tile).includes(halfway.tile))
+  assert.ok(neighbors(halfway.tile).includes(destination))
+  assert.equal(halfway.target,destination)
+  const arrived=until(reload(routed),s=>unit(s,'settler').target===null,2)
+  assert.equal(unit(arrived,'settler').tile,destination)
+})
+
+test('sight follows complete hex rings for scouts, regular units and cities',()=>{
+  const g=egypt()
+  for(const kind of ['warrior','explorer'] as const) {
+    const u=unit(g,kind)
+    const view=project({...g,units:[u]},0)
+    assert.deepEqual(new Set(view.visible),new Set(radius(u.tile,kind==='explorer'?4:2)))
+  }
+  const settled=found(g)
+  const view=project({...settled,units:[]},0)
+  assert.deepEqual(new Set(view.visible),new Set(radius(settled.cities[0].tile,3)))
+})
+
 test('a queued route survives reload and a settler cannot both move and found in one opening turn',()=>{
   const g=egypt()
   const settler=unit(g,'settler')
@@ -234,6 +261,8 @@ test('diplomacy requires a response and grants or removes bilateral benefits',()
 test('taking the last city after a clash eliminates its owner and preserves its founding identity',()=>{
   let g=found(createGame(['rome','greece'],0),1)
   const {tile,founder,name}=g.cities[0]
+  // Keep the worker's city unwalled regardless of the travel time to Athens.
+  g=issue(g,{type:'build',city:g.cities[0].id,choice:'research'},1)
   const worker=unit(g,'worker',1), scout=unit(g,'explorer',1), warrior=unit(g,'warrior')
   g=issue(g,{type:'move',unit:scout.id,tile:worker.tile},1)
   g=issue(g,{type:'move',unit:worker.id,tile},1)

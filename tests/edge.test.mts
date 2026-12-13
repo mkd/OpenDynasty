@@ -25,8 +25,8 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string)=>{
-    const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':'720x360'})
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex')=>{
+    const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
     const result=await serve(new Request(base+'/api/'+path,{
@@ -39,7 +39,7 @@ function server() {
     assert.equal(session.status,200)
     assert.equal(session.data.managed,true)
     assert.ok(!JSON.stringify(session.data).includes(name))
-    return (path:string,body?:object)=>call(name,'rooms'+path,body,session.data.user)
+    return (path:string,body?:object,map?:string)=>call(name,'rooms'+path,body,session.data.user,map)
   }
   return {client,call,db}
 }
@@ -61,6 +61,9 @@ test('online worlds bind seats to trusted identities, guard stale writes and sur
   assert.equal(launched.data.view.turn,1)
   assert.equal(launched.data.view.self.civ,'egypt')
   const first={code,revision:launched.data.revision,command:{type:'end'}}
+  const staleMap=await host('/command',first,'720x360')
+  assert.equal(staleMap.status,412)
+  assert.match(staleMap.data.error,/hexagons/)
   const ends=await Promise.all([host('/command',first),host('/command',first)])
   assert.deepEqual(ends.map(x=>x.status).sort(),[200,409])
   const other=await guest('/'+code)

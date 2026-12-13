@@ -11,7 +11,8 @@ import { pathToFileURL } from 'node:url'
 const output = process.argv[2] ?? 'dist-worker'
 if (!['dist', 'dist-worker'].includes(output)) throw new Error('Choose dist or dist-worker.')
 const manifest = '.openai/hosting.json'
-const images = ['public/concepts/living-antiquity.png','public/concepts/quay-architecture.png']
+const images = ['public/concepts/living-antiquity.png',
+  ...['units','cities','nature','resources'].map(name=>'public/art/'+name+'.webp')]
 const sourceFiles = [
   'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
   'LICENSE.md', 'LICENSES/README.md', 'README.md', 'server/edge.mjs',
@@ -22,16 +23,16 @@ const sourceFiles = [
 ]
 const scratch = mkdtempSync(join(tmpdir(), 'earth-build-'))
 try {
-  // Store each PNG once. Serve its range from the matching source archive.
+  // Store each image once. Serve its range from the matching source archive.
   const zip = join(scratch, 'source.zip')
   execFileSync('zip', ['-Xq', zip, ...sourceFiles])
   execFileSync('zip', ['-Xq0', zip, ...images])
   const source = readFileSync(zip)
   const ranges = Object.fromEntries(images.map(file => {
-    const png = readFileSync(file)
-    const start = source.indexOf(png)
+    const image = readFileSync(file)
+    const start = source.indexOf(image)
     if (start < 0) throw new Error('Artwork missing from source archive')
-    return [file.slice('public'.length), [start,start+png.length]]
+    return [file.slice('public'.length), [start,start+image.length]]
   }))
   const browser = await build({configFile:false, publicDir:false, logLevel:'warn', build:{write:false}})
   const pages = {}
@@ -64,7 +65,7 @@ try {
     const response=await worker.fetch(new Request('https://example.test'+path),{})
     if(response.status!==200) throw new Error('Missing '+path)
     const bytes=Buffer.from(await response.arrayBuffer())
-    if(!bytes.length || (path=== '/source.zip' && !bytes.equals(source)) || (path.endsWith('.png') && !bytes.equals(readFileSync('public'+path))))
+    if(!bytes.length || (path=== '/source.zip' && !bytes.equals(source)) || (Object.hasOwn(ranges,path) && !bytes.equals(readFileSync('public'+path))))
       throw new Error('Invalid asset at '+path)
   }
   console.log('Verified Worker, browser files, artwork and corresponding source in '+destination)

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original, editable terrain artwork (CC BY-SA 4.0). Chunks are presentation only.
-import { terrain } from './geography.ts'
+import { HEIGHT, hexAt, hexCenter, terrain } from './geography.ts'
 import { channels, river } from './channels.ts'
-import { CHUNK, GRAIN, SIZE, TEXTURE_TILES, Relief, index, random } from './relief.ts'
-import { grove, sway, type Plant } from './woodland.ts'
+import { CHUNK, GRAIN, SIZE, TEXTURE_TILES, Relief, index, random, surfaceNoise } from './relief.ts'
+import { clearGrove, grove, sway, type Plant } from './woodland.ts'
 
 export { CHUNK, mapColor, index } from './relief.ts'
 export type Brush = CanvasRenderingContext2D
@@ -23,28 +23,35 @@ export function polygon(c:Brush, color:string,...points:number[]) {
   c.fill()
 }
 
-// Merge neighbouring wet pixels into horizontal spans. This stencil follows
-// the projected coastline, including headlands and small islands.
+// Merge neighbouring wet pixels into horizontal spans. A second set of short
+// spans at different depths carries the wash running up the beaches.
 function seaMask(depth:Uint8Array) {
   if(depth.every(value=>value===0)) {
     const sea=new Path2D()
     sea.rect(0,0,SIZE,SIZE)
-    return sea
+    return {sea}
   }
   let path:Path2D|undefined
+  const surf:Path2D[]=[]
   for(let y=0;y<SIZE;y+=2) {
-    let run=-1
+    let run=-1, wash=-1, band=-1
     for(let x=0;x<=SIZE;x+=2) {
-      const sea=x<SIZE && depth[y*SIZE+x]<179
+      const d=x<SIZE?depth[y*SIZE+x]:255
+      const sea=d<179
       if(sea && run<0) run=x
       if(!sea && run>=0) {
         path ??= new Path2D()
         path.rect(run,y,x-run,2)
         run=-1
       }
+      const next=sea && d>99 && d!==134 ? Math.floor((d-100)/16) : -1
+      if(next!==band) {
+        if(band>=0) (surf[band]??=new Path2D()).rect(wash,y,x-wash,2)
+        band=next; wash=x
+      }
     }
   }
-  return path
+  return {sea:path, surf, depth:path?depth:undefined}
 }
 
 // Deep ocean is periodic. Reuse its four possible textures whenever the
@@ -56,7 +63,30 @@ function oceanKey(left:number,top:number) {
   return (top%TEXTURE_TILES)*TEXTURE_TILES+left%TEXTURE_TILES
 }
 
-const repeat=GRAIN*2
+// Keep one native-resolution grain layer for all close-up ground. The small
+// relief differences face the same sun as the broad hills. Sparse longer
+// flecks catch a warmer light through blades of grass and broken scree.
+function grainLayer() {
+  const {details,period}=surfaceNoise(), rand=random(81329)
+  const tile=document.createElement('canvas')
+  tile.width=tile.height=period
+  const c=tile.getContext('2d')!, texture=c.createImageData(period,period)
+  const pixels=texture.data
+  for(let y=0;y<period;y++) for(let x=0;x<period;x++) {
+    const p=y*period+x, sunward=((y+period-2)%period)*period+(x+period-1)%period
+    const blade=rand()-.5
+    const grain=128+blade*45+(details[p]-details[sunward])*194
+    const light=blade>.44 ? 36 : 0
+    pixels[4*p]=grain+3+light
+    pixels[4*p+1]=grain+light*.81
+    pixels[4*p+2]=grain-3+light*.49
+    pixels[4*p+3]=255
+  }
+  c.putImageData(texture,0,0)
+  return tile
+}
+
+const repeat=GRAIN*4
 // A pair of independently drifting, tileable swells. Narrow bands of reflected
 // light sit on their crests. The troughs absorb a little sky light.
 function swell(c:Brush) {
@@ -64,7 +94,7 @@ function swell(c:Brush) {
   tile.width=tile.height=repeat
   const ctx=tile.getContext('2d')!, data=ctx.createImageData(repeat,repeat)
   const field=new Float32Array(repeat*repeat)
-  for(const size of [4,2,1]) {
+  for(const size of [8,4,2,1]) {
     const cols=repeat/(size*5), rows=repeat/size
     const noise=Float32Array.from({length:cols*rows},()=>rand()-.5)
     for(let y=0;y<repeat;y++) for(let x=0;x<repeat;x++) {
@@ -76,19 +106,38 @@ function swell(c:Brush) {
   }
   for(let i=0;i<field.length;i++) {
     const slope=field[i]-field[(i+repeat)%field.length], crest=slope>0
-    data.data[i*4]=crest?251:6; data.data[i*4+1]=crest?244:41; data.data[i*4+2]=crest?222:58
-    data.data[i*4+3]=crest?Math.max(0,slope-.13)**2*115:-slope*162
+    data.data[i*4]=crest?255:6; data.data[i*4+1]=crest?241:32; data.data[i*4+2]=crest?212:49
+    data.data[i*4+3]=crest?Math.max(0,slope-.14)**2*143:-slope*160
   }
   ctx.putImageData(data,0,0)
   return c.createPattern(tile,'repeat')!
 }
 
-type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, boughs:Plant[] }
+type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, surf?:Path2D[], depth?:Uint8Array, boughs:Plant[] }
 export class Landscape {
   private cache=new Map<number,Patch>()
   private ocean=new Map<number,Patch>()
   private relief=new Relief()
   private waves?:CanvasPattern
+  private ground?:HTMLCanvasElement
+  private grain?:HTMLCanvasElement
+
+  clear() {
+    this.cache.clear()
+    clearGrove()
+  }
+
+  // Query the actual projected shoreline for swimming wildlife, even where an
+  // odd-row centre lies directly on a chunk seam or the international date line.
+  hasWater(tile:number,fx:number,fy:number) {
+    const center=hexCenter(tile)
+    const x=Math.floor((center.x+fx)*GRAIN), y=Math.floor((center.y+fy)*GRAIN)
+    if(y<0 || y>=HEIGHT*GRAIN) return false
+    const left=Math.floor(x/SIZE), top=Math.floor(y/SIZE)
+    const layer=this.cache.get(index(left*CHUNK,top*CHUNK))
+    if(!layer?.sea) return false
+    return !layer.depth || layer.depth[(y-top*SIZE)*SIZE+x-left*SIZE]<179
+  }
 
   chunk(left:number,top:number) {
     const key=index(left,top)
@@ -102,46 +151,81 @@ export class Landscape {
     let layer=this.ocean.get(offshore)
     if(!layer) {
       const canvas=document.createElement('canvas')
-      canvas.width=canvas.height=SIZE
+      // Rasterise the elevation field once. Trees and rocks are composited
+      // at twice this resolution so silhouettes stay sharp at close zoom.
+      const scale=offshore>=0?1:2
+      canvas.width=canvas.height=SIZE*scale
       const c=canvas.getContext('2d',{alpha:false})!
       const surface=c.createImageData(SIZE,SIZE)
       const depth=this.relief.paint(surface.data,left,top)
       channels(surface.data,depth,left,top)
-      c.putImageData(surface,0,0)
-      const boughs=grove(c,this.relief,left,top,river)
-      layer={canvas,sea:seaMask(depth),boughs}
+      const water=seaMask(depth)
+      if(scale===1) c.putImageData(surface,0,0)
+      else {
+        if(!this.ground) {
+          this.ground=document.createElement('canvas')
+          this.ground.width=this.ground.height=SIZE
+        }
+        this.ground.getContext('2d',{alpha:false})!.putImageData(surface,0,0)
+        c.scale(scale,scale)
+        c.drawImage(this.ground,0,0)
+        if(!water.sea || water.depth) {
+          c.save()
+          if(water.sea) {
+            const land=new Path2D(water.sea)
+            land.rect(0,0,SIZE,SIZE)
+            c.clip(land,'evenodd')
+          }
+          c.globalCompositeOperation='overlay'
+          c.globalAlpha=.46
+          this.grain ??= grainLayer()
+          c.drawImage(this.grain,0,0,SIZE,SIZE)
+          c.restore()
+        }
+      }
+      const boughs=offshore>=0 ? [] : grove(c,this.relief,left,top,river,depth)
+      layer={canvas,...water,boughs}
       if(offshore>=0) this.ocean.set(offshore,layer)
     }
     this.cache.set(key,layer)
-    if(this.cache.size>56) this.cache.delete(this.cache.keys().next().value!)
+    if(this.cache.size>48) this.cache.delete(this.cache.keys().next().value!)
     return layer.canvas
   }
 
   animate(c:Brush,t:number,left:number,top:number,w:number,h:number,width:number,height:number,
     visible:ReadonlySet<number>,cities?:ReadonlySet<number>) {
     const sun=width*.23+Math.sin(t*.00011)*width*.06
-    const glow=c.createLinearGradient(sun-width*.16,0,sun+width*.16,height*.04)
+    const glow=c.createLinearGradient(sun-width*.19,0,sun+width*.19,height*.04)
     glow.addColorStop(0,'#ffdea000')
-    glow.addColorStop(.5,'#ffdda146')
+    glow.addColorStop(.35,'#ffd79820')
+    glow.addColorStop(.5,'#ffc98045')
+    glow.addColorStop(.65,'#ffd79820')
     glow.addColorStop(1,'#ffdea000')
     for(let row=CHUNK*Math.floor(top/CHUNK);row<top+height/h;row+=CHUNK) {
       for(let col=CHUNK*Math.floor(left/CHUNK);col<left+width/w;col+=CHUNK) {
         const layer=this.cache.get(index(col,row))
-        if(!layer) continue
-        const cells=new Path2D()
-        let lit=false
-        for(let y=0;y<CHUNK;y++) for(let x=0;x<CHUNK;x++) {
-          const id=index(col+x,row+y)
-          if(cities?.has(id) || (!layer.sea && !visible.has(id))) continue
-          cells.rect(x*GRAIN,y*GRAIN,GRAIN,GRAIN)
-          lit=true
-        }
-        if(!lit) continue
+        if(!layer || !layer.sea && !layer.boughs.length) continue
         const sx=(col-left)*w, sy=(row-top)*h
         c.save()
         c.translate(sx,sy)
         c.scale(w/GRAIN,h/GRAIN)
-        c.clip(cells)
+        if(cities?.size) {
+          // Exclude the full hex footprint of towns crossing chunk seams.
+          const cells=new Path2D()
+          cells.rect(-SIZE,-SIZE,3*SIZE,3*SIZE)
+          for(let y=-1;y<=CHUNK;y++) for(let x=-1;x<=CHUNK;x++) {
+            if(row+y<0||row+y>=HEIGHT||!cities.has(index(col+x,row+y))) continue
+            const cx=(x+.5+.5*((row+y)&1))*GRAIN, cy=(y+.5)*GRAIN
+            cells.moveTo(cx,cy-GRAIN*2/3)
+            cells.lineTo(cx+GRAIN*.5,cy-GRAIN/3)
+            cells.lineTo(cx+GRAIN*.5,cy+GRAIN/3)
+            cells.lineTo(cx,cy+GRAIN*2/3)
+            cells.lineTo(cx-GRAIN*.5,cy+GRAIN/3)
+            cells.lineTo(cx-GRAIN*.5,cy-GRAIN/3)
+            cells.closePath()
+          }
+          c.clip(cells,'evenodd')
+        }
         if(layer.sea) {
           c.save()
           c.clip(layer.sea)
@@ -149,11 +233,20 @@ export class Landscape {
           c.fillStyle=this.waves
           for(const direction of [1,-1]) {
             c.save()
-            const u=(t*.005*direction-col*GRAIN)%repeat, v=(t*.0025-row*GRAIN)%repeat
+            const u=(t*.005*direction-col*GRAIN)%repeat
+            const v=(t*(direction===1?.003:-.0017)-row*GRAIN)%repeat
             c.globalAlpha=direction===1 ? .79 : .46
             c.translate(u,v)
             c.fillRect(-u,-v,SIZE,SIZE)
             c.restore()
+          }
+          if(layer.surf?.length) {
+            c.fillStyle='#fffae8'
+            layer.surf.forEach((band,i)=>{
+              c.globalAlpha=.16*Math.max(0,Math.sin(t*.0018-i*.8))**2
+              c.fill(band)
+            })
+            c.globalAlpha=1
           }
           // Keep the sun's reflection in screen space as the camera moves.
           c.scale(GRAIN/w,GRAIN/h)
@@ -168,14 +261,16 @@ export class Landscape {
             const pulse=Math.sin(t*.003+u*5+v*32)
             if(pulse<.55) continue
             const brightness=Math.max(0,1-Math.abs(x-sun+y*.04)/(width*.12))
-            c.globalAlpha=(pulse-.55)*(.42+brightness*1.65)
-            c.fillRect(x+Math.cos(t*.002+v*16)*w*.024,y,1+length*w*.055,.65+brightness)
+            c.globalAlpha=(pulse-.55)*(.31+brightness*1.88)
+            const drift=Math.cos(t*.002+v*16)*w*.024
+            c.fillRect(x+drift,y,1+length*w*.055,.65+brightness)
+            if(brightness>.33) c.fillRect(x+drift+w*.022,y+2,1+length*w*.026,.75)
           }
           c.restore()
         }
         for(const plant of layer.boughs) {
-          const x=col+Math.floor(plant.x/GRAIN), y=row+Math.floor(plant.y/GRAIN)
-          if(visible.has(index(x,y))) sway(c,plant,t)
+          const id=hexAt(col+plant.x/GRAIN,row+plant.y/GRAIN)
+          if(visible.has(id) && !cities?.has(id)) sway(c,plant,t)
         }
         c.restore()
       }

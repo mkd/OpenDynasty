@@ -7,10 +7,12 @@ export function writePref(key:string,value:string) {
   try {localStorage.setItem('od.'+key,value)} catch { /* private browsing */ }
 }
 export const formations=['vanguard','company','column'] as const
+export const displays=['cinematic','sculpted','tactical'] as const
 const choice=readPref('formation')
 export const prefs={
   formation:formations.find(id=>id===choice)??'vanguard',
-  grid:readPref('grid')==='true',
+  grid:readPref('grid')!=='false',
+  display:displays.find(id=>id===readPref('display'))??'cinematic',
   music:Math.min(1,Math.max(0,Number(readPref('music')??.75))),
   effects:Math.min(1,Math.max(0,Number(readPref('effects')??.8))),
 }

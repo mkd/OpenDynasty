@@ -2,7 +2,7 @@
 import { strict as assert } from 'node:assert'
 import { test } from 'node:test'
 import { channels } from '../src/earth/channels.ts'
-import { WIDTH, HEIGHT, coord } from '../src/earth/geography.ts'
+import { WIDTH, HEIGHT, coord, hexCenter, terrain } from '../src/earth/geography.ts'
 import { CHUNK, GRAIN, SIZE, Relief } from '../src/earth/relief.ts'
 
 const relief=new Relief()
@@ -38,4 +38,28 @@ test('relief and river banks match across chunk edges near Kyoto',()=>{
   assert.ok(water.some((d,i)=>d<179 && previous[i]===255))
   compare(x-4,y-2,4,0)
   compare(x-2,y-4,0,4)
+  compare(x-3,y-3,3,3)
+})
+
+test('projected coasts preserve land and sea at even and odd hex centres',()=>{
+  const rgba=new Uint8ClampedArray(SIZE*SIZE*4)
+  const coverage=new Set<string>()
+  for(const [lon,lat] of [[135.7,35],[31.2,30],[11,44],[167,-38],[-155,19],[122,14],[175,-18]]) {
+    const tile=coord(lon,lat), x=tile%WIDTH-2, y=Math.floor(tile/WIDTH)-2
+    // Sample before rivers, which may legitimately run through a dry centre.
+    const depth=relief.paint(rgba,x,y)
+    for(let row=y;row<y+CHUNK;row++) for(let col=x;col<x+CHUNK-1;col++) {
+      const id=row*WIDTH+col, centre=hexCenter(id)
+      const p=(centre.y-y)*GRAIN*SIZE+(centre.x-x)*GRAIN
+      const sea=terrain[id]==='coast'||terrain[id]==='ocean'
+      coverage.add((row&1)+'/'+sea)
+      assert.equal(depth[p]<179,sea,'Unexpected coastline at tile '+id)
+    }
+  }
+  assert.equal(coverage.size,4)
+})
+
+test('odd-row projection agrees across the date line and polar water',()=>{
+  compare(WIDTH-3,39,3,1)
+  compare(0,HEIGHT-CHUNK-3,0,3)
 })

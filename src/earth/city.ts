@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './city.css'
-import { civs, production, year, YEARS_PER_TURN, type Style } from './content.ts'
+import { cityIndex, cityTier } from './atlas.ts'
+import { civs, production, year, YEARS_PER_TURN } from './content.ts'
+import { neighbors, terrain } from './geography.ts'
 import { icon } from './icons.ts'
+import { district } from './resourceui.ts'
 import { buildError, cityIncome, currentBuild, governor, growth } from './rules.ts'
 import type { City, Command, View, Yield } from './types.ts'
 
@@ -31,8 +34,8 @@ const capacity = (v:View)=>v.self.techs.includes('biology')?20:12
 function growthTime(c:City,y:Yield) {
   return Math.max(1,Math.ceil((growth(c)-c.food)/y.food))
 }
-// Estimate the alternatives in one pass. Population growth can change the number
-// of worked mines and farms. External changes like future discoveries are unknown.
+// Estimate the alternatives in one pass. Population growth can change which
+// resources and improvements are worked. Future discoveries are unknown.
 function forecast(v:View,c:City) {
   const future={...c}, eta:Record<string,number>={}
   const cap=capacity(v)
@@ -55,49 +58,12 @@ function forecast(v:View,c:City) {
   return eta
 }
 
-// Merchant Quay studies cover stone, tile and timber. These two original skyline
-// studies sit over the same valley light, keeping the founder's style on conquest.
-// Artwork CC BY-SA 4.0.
-function skyline(style:Style) {
-  if(style!=='step' && style!=='adobe') return ''
-  const row = (n:number,draw:(i:number)=>string)=>Array.from({length:n},(_,i)=>draw(i)).join('')
-  const stairs = row(7,i=>{
-    const w=65-i*7
-    return `<g transform="translate(0 ${-i*11})">
-      <path d="M-${w} 0l6 -11h${w*2-12}l6 11" fill="#c98e4c"/>
-      <path d="M${w} 0l-6 -11 29 -6 8 10Z" fill="#774535"/>
-      <path d="M-${w-4} -10H${w-4}l28 -6" stroke="#f8d08c" stroke-width="2" fill="none"/>
-      <path d="M-${w} -7H${w}" stroke="#995632" stroke-width="3"/>
-    </g>`
-  })
-  const temple = `${stairs}
-    <path d="M-19 -77v-21h38v21z" fill="#f3bc75"/><path d="M19 -77v-21l14 -4v22Z" fill="#714331"/>
-    <path d="M-23 -93v-7h46v7z" fill="#a64b34"/><path d="M-24 -100h47l13 -4" stroke="#ffdb9c" stroke-width="3"/>
-    <path d="M-5 -77v-13h10v13M9 -81v-9h5v9M-14 -81v-9h5v9" fill="#3c2920"/>
-    <path d="M-21 0l13 -77H8L21 0" fill="#714331" stroke="#ffda91" stroke-width="4"/>
-    ${row(20,i=>`<path d="M-${18-i/2} -${i*3.8}h${36-i}" stroke="#d69452" stroke-width="1.7"/>`)}`
-  const pylon = `<path d="M-60 0l6 -63h108l6 63Z" fill="#ebb573"/>
-    <path d="M60 0l-6 -63 19 -8 7 63Z" fill="#784337"/>
-    <path d="M-55 -56H55L74 -64M-56 -48H56" fill="none" stroke="#9c5535" stroke-width="4"/>
-    <path d="M-58 -64H58l18 -8" fill="none" stroke="#ffdf97" stroke-width="4"/>
-    <path d="M-10 0v-48h20V0" fill="#512e26" stroke="#edcd93" stroke-width="4"/>
-    ${[-46,-27,27,46].map(x=>`<path d="M${x} -40v30" stroke="#af6c40" stroke-width="5"/>`).join('')}
-    ${[-23,23].map(x=>`<g transform="translate(${x})"><path d="M-6 0l3 -93 3 -8 3 8L6 0" fill="#ffe1a0"/>
-      <path d="M0 -101l3 8L6 0H0" fill="#915235"/></g>`).join('')}`
-  return `<svg class="cs-skyline" viewBox="0 0 250 155" aria-hidden="true">
-    <g transform="translate(125 132)">${style==='step'?temple:pylon}</g>
-    ${row(15,i=>`<g transform="translate(${i*18-6} ${115+(i*19)%28})">
-      <path d="M0 0h19v41H0" fill="#c78e54"/><path d="M19 0l10 -4v45H19" fill="#703c30"/>
-      <path d="M0 0l10 -4h19L19 0" fill="#ffda94"/><path d="M4 5v6m8 -6v6" stroke="#5d3128" stroke-width="3"/>
-    </g>`)}
-  </svg>`
-}
-
 function cityPortrait(v:View,c:City) {
   const founder=civs[v.players[c.founder].civ]
   const y=v.yields[c.id]
-  return `<div class="cs-portrait cs-${founder.style}">
-      ${skyline(founder.style)}
+  const coastal=neighbors(c.tile).some(tile=>terrain[tile]==='coast')
+  return `<div class="cs-portrait cs-${founder.style}${coastal?' cs-coast':''}">
+      <div class="cs-skyline" aria-hidden="true" style="background-position:${cityIndex(founder.style)*25}% ${cityTier(c)*50}%"></div>
       <div class="cs-origin"><span>Founded ${year(c.founded)}</span><strong>${founder.name}</strong></div>
     </div>
     <div class="cs-yields" aria-label="City income per turn">
@@ -186,7 +152,8 @@ function render(reset=false) {
   const cities=owned(v), index=cities.findIndex(c=>c.id===id), c=cities[index]
   if(!c) return closeCity()
   const eta=forecast(v,c)
-  const focus=sheet.querySelector<HTMLElement>(':focus')?.dataset.cityUi
+  const focus=sheet.querySelector<HTMLElement>(':focus')
+  const expanded=!reset && sheet.querySelector<HTMLDetailsElement>('.district')?.open
   const positions=new Map<string,number>()
   if(!reset) for(const node of sheet.querySelectorAll<HTMLElement>('.cs-body,.cs-ledger,.cs-orders')) {
     positions.set(node.className,node.scrollTop)
@@ -204,6 +171,7 @@ function render(reset=false) {
     <div class="cs-body">
       <div class="cs-ledger">
         ${cityPortrait(v,c)}
+        ${district(v,c,expanded)}
         ${population(v,c)}
         ${construction(v,c,eta)}
         ${c.buildings.length?`<div class="cs-built"><span class="kicker">Built</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
@@ -212,8 +180,9 @@ function render(reset=false) {
     </div>`
   sheet.querySelector('#city-name')!.textContent=c.name
   for(const [name,top] of positions) sheet.querySelector<HTMLElement>('.'+name)!.scrollTop=top
-  if(focus) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
-    .find(button=>button.dataset.cityUi===focus)?.focus({preventScroll:true})
+  if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
+    .find(button=>button.dataset.cityUi===focus.dataset.cityUi)?.focus({preventScroll:true})
+  else if(focus?.tagName==='SUMMARY') sheet.querySelector<HTMLElement>('.district summary')?.focus({preventScroll:true})
 }
 function interact(event:MouseEvent) {
   if(!session||!sheet || !(event.target instanceof Element)) return

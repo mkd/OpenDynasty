@@ -38,3 +38,4 @@
 !deploy/subpath/*.yaml
 !deploy/subpath/*.sh
 !deploy/subpath/*.command
+!public/art/*.webp

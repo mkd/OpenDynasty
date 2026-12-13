@@ -33,7 +33,7 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body, map = '720x360') {
+  function request(path: string, session?: Session, body?: Body, map = '720x360-hex') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -70,6 +70,9 @@ test('private rooms enforce guest identity, membership, seat limits and host-onl
   assert.equal((await request('rooms')).status, 401)
   assert.equal((await request('rooms/' + code, b)).status, 404)
   assert.equal((await request('rooms/' + code, a, undefined, '180x90')).status, 412)
+  const staleMap=await request('rooms/' + code, a, undefined, '720x360')
+  assert.equal(staleMap.status, 412)
+  assert.match((await staleMap.json()).error, /hexagons/)
   assert.equal((await request('rooms/start', a, {code, revision}, '')).status, 412)
   assert.equal((await request('rooms/' + code, { ...a, user: b.user })).status, 409)
   assert.equal((await request('rooms', { ...b, user: '' }, { civ: 'rome', bots: 1 })).status, 400)

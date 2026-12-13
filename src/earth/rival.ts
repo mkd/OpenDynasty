@@ -5,6 +5,7 @@ import { distance, neighbors, land, rivers, terrain } from './geography.ts'
 import { improve, march, order, stepToward } from './orders.ts'
 import { availableMoves, buildError, improveError, radius, siteError } from './rules.ts'
 import { exploredTiles, project } from './state.ts'
+import { resourceAt, resources } from './resources.ts'
 import type { Game, Improvement, Unit, View } from './types.ts'
 
 const streams=new Set(rivers)
@@ -15,12 +16,24 @@ function betterSite(view:View,u:Unit) {
   let best=-1,score=-Infinity
   const homes=view.cities.filter(c=>c.owner===u.owner)
   const open=radius(u.tile,8)
+  const known=exploredTiles(view.self)
   for(const t of open) {
     if(siteError(t,view.cities)) continue
     const d=distance(t,u.tile)
     const gap=Math.min(...homes.map(c=>distance(t,c.tile)))
-    const value=3*Number(streams.has(t))+2*Number(['grass','plains','hills'].includes(terrain[t]))+
-      neighbors(t).filter(land).length*.25-d*.95-Math.max(0,gap-5)
+    // Unknown deposits cannot influence a site choice. Give partial credit
+    // for future technologies and cap the value of a crowded district.
+    let bonus=0
+    const adjacent=neighbors(t)
+    for(const i of [t,...adjacent]) {
+      const id=known.has(i)&&resourceAt(i)
+      if(!id) continue
+      const r=resources[id]
+      const ready=!r.requires||view.self.techs.includes(r.requires)
+      bonus+=(r.food+r.production+.55*r.gold+.45*r.defense)*(ready?1:.45)
+    }
+    const value=Math.min(bonus,3)+3*Number(streams.has(t))+2*Number(['grass','plains','hills'].includes(terrain[t]))+
+      adjacent.filter(land).length*.25-d*.95-Math.max(0,gap-5)
     if(value>score) {score=value;best=t}
   }
   return best

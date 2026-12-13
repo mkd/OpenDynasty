@@ -24,18 +24,20 @@ dialog.city-sheet {
 .cs-ledger,.cs-orders { overflow:auto; min-width:0; }
 .cs-ledger { background:linear-gradient(145deg,#193c40,#0e2830); border-right:var(--line); }
 .cs-portrait {
-  position:relative; isolation:isolate; overflow:hidden; height:clamp(125px,21dvh,177px);
-  background:url('/concepts/living-antiquity.png') left 58% / 140% auto;
+  position:relative; isolation:isolate; overflow:hidden; height:clamp(115px,19dvh,160px);
+  background:url('/concepts/living-antiquity.png') left 15% / 143% auto;
 }
-.cs-portrait.cs-stone,.cs-portrait.cs-timber,.cs-portrait.cs-tile {
-  background-image:url('/concepts/quay-architecture.png'),url('/concepts/living-antiquity.png');
-  background-size:307% auto,cover; background-position:var(--cs-position) 34%,center; background-repeat:no-repeat;
+.cs-coast { background-position:left 76%; background-size:161% auto; }
+.cs-portrait:before { content:''; position:absolute; inset:0; background:var(--cs-light,transparent); mix-blend-mode:color; }
+.cs-adobe { --cs-light:#d8813461; }
+.cs-timber { --cs-light:#7caeca4a; }
+.cs-step { --cs-light:#31835a4d; }
+.cs-skyline {
+  position:absolute; height:134%; aspect-ratio:1; top:1%; right:4%;
+  background:url('/art/cities.webp') no-repeat; background-size:500% 300%;
+  filter:drop-shadow(3px 4px 5px #36150a88);
+  mask-image:linear-gradient(transparent,#000 4%);
 }
-.cs-stone { --cs-position:1%; }
-.cs-timber { --cs-position:50%; }
-.cs-tile { --cs-position:99%; }
-.cs-skyline { position:absolute; height:100%; bottom:0; right:0; filter:drop-shadow(3px 4px 4px #391c2170); }
-.cs-adobe:before { content:''; position:absolute; inset:0; background:#b46f2755; mix-blend-mode:color; }
 .cs-portrait:after {
   content:''; position:absolute; inset:0;
   background:linear-gradient(0deg,#0d252b 0%,#0a1e265e 35%,transparent 75%),linear-gradient(70deg,#081b23b0,transparent 58%);
@@ -43,7 +45,7 @@ dialog.city-sheet {
 .cs-origin { position:absolute; z-index:1; bottom:11px; left:22px; text-shadow:0 2px 6px #000; }
 .cs-origin span { font-size:12px; color:#ffe7bb; }
 .cs-origin strong { display:block; font:26px/1.1 var(--serif); }
-.cs-yields { display:grid; grid-template-columns:repeat(5,1fr); background:#0d252b; border-bottom:var(--line); padding:12px 7px; }
+.cs-yields { display:grid; grid-template-columns:repeat(5,1fr); background:#0d252b; border-bottom:var(--line); padding:8px 7px; }
 .cs-yields div { display:grid; justify-items:center; gap:2px; }
 .cs-yields div+div { border-left:var(--line); }
 .cs-yields b { display:flex; align-items:center; gap:5px; font-size:16px; }
@@ -51,7 +53,12 @@ dialog.city-sheet {
 .cs-yields div:first-child svg { color:var(--mint); }
 .cs-yields div:nth-child(3) svg { color:#8cc9ea; }
 .cs-yields div:last-child svg { color:#deb4dd; }
-.cs-panel { padding:18px 22px; border-bottom:var(--line); }
+.cs-ledger .district,.cs-ledger .resource-empty {
+  padding-inline:22px; border-top:0; border-bottom:var(--line); background:#0d252b99;
+}
+.cs-ledger .resource-art { width:32px; height:32px; }
+.cs-ledger .resource-empty { padding-block:10px; }
+.cs-panel { padding:14px 22px; border-bottom:var(--line); }
 .cs-line { justify-content:space-between; }
 .cs-population { --cs-accent:var(--mint); }
 .cs-production { --cs-accent:var(--gold); }
@@ -112,6 +119,7 @@ dialog.city-sheet {
   .cs-yields { padding:9px 0; }
   .cs-yields small { font-size:11px; }
   .cs-panel { padding:14px 16px; }
+  .cs-ledger .district,.cs-ledger .resource-empty { padding-inline:16px; }
   .cs-panel h3 { font-size:21px; }
   .cs-intro { padding:16px 16px 0; }
   .cs-modes button { gap:6px; padding:8px; }

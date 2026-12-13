@@ -24,3 +24,18 @@ The selection screen uses Living Antiquity as a backdrop. The globe projects the
 The provisional city silhouettes follow the founder across conquests. Colors and labels track the current owner. The Merchant Quay image remains a reference for future port artwork. Each family still requires comparison of three options before production.
 
 Original visual and musical material is credited to OpenDynasty contributors under CC BY-SA 4.0 where applicable. Code is AGPL-3.0-only.
+
+## 0.5 map studies
+
+The four transparent [WebP sheets](../public/art) are original OpenAI image generation studies made on 13 December 2026 for OpenDynasty. They are credited under the same terms as the concepts above. WebP exports use quality 93 and alpha quality 95. The game loads them locally. Each sheet is the editable raster source in this release. They have no layered originals or hidden 3D geometry. The [atlas](../src/earth/atlas.ts) records the source rectangles and ground anchors.
+
+| Sheet | Subjects, left to right and top to bottom |
+| --- | --- |
+| units.webp | Settler, warrior, explorer, worker, knight, camel rider, coastal boat, seagoing ship and caravan |
+| cities.webp | Stone, tile, adobe, timber and stepped architecture. Rows show small, developed and walled settlements |
+| nature.webp | Oak, pine, autumn crown, cypresses, palms, outcrop, snowy summit, rocky peak and mesa |
+| resources.webp | Fish, fruit, cattle, deer, stone, iron, copper, gold and horses |
+
+The map camera stays at a fixed angle. Cinematic and Tactical use static [illustrations](../src/earth/figures.ts) at rest. Sculpted uses the procedural meshes continuously. Moving and rotating figures always use the mesh renderer, so some costumes, vehicles and poses differ between the close portrait and its animated counterpart. Fish on the map are independently drawn [animated schools](../src/earth/shoals.ts). The water mask keeps them off the beach. The still fish illustration is used in the interface.
+
+Open **Map style** to compare presentations. Formation count is an independent setting. All of these assets remain studies pending separate comparisons for each family.

@@ -22,7 +22,7 @@ test('Earth uses half-degree north-up cells, east-west wrapping and bounded pole
     const {lon,lat} = coordinates(i)
     assert.equal(coord(lon,lat),i)
     const n = neighbors(i)
-    assert.equal(new Set(n).size, i < WIDTH || i >= terrain.length-WIDTH ? 5 : 8)
+    assert.equal(new Set(n).size, i < WIDTH || i >= terrain.length-WIDTH ? 4 : 6)
     for (const j of n) {
       assert.equal(distance(i,j), 1)
       assert.ok(j>=0 && j<terrain.length)

@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {artPath,cityIndex,cityTier,resourceIndex} from '../src/earth/atlas.ts'
+import {civs} from '../src/earth/content.ts'
+import {resources} from '../src/earth/resources.ts'
+import {resourceArt} from '../src/earth/resourceart.ts'
+
+test('the browser can address all four transparent sheets under a subpath',()=>{
+  for(const name of ['nature','cities','units','resources'] as const) {
+    const url=new URL(artPath(name),'https://example.org/opendynasty/')
+    assert.equal(url.pathname,'/opendynasty/art/'+name+'.webp')
+    const data=readFileSync(new URL('../public/'+artPath(name),import.meta.url))
+    assert.equal(data.toString('ascii',8,16),'WEBPVP8X')
+    assert.ok(data[20]&0x10,'alpha channel')
+    const width=data.readUIntLE(24,3)+1,height=data.readUIntLE(27,3)+1
+    assert.deepEqual([width,height],name==='cities'?[1619,971]:[1254,1254])
+  }
+})
+
+test('resources and regional city styles use distinct valid artwork',()=>{
+  const keys=Object.keys(resources)
+  assert.deepEqual(keys.map(resourceIndex).sort(),[0,1,2,3,4,5,6,7,8])
+  assert.equal(new Set(keys.map(k=>resourceArt(k as keyof typeof resources))).size,9)
+  assert.deepEqual([...new Set(Object.values(civs).map(c=>cityIndex(c.style)))].sort(),[0,1,2,3,4])
+  assert.equal(cityTier({population:1,buildings:[]}),0)
+  assert.equal(cityTier({population:4,buildings:[]}),1)
+  assert.equal(cityTier({population:1,buildings:['walls']}),2)
+})

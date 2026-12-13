@@ -3,7 +3,9 @@ import { civs, eras, governments, nextTech, production, projects, religions, tec
 import { terrain, rivers, coordinates } from './geography.ts'
 import { icon } from './icons.ts'
 import { growthLabel } from './pieces.ts'
-import { cost, currentBuild, growth, improveError, movement, siteError, strength } from './rules.ts'
+import { resourceAt, resources as deposits } from './resources.ts'
+import { district, hexResource } from './resourceui.ts'
+import { cityDefense, cost, currentBuild, growth, improveError, movement, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { City, Command, Unit, View, Yield } from './types.ts'
 
@@ -47,6 +49,7 @@ export function summary(v:View) {
   const list=citiesOf(v)
   return `<p>Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.</p>
     ${list.map(c=>`<div class="between line"><b>${c.name}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>Found a city to begin earning resources.</p>'}
+    <p>Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.</p>
     <p>Alliances add 10% science and 2 gold per partner. Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
 }
 export function council(v:View,s:Selection,actions:Command[]) {
@@ -107,20 +110,28 @@ export function council(v:View,s:Selection,actions:Command[]) {
       '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+year(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${b?.name??'Research'}</b><small>${c.building==='governor'?'Governor':'Your order'}</small></div>
       ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+(target==='settler'&&c.population===1?'Needs 2 population':Math.max(1,Math.ceil((b.cost-c.production)/y.production))+' turns')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
-      `<button data-city="${c.id}" class="gold">Manage city</button>`
+      `<button data-city="${c.id}" class="gold">Manage city</button>`+district(v,c)
   }
   function unit(u:Unit) {
     const tile=u.tile
-    const base=`<div class="kicker">${tileName(tile)} · ${tilePosition(tile)}</div><div class="between"><h2>${types[u.kind]}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
-      `<p>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${u.kind==='warrior'?' · Strength '+strength(u,p):''}</p>`
-    if(u.asleep||u.auto||u.target!==null) return base+act({type:'wake',unit:u.id},'Take control',u.auto?'Automated at turn end.':u.asleep?'Resting until recalled.':'Heading to '+tilePosition(u.target!) +'.','',true)
+    const deposit=u.kind==='settler' && resourceAt(tile)
+    const home=mine.find(c=>c.tile===tile)
+    const defense=home?cityDefense(home,p):0
+    const combat=u.kind==='warrior'||defense?' · Strength '+strength(u,p)+(defense?' (+'+defense+' defending)':''):''
+    const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+deposits[deposit].name:''} · ${tilePosition(tile)}</div><div class="between"><h2>${types[u.kind]}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
+      `<p>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</p>`
+    if(u.asleep||u.auto||u.target!==null) return base+act({type:'wake',unit:u.id},'Take control',u.auto?'Automated at turn end.':u.asleep?'Resting until recalled.':'Heading to '+tilePosition(u.target!) +'.','',true)+hexResource(v,tile)
     let main=''
-    if(u.kind==='settler') main=act({type:'found',unit:u.id},'Found city','Settle here and begin production.',!u.moves?'Movement spent':siteError(u.tile,v.cities),true)
+    if(u.kind==='settler') {
+      const problem=siteError(tile,v.cities)
+      main=act({type:'found',unit:u.id},'Found city','',!u.moves?'Movement spent':problem,true)
+      main+=problem?hexResource(v,tile):district(v,tile)
+    }
     if(u.kind==='worker') main=(['farm','mine','road'] as const).map(choice=>act({type:'improve',unit:u.id,choice},
       'Build '+choice,({farm:'+2 food',mine:'+1 production',road:'Faster movement and +1 gold'})[choice],
       !u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements))).join('')
     if(u.kind==='explorer'||u.kind==='worker') main+=act({type:'auto',unit:u.id},u.kind==='worker'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
-    return base+main+`<p>${s.route?'Choose a destination anywhere on Earth.':u.moves?'Select a highlighted tile to move.':'This unit has finished moving.'}</p>
+    return base+(u.kind==='settler'?'':hexResource(v,tile))+main+`<p>${s.route?'Choose a destination anywhere on Earth.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
       <div class="row"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${s.route?'Cancel route':'Go to…'}</button>
       <button data-action="${actions.push({type:'sleep',unit:u.id})-1}" ${p.ready||p.eliminated||v.winner!==null?'disabled':''}>Rest</button></div>`
   }
@@ -132,7 +143,7 @@ export function council(v:View,s:Selection,actions:Command[]) {
   const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${types[x.kind]}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${types[x.kind]}">
     ${icon(tools[x.kind])}<small>${x.asleep?'Rest':x.auto?'Auto':x.moves}</small></button>`).join('')}</div>`+
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${x.name}" aria-pressed="${c===x&&!u}">${x.name} · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
-  return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+
+  return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?other.name:types[other.kind])+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

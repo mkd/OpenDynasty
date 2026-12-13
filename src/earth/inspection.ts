@@ -2,11 +2,18 @@
 import { civs } from './content.ts'
 import { terrain,type Terrain } from './geography.ts'
 import { drawFormation } from './models.ts'
-import { formations,prefs,writePref } from './preferences.ts'
+import { illustration } from './figures.ts'
+import { onArt } from './atlas.ts'
+import { displays,formations,prefs,writePref } from './preferences.ts'
 import type { Kind,View } from './types.ts'
 
 type Study={kind:Kind,ground:Terrain,era:number,title:string}
 const choices={vanguard:'Vanguard',company:'Company',column:'Column'}
+const modes={
+  cinematic:['Cinematic','Detailed illustrations at rest. Units switch to animated 3D as they march.'],
+  sculpted:['Sculpted','Animated 3D units and modeled settlements. Drag the preview to rotate.'],
+  tactical:['Tactical','Smaller figures, stronger hex lines and resource names on the map.']
+}
 const roles={warrior:'Warrior',explorer:'Explorer',worker:'Worker',settler:'Settler'}
 const studies:Study[]=[
   {kind:'settler',ground:'plains',era:0,title:'Settlers'},
@@ -15,9 +22,11 @@ const studies:Study[]=[
   {kind:'warrior',ground:'plains',era:0,title:'Warrior'},
   {kind:'explorer',ground:'desert',era:1,title:'Camel rider'},
   {kind:'warrior',ground:'hills',era:2,title:'Mounted knight'},
-  {kind:'explorer',ground:'coast',era:1,title:'Sailing vessel'},
+  {kind:'settler',ground:'desert',era:1,title:'Caravan'},
+  {kind:'explorer',ground:'coast',era:1,title:'Coastal boat'},
+  {kind:'explorer',ground:'ocean',era:2,title:'Sailing vessel'},
 ]
-export function inspect(view:View,id:number|null,refresh:()=>void) {
+export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=false) {
   const u=view.units.find(x=>x.id===id)
   const nation=civs[view.self.civ]
   const catalog=u?[{kind:u.kind,ground:terrain[u.tile],era:view.self.era,title:'On map · '+roles[u.kind]},...studies]:studies
@@ -26,22 +35,30 @@ export function inspect(view:View,id:number|null,refresh:()=>void) {
   sheet.setAttribute('aria-label','Unit formations')
   sheet.innerHTML=`<div class="between"><div><div class="kicker">${nation.name} · Unit studies</div><h2>Unit formations</h2></div>
     <button class="plain" aria-label="Close formations" data-inspect="close">×</button></div>
-    <div class="exhibit"><canvas width="680" height="540" aria-label="Drag to rotate the model"></canvas>
+    <div class="exhibit"><canvas width="820" height="620" aria-label="Drag to rotate the model"></canvas>
     <button aria-label="Rotate left" data-inspect="left">‹</button><button aria-label="Rotate right" data-inspect="right">›</button></div>
     <div class="inspection-tools">
       <div class="between"><select aria-label="Model preview">${catalog.map((s,i)=>`<option value="${i}">${s.title}</option>`).join('')}</select>
-      <button data-inspect="march">March</button></div>
+      <button data-inspect="rotate">3D view</button><button data-inspect="march">March</button></div>
+      <div class="kicker">Map style</div>
+      <div class="map-modes">${displays.map(id=>`<button data-display="${id}">${modes[id][0]}</button>`).join('')}</div>
+      <small class="mode-detail"></small>
       <div class="formations">${formations.map(id=>`<button data-formation="${id}"><canvas width="240" height="164"></canvas>${choices[id]}</button>`).join('')}</div>
-      <small>Drag to rotate. Choose a formation to change how your units appear on this device. The number of units in play stays the same.</small>
+      <small>Style and formation change the appearance of your army on this device.</small>
     </div>`
   document.body.append(sheet)
   const hero=sheet.querySelector('canvas')!,select=sheet.querySelector('select')!
   const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const stop=new AbortController()
+  let orbit=preview3D||prefs.display==='sculpted'
   let angle=0,walk=false,drag=0,last=-500,frame=0
   function model(canvas:HTMLCanvasElement,variant:typeof prefs.formation,time:number,yaw:number) {
     const c=canvas.getContext('2d')!,{kind,ground,era}=catalog[+select.value]
     const w=canvas.width,h=canvas.height
     c.clearRect(0,0,w,h)
+    const modeling=canvas===hero?orbit:prefs.display==='sculpted'
+    const size=canvas===hero?h*1.32:h*(prefs.display==='tactical'?.89:1.14)
+    if(!modeling && illustration(c,w*.5,h*.55,size,kind,era,ground,variant)) return
     drawFormation(c,w*.5,h*.52,h*1.08,kind,nation.color,era,ground,time,walk,1,yaw,nation.style,variant)
   }
   function paint(time:number) {model(hero,prefs.formation,time,angle)}
@@ -51,17 +68,23 @@ export function inspect(view:View,id:number|null,refresh:()=>void) {
       button.setAttribute('aria-pressed',String(variant===prefs.formation))
       model(button.querySelector('canvas')!,variant,0,0)
     }
+    for(const button of sheet.querySelectorAll<HTMLButtonElement>('[data-display]'))
+      button.setAttribute('aria-pressed',String(button.dataset.display===prefs.display))
+    sheet.querySelector('.mode-detail')!.textContent=modes[prefs.display][1]
+    sheet.querySelector('[data-inspect="rotate"]')!.textContent=orbit?'Portrait':'3D view'
+    sheet.querySelector('[data-inspect="march"]')!.textContent=walk?'Stand still':'March'
     sheet.dataset.ground=catalog[+select.value].ground
     paint(0)
   }
   function animate(t:number) {
     if(!sheet.open) return
-    if((walk||!reduce.matches)&&t-last>(walk?50:200)) {paint(t);last=t}
+    if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:200)) {paint(t);last=t}
     frame=requestAnimationFrame(animate)
   }
   hero.onpointerdown=e=>{hero.setPointerCapture(e.pointerId);drag=e.clientX}
   hero.onpointermove=e=>{
     if(!hero.hasPointerCapture(e.pointerId)) return
+    if(!orbit) {orbit=true;show()}
     angle+=(e.clientX-drag)*.023;drag=e.clientX;paint(performance.now())
   }
   select.onchange=show
@@ -70,12 +93,20 @@ export function inspect(view:View,id:number|null,refresh:()=>void) {
     if(!button) return
     const action=button.dataset.inspect
     if(action==='close') return sheet.close()
-    if(action==='left'||action==='right') angle+=action==='left'?-.52:.52
-    if(action==='march') {walk=!walk;button.textContent=walk?'Stand still':'March'}
+    if(action==='left'||action==='right') {orbit=true;angle+=action==='left'?-.52:.52}
+    if(action==='march') {orbit=true;walk=!walk}
+    if(action==='rotate') {orbit=!orbit;walk=false}
+    const display=displays.find(f=>f===button.dataset.display)
+    if(display) {
+      prefs.display=display;writePref('display',display)
+      orbit=display==='sculpted';walk=false;angle=0
+      refresh()
+    }
     const choice=formations.find(f=>f===button.dataset.formation)
     if(choice) {prefs.formation=choice;writePref('formation',choice);refresh()}
     show()
   }
-  sheet.onclose=()=>{cancelAnimationFrame(frame);sheet.remove()}
+  onArt(show,stop.signal)
+  sheet.onclose=()=>{stop.abort();cancelAnimationFrame(frame);sheet.remove()}
   show();sheet.showModal();frame=requestAnimationFrame(animate)
 }

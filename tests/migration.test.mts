@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { openRooms } from '../server/rooms.mjs'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
-import { coord, distance, land, terrain } from '../src/earth/geography.ts'
+import { coord, distance, land, terrain, WIDTH } from '../src/earth/geography.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { passable, siteError } from '../src/earth/rules.ts'
 
@@ -14,6 +14,7 @@ function legacy() {
   const opening=createGame(['japan','egypt'],0)
   const players=applyCommand(applyCommand(opening,0,{type:'found',unit:1}),1,{type:'found',unit:5})
   const game={...players,version:1 as const, turn:32}
+  delete game.hex
   const [capital,colony]=game.cities
   capital.tile=kyoto
   capital.population=4
@@ -75,6 +76,42 @@ test('migration preserves economy, stack identity, orders, explored quadrants an
     assert.ok(view.explored.includes(terrain.length-1-y*720-x))
   }
   assert.equal(applyCommand(game,1,{type:'end'}).turn,33)
+})
+
+test('square-grid corners in v1 remain within city working range on a hex grid',()=>{
+  const saved=legacy()
+  saved.improvements={[memphis+1+180]:'road',[memphis+2+360]:'mine'}
+  const game=migrateGame(saved)
+  const home=game.cities[1].tile
+  assert.equal(Object.keys(game.improvements).length,2)
+  for(const [tile,kind] of Object.entries(game.improvements)) {
+    assert.equal(distance(home,+tile),kind==='road'?1:2)
+  }
+})
+
+test('v2 hex migration expands sight once while preserving tile IDs, orders and past exploration',()=>{
+  const saved=applyCommand(createGame(['egypt','china'],0),0,{type:'found',unit:1})
+  delete saved.hex
+  const home=saved.cities[0].tile
+  const corner=home+2*WIDTH+2
+  assert.equal(distance(home,corner),3)
+  saved.improvements[corner]='mine'
+  saved.units[0].target=corner
+  // This tip of the fourth ring lay outside the old explorer's sight circle.
+  const scout=saved.units.find(u=>u.owner===0 && u.kind==='explorer')!
+  const tip=scout.tile-4*WIDTH+2
+  const oldTile=coord(-100,0)
+  saved.players[0].explored=saved.players[0].explored.filter(t=>t!==tip)
+  saved.players[0].explored.push(oldTile)
+  const original=structuredClone(saved)
+  const migrated=migrateGame(saved)
+  assert.deepEqual(saved,original)
+  assert.equal(migrateGame(migrated),migrated)
+  assert.deepEqual(migrated,{...saved,hex:true,players:saved.players.map((p,i)=>
+    i===0 ? {...p,explored:[...p.explored,tip]} : p)})
+  const view=project(migrated,0)
+  assert.ok(view.visible.includes(tip) && view.explored.includes(tip))
+  assert.ok(!view.visible.includes(oldTile) && view.explored.includes(oldTile))
 })
 
 test('coastline changes recover legal land and retain ocean-going destinations',()=>{

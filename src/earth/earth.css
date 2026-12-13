@@ -220,15 +220,26 @@ dialog .plain{font-size:24px;padding:2px 9px}
 .inspect{font-size:13px;padding:5px 10px}
 dialog.inspection{width:min(590px,96vw);overflow:auto}
 .inspection>*{flex-shrink:0}
-.exhibit{position:relative;background:radial-gradient(ellipse at 50% 86%,#d1a96b50,#081a20bb 65%),linear-gradient(180deg,#233845,#847454)}
-.inspection[data-ground=coast] .exhibit,.inspection[data-ground=ocean] .exhibit{background:radial-gradient(ellipse at 50% 74%,#86c2bf,#143c47 66%)}
-.exhibit canvas{display:block;width:min(100%,45dvh);margin:auto;cursor:grab;touch-action:none}
-.exhibit button{position:absolute;left:5%;top:43%;font:26px var(--serif);background:#09192177;padding:4px 13px}
-.exhibit button:last-child{left:auto;right:5%}
-.inspection-tools{padding:15px;display:grid;gap:14px}
-.formations{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
-.formations button{display:grid;padding:3px 4px 10px;justify-items:center}
-.formations canvas{width:100%;max-width:148px}
+.exhibit{position:relative;isolation:isolate;overflow:hidden;background:#1f363c}
+.exhibit::before{content:'';position:absolute;inset:-10px;z-index:-1;background:linear-gradient(180deg,#19323a30,#91663123 50%,#2d24148c 84%,#091c27),url('/concepts/living-antiquity.png') 23% 60% / cover;filter:blur(4px) saturate(.78)}
+.inspection:is([data-ground=coast],[data-ground=ocean]) .exhibit::before{background-position:right bottom;filter:blur(4px) hue-rotate(10deg)}
+.exhibit canvas{display:block;width:min(99%,47dvh);margin:auto;cursor:grab;touch-action:none}
+.exhibit button{position:absolute;left:4%;top:43%;font:26px var(--serif);background:#09192199;padding:4px 13px}
+.exhibit button:last-child{left:auto;right:4%}
+.inspection-tools{padding:14px 18px;display:grid;gap:8px}
+.inspection-tools select{flex:1;min-width:0}
+.inspection-tools .between{gap:6px;margin-bottom:4px}
+.inspection-tools .between button{white-space:nowrap}
+.formations,.map-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.map-modes button{padding:7px 3px;font-size:14px}
+.formations button{display:grid;padding:3px 4px 8px;justify-items:center;font-size:13px}
+.formations canvas{width:100%;max-width:min(124px,15dvh)}
+#mapstyle{position:absolute;bottom:16px;right:16px;border:1px solid #dfcf9e70;background:#0b1d24e8;color:var(--ink);font-size:13px;padding:8px 13px;box-shadow:0 3px 14px #0615184d}
+#mapstyle span{color:var(--gold);margin-right:5px}
+@media(max-width:610px){
+  .inspection-tools .between button,.inspection-tools select{font-size:13px;padding:8px 6px}
+  #mapstyle{bottom:6px;right:6px;font-size:12px;padding:6px 9px}
+}
 @media(max-width:980px){
   .playing .brand span{display:none}
   #save{display:none}

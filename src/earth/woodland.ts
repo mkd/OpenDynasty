@@ -1,17 +1,57 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original procedural miniature canopies, ground cover and scree, CC BY-SA 4.0.
 import { HEIGHT, terrain } from './geography.ts'
+import { stamp } from './atlas.ts'
 import { CHUNK, GRAIN, SIZE, index, random, type Relief } from './relief.ts'
 
 const tones = {
   oak:[126,142,58], pine:[77,105,58], cypress:[68,88,45], amber:[209,139,41],
-  jungle:[71,132,52], olive:[144,156,98], rock:[167,145,116],
+  jungle:[71,132,52], olive:[144,156,98], rock:[167,145,116], bloom:[157,132,176],
 }
 type Species=keyof typeof tones
+type Feature=Species|'snow'|'peak'|'mesa'|'outcrop'
 type Brush=CanvasRenderingContext2D
 const side=36, anchorX=12, anchorY=30, resolution=2
-export type Plant={x:number, y:number, scale:number, art:HTMLCanvasElement}
+export type Plant={x:number, y:number, scale:number, art:HTMLCanvasElement, rise?:number}
 const shadows=new WeakMap<HTMLCanvasElement,HTMLCanvasElement>()
+const ridges=new Set<Feature>(['peak','snow','mesa'])
+const ornaments:Partial<Record<Feature,string>>={
+  oak:'oak', pine:'pine', amber:'yellow', cypress:'cypress', jungle:'palm',
+  outcrop:'rocks', snow:'snow', peak:'peak', mesa:'mesa',
+}
+
+// Keep the full source detail on distant peaks and large trees. A feathered
+// foot lets the local rocks and undergrowth show through at the base.
+function landmark(kind:Feature,variant:number) {
+  const name=ornaments[kind]
+  if(!name) return
+  const mountain=ridges.has(kind), scale=mountain?12:4
+  const canvas=document.createElement('canvas'), n=side*scale
+  canvas.width=canvas.height=n
+  const c=canvas.getContext('2d')!
+  if(!stamp(c,'nature',name,anchorX*scale,anchorY*scale,23*scale,23*scale)) return
+  c.globalCompositeOperation='source-atop'
+  if(variant>0) {
+    c.fillStyle=['','#1321252c','#f0b34916'][variant]
+    c.fillRect(0,0,n,n)
+  }
+  if(mountain) {
+    const foot=c.createLinearGradient(0,anchorY*scale,0,(anchorY-7)*scale)
+    foot.addColorStop(0,'#0000'); foot.addColorStop(1,'#000')
+    c.globalCompositeOperation='destination-in'
+    c.fillStyle=foot
+    c.fillRect(0,0,n,n)
+  }
+  const shade=document.createElement('canvas')
+  shade.width=shade.height=side*resolution
+  const shadow=shade.getContext('2d')!
+  shadow.drawImage(canvas,0,0,shade.width,shade.height)
+  shadow.globalCompositeOperation='source-in'
+  shadow.fillStyle='#192330'
+  shadow.fillRect(0,0,shade.width,shade.height)
+  shadows.set(canvas,shade)
+  return canvas
+}
 
 // Build a small shared atlas of sunlit foliage. Each crown is made of clusters
 // of leaves with their own surface normals, filtered at double resolution.
@@ -42,6 +82,12 @@ function sprite(kind:Species,seed:number) {
     tuft(0,-3,6,4,.72)
     tuft(-2,-4,4,3.8,1)
     tuft(4,-2,3,2.4,.69)
+  } else if(kind==='bloom') {
+    for(let i=0;i<36;i++) {
+      const x=rand()*18-9, y=rand()*5-3
+      tuft(x,y,1,3+rand()*2,.88,true)
+      tuft(x,y-3,.6+rand(),1.3,.8+rand()*.54)
+    }
   } else {
     tuft(0,-6,1,7,.65,true)
     if(evergreen) {
@@ -76,11 +122,19 @@ function sprite(kind:Species,seed:number) {
   return canvas
 }
 
-const atlas=new Map<Species, HTMLCanvasElement[]>()
-function art(kind:Species,rand:()=>number) {
+const atlas=new Map<Feature, HTMLCanvasElement[]>()
+export function clearGrove() { atlas.clear() }
+
+function art(kind:Feature,rand:()=>number) {
   let variants=atlas.get(kind)
   if(!variants) {
-    variants=Array.from({length:5},(_,i)=>sprite(kind,3213+i*81733+kind.length))
+    const first=landmark(kind,0)
+    if(first) variants=[first,landmark(kind,1)!,landmark(kind,2)!]
+    else if(kind==='snow'||kind==='peak'||kind==='mesa') variants=[]
+    else {
+      const species=kind==='outcrop'?'rock':kind
+      variants=Array.from({length:5},(_,i)=>sprite(species,3213+i*81733+kind.length))
+    }
     atlas.set(kind,variants)
   }
   return variants[Math.floor(rand()*variants.length)]
@@ -90,15 +144,17 @@ function castShadow(c:Brush,p:Plant) {
   const {x,y,scale}=p
   c.save()
   c.translate(x,y)
-  c.transform(1,0,-.69,-.23,0,0)
-  c.globalAlpha=.48
+  if(scale>1.8) c.transform(1,0,-.36,-.17,0,0)
+  else c.transform(1,0,-.86,-.29,0,0)
+  c.globalAlpha=scale>1.8?.38:.51
   c.drawImage(shadows.get(p.art)!,-anchorX*scale,-anchorY*scale,side*scale,side*scale)
   c.restore()
 }
 
 function draw(c:Brush,p:Plant) {
   const {x,y,scale}=p
-  c.drawImage(p.art,x-anchorX*scale,y-anchorY*scale,side*scale,side*scale)
+  const height=scale*(p.rise??1.22)
+  c.drawImage(p.art,x-anchorX*scale,y-anchorY*height,side*scale,side*height)
 }
 
 export function sway(c:Brush,p:Plant,t:number) {
@@ -111,49 +167,86 @@ export function sway(c:Brush,p:Plant,t:number) {
   c.restore()
 }
 
-export function grove(c:Brush,relief:Relief,left:number,top:number,rivers:ReadonlySet<number>) {
+
+// A pointy hex is a rectangle with a triangular cap at each end.
+// Use the same positions and art variants on both sides of every chunk seam.
+function scatter(rand:()=>number) {
+  let a=rand(), b=rand()
+  if(a+b>1) { a=1-a; b=1-b }
+  if(rand()<1/3) return { x:(a-b)*.5, y:(2-a-b)/3*(rand()<.5?1:-1) }
+  return { x:rand()-.5, y:(rand()-.5)*2/3 }
+}
+
+export function grove(c:Brush,relief:Relief,left:number,top:number,rivers:ReadonlySet<number>,depth?:Uint8Array) {
   const still:Plant[]=[], moving:Plant[]=[]
-  // Include adjacent stands so that treetops overlap tile and chunk boundaries.
-  for(let row=-1;row<=CHUNK;row++) for(let col=-1;col<=CHUNK;col++) {
+  for(let row=-1;row<=CHUNK+1;row++) for(let col=-2;col<=CHUNK+1;col++) {
     if(top+row<0 || top+row>=HEIGHT) continue
     const id=index(left+col,top+row), kind=terrain[id]
-    if(kind==='ice'||kind==='ocean'||kind==='coast') continue
+    if(kind==='ice'||kind==='ocean') continue
     const rand=random(Math.imul(id+130,6937)), lat=Math.abs(90-(top+row)*180/HEIGHT)
     const forest=kind==='forest'||kind==='jungle', hill=kind==='hills'||kind==='mountains'
-    const count=kind==='jungle'?58:forest?43:kind==='desert'?1:hill?11:8
-    const centerX=.19+rand()*.62, centerY=.24+rand()*.62
+    const cx=col+.5+.5*((top+row)&1), cy=row+.5
+    const center=scatter(rand)
+    // Keep major silhouettes centred on their actual hexes. On lower ridges,
+    // a secondary shoulder breaks up parallel lines of identical peaks.
+    if(kind==='mountains'||kind==='desert' && rand()<.058) {
+      const x=(cx+center.x*.34)*GRAIN, y=(cy+.29+center.y*.29)*GRAIN
+      const snow=lat>44 ? rand()<.84 : lat>22 && rand()<.46
+      const type=kind==='desert'?'mesa':snow?'snow':'peak'
+      const scale=type==='mesa'?1.5+rand()*.67:2.22+rand()*1.23
+      const rise=.97+rand()*.46
+      const ridge=art(type,rand)
+      if(ridge) still.push({x,y,scale,art:ridge,rise})
+      if(rand()<.64) {
+        const shoulder=art(type==='mesa'?'mesa':'peak',rand)
+        const offset=(rand()<.5?-1:1)*.23*GRAIN
+        if(shoulder) still.push({x:x+offset,y:y+5,scale:scale*.61,art:shoulder,rise:.89})
+      }
+    }
+    const count=kind==='coast'?0:kind==='jungle'?38:forest?37:kind==='desert'?3:hill?12:9
     for(let i=0;i<count;i++) {
-      const cluster=!forest && i%4!==0
-      const x=GRAIN*(col+(cluster?centerX+(rand()-.5)*.47:rand()))
-      const y=GRAIN*(row+(cluster?centerY+(rand()-.5)*.47:rand()))
-      const type=rand()
-      const stone=kind==='desert'||type<(hill ? .42 : .074)
-      const species=stone?'rock':kind==='jungle'?'jungle':
-        lat>48||hill?type<.88?'pine':'amber':
-        type<.26?'olive':type<.44?'cypress':type<.92?'oak':'amber'
-      const scale=(.57+rand()*.62)*(stone ? .67 : forest ? 1 : .9)
+      const pos=scatter(rand), cluster=(!forest && i%4!==0) || i%3===0
+      const dx=cluster?center.x*.64+pos.x*.36:pos.x
+      const dy=cluster?center.y*.64+pos.y*.36:pos.y
+      const x=GRAIN*(cx+dx), y=GRAIN*(cy+dy)
+      const type=rand(), desert=kind==='desert'
+      const stone=desert||type<(hill ? .38 : .08)
+      const bush=!stone && (i%4===0 || kind==='tundra')
+      const species:Feature=stone ? (type<.055 && lat<48?'outcrop':'rock') :
+        bush ? type>.75?'bloom':'olive' : kind==='jungle'?type<.62?'jungle':'oak':
+        lat>48||hill ? type<.92?'pine':'amber':
+        type<.23?'olive':type<.34?'cypress':type<.93?'oak':'amber'
+      const scale=(.57+rand()*.63)*(species==='outcrop'?1:stone?.51:bush?.47:forest?.96:.81)
       const plant={x,y,scale,art:art(species,rand)}
       const height=relief.altitude(x,y)
       if(height<1 || height>18) continue
-      if(rivers.has(id) && Math.hypot(x/GRAIN-col-.5,y/GRAIN-row-.5)<.29) continue
-      const mobile=!stone && i%4===0 && x>9 && y>19 && x<SIZE-12 && y<SIZE-4
-      if(mobile) moving.push({...plant,scale:scale*.72,x:x+3,y:y+2})
+      if(rivers.has(id) && dx*dx+dy*dy<.071) continue
+      if(x>=0 && x<SIZE && y>=0 && y<SIZE && depth?.[Math.floor(y)*SIZE+Math.floor(x)]===134) continue
+      if(bush && x>10 && y>19 && x<SIZE-12 && y<SIZE-4) {
+        moving.push({...plant,x:x+2,y:y+1,scale:scale*.86})
+      }
       still.push(plant)
     }
-  }
-  // Pale rocks break up the strip of sand at the water's edge. Sample both
-  // sides of the chunk border to continue overlapping silhouettes.
-  for(let row=-1;row<=CHUNK;row++) for(let col=-1;col<=CHUNK;col++) {
-    const id=index(left+col,top+row)
-    if(terrain[id]==='ocean'||terrain[id]==='ice') continue
-    const rand=random((id+1)*137)
-    for(let i=0;i<30;i++) {
-      const x=GRAIN*(col+rand()), y=GRAIN*(row+rand())
-      const scale=.45+rand()*.72, rock=art('rock',rand)
+    // Shingle and outcrops lining the edge of the water. Each large boulder
+    // has a broken tail of smaller rocks on its lee side.
+    for(let i=0;i<36;i++) {
+      const pos=scatter(rand), x=GRAIN*(cx+pos.x), y=GRAIN*(cy+pos.y)
+      const scale=.38+rand()*.72, rock=art('rock',rand)
       if(!relief.altitude(x,y)) continue
       if(relief.altitude(x-4,y) && relief.altitude(x+4,y) &&
          relief.altitude(x,y-4) && relief.altitude(x,y+4)) continue
       still.push({x,y,scale,art:rock},{x:x+6,y:y+2,scale:scale*.45,art:rock})
+    }
+    // Break the line of a river with small, uneven stands of bank vegetation.
+    if(depth && rivers.has(id)) for(let i=0;i<98;i++) {
+      const pos=scatter(rand), x=GRAIN*(cx+pos.x), y=GRAIN*(cy+pos.y)
+      if(x<4||x>=SIZE-4||y<4||y>=SIZE-4) continue
+      const p=Math.floor(y)*SIZE+Math.floor(x)
+      if(depth[p]!==255) continue
+      if(depth[p-4]!==134 && depth[p+4]!==134 &&
+         depth[p-4*SIZE]!==134 && depth[p+4*SIZE]!==134) continue
+      const brush=rand()<.52?'rock':'olive'
+      still.push({x,y,scale:.18+rand()*.28,art:art(brush,rand)})
     }
   }
   for(const p of still) castShadow(c,p)

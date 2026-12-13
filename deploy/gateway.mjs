@@ -20,7 +20,7 @@ export default {
     const name=path==='/'?'/index.html':path
     let content
     if (Object.hasOwn(ASSET_DATA.pages,name)) content=ASSET_DATA.pages[name]
-    if (Object.hasOwn(ASSET_DATA.ranges,name)) content=['image/png',archive().subarray(...ASSET_DATA.ranges[name])]
+    if (Object.hasOwn(ASSET_DATA.ranges,name)) content=[name.endsWith('.webp')?'image/webp':'image/png',archive().subarray(...ASSET_DATA.ranges[name])]
     if (name==='/source.zip') content=['application/zip',archive()]
     if (!content) return new Response('Not found',{status:404})
     return new Response(request.method==='HEAD'?null:content[1],{headers:{

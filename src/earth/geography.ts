@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { civs } from './content.ts'
 import { channels, continents, deserts, inlandWaters, islands, mountainChains, waterways, type Shape } from './land.ts'
 
 export const WIDTH = 720, HEIGHT = 360
-export const MAP_VERSION=`${WIDTH}x${HEIGHT}`
+export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex`
 export const CELL_DEGREES = 360 / WIDTH
 export type Terrain = 'ocean' | 'coast' | 'plains' | 'forest' | 'desert' | 'hills' |
   'mountains' | 'tundra' | 'ice' | 'grass' | 'jungle'
@@ -26,29 +27,85 @@ export function coordinates(tile:number) {
   return {lon:(col(tile)+.5)*CELL_DEGREES-180, lat:90-(row(tile)+.5)*CELL_DEGREES}
 }
 
-export function neighbors(i:number) {
-  if (!valid(i)) return []
-  const output:number[] = []
-  for (let y=Math.max(0,row(i)-1); y<=Math.min(HEIGHT-1,row(i)+1); y++) {
-    for (let x=col(i)-1; x<=col(i)+1; x++) {
-      const other = y*WIDTH+wrap(x)
-      if (other!==i) output.push(other)
-    }
+// Keep legacy Earth atlas samples and save IDs stable. Hex geometry shifts
+// odd rows east by half a column in projected space only. The camera scales
+// column width and row spacing independently.
+export function hexCenter(tile:number) {
+  const y=row(tile)
+  return {x:col(tile)+.5+.5*(y&1), y:y+.5}
+}
+
+/** Pick a pointy-top hex, including the two triangular caps in adjacent rows. */
+export function hexAt(x:number,y:number) {
+  const r=Math.max(0,Math.min(HEIGHT-1,Math.floor(y)))
+  const dx=x-.5*(r&1)
+  const c=Math.floor(dx)
+  const dy=y-r-.5
+  // Sloped edge joins a vertex at (0, 2/3) to a corner at (1/2, 1/3).
+  if(3*Math.abs(dy)+2*Math.abs(dx-c-.5)>2) {
+    const next=r+Math.sign(dy)
+    if(next>=0 && next<HEIGHT) return next*WIDTH+wrap(Math.floor(x-.5*(next&1)))
   }
+  return r*WIDTH+wrap(c)
+}
+
+// Clockwise edges starting at the top vertex. Index 0 is NE and 1 is E.
+const steps=[[-1,0],[0,1],[1,0],[1,-1],[0,-1],[-1,-1]] as const
+export function hexNeighbor(tile:number,direction:number) {
+  if(!valid(tile) || !steps[direction]) return -1
+  const [dy,dx]=steps[direction]
+  const y=row(tile), next=y+dy
+  if(next<0||next>=HEIGHT) return -1
+  return next*WIDTH+wrap(col(tile)+dx+(dy ? y&1 : 0))
+}
+
+/** Stable reading order keeps initial units and bot tie breaks deterministic. */
+export function neighbors(i:number) {
+  if(!valid(i)) return []
+  const output:number[]=[]
+  const x=col(i), y=row(i), left=x-1+(y&1)
+  if(y>0) output.push((y-1)*WIDTH+wrap(left),(y-1)*WIDTH+wrap(left+1))
+  output.push(y*WIDTH+wrap(x-1),y*WIDTH+wrap(x+1))
+  if(y+1<HEIGHT) output.push((y+1)*WIDTH+wrap(left),(y+1)*WIDTH+wrap(left+1))
   return output
 }
 
-/** One straight-line step without considering terrain or occupation. */
-export function directStep(from:number,to:number) {
-  const east=wrap(col(to)-col(from))
-  const dx=east>WIDTH/2?east-WIDTH:east
-  const y=row(from)+Math.sign(row(to)-row(from))
-  return y*WIDTH+wrap(col(from)+Math.sign(dx))
+// Doubled columns make the half-tile offset integral. The shortest wrapped
+// horizontal displacement lies in [-WIDTH, WIDTH] in these units.
+function deltaX2(a:number,b:number) {
+  const dx=2*(col(b)-col(a))+(row(b)&1)-(row(a)&1)
+  return dx>WIDTH ? dx-2*WIDTH : dx< -WIDTH ? dx+2*WIDTH : dx
 }
 
-export function distance(a:number, b:number) {
-  const dx = Math.abs(col(a)-col(b))
-  return Math.max(Math.min(dx, WIDTH-dx), Math.abs(row(a)-row(b)))
+/** One edge along a shortest unobstructed route, preferring a direct course. */
+export function directStep(from:number,to:number) {
+  if(from===to) return from
+  const dx=deltaX2(from,to), dy=row(to)-row(from)
+  // Compare the projection onto an east/west edge with a 60-degree step.
+  if(Math.abs(dx)>3*Math.abs(dy)) return row(from)*WIDTH+wrap(col(from)+Math.sign(dx))
+  const y=row(from), right=y&1
+  const shift=dx>0 ? right : dx<0 ? right-1 : 0
+  return (y+Math.sign(dy))*WIDTH+wrap(col(from)+shift)
+}
+
+export function distance(a:number,b:number) {
+  const dy=Math.abs(row(a)-row(b))
+  // Each diagonal step covers one row and one half-column. Any horizontal
+  // distance left over costs one additional step per full column.
+  return Math.max(dy,(dy+Math.abs(deltaX2(a,b)))/2)
+}
+
+/** All tiles within range, including the center. Visit each wrapped tile once. */
+export function radius(tile:number,range:number) {
+  if(!valid(tile) || !Number.isInteger(range) || range<0) return []
+  const x=col(tile), y=row(tile), tiles:number[]=[]
+  for(let r=Math.max(0,y-range);r<=Math.min(HEIGHT-1,y+range);r++) {
+    const span=2*range-Math.abs(r-y)
+    const first=x+((y&1)-(r&1)-span)/2
+    const length=Math.min(span+1,WIDTH)
+    for(let d=0;d<length;d++) tiles.push(r*WIDTH+wrap(first+d))
+  }
+  return tiles
 }
 
 /** Intersect closed coastline polygons with the center of each row. */
@@ -74,14 +131,20 @@ function raster(polygons: Shape[]) {
   return mask
 }
 
-/** Sample closely enough that two successive points never skip a cell. */
-function trace(lines:Shape[]) {
+/** Follow atlas samples in order. A raster diagonal can cross two hex edges. */
+export function trace(lines:Shape[],link?:(from:number,to:number)=>void) {
   const mask=new Uint8Array(cells)
   for (const line of lines) {
     let [x,y]=line[0]
+    let previous=coord(x,y)
     for (const [u,v] of line) {
       const steps=Math.max(1, Math.ceil(2*Math.hypot(u-x,v-y)/CELL_DEGREES))
-      for (let j=1;j<=steps;j++) mask[coord(x+(u-x)*j/steps, y+(v-y)*j/steps)]=1
+      for (let j=1;j<=steps;j++) {
+        const tile=coord(x+(u-x)*j/steps, y+(v-y)*j/steps)
+        mask[tile]=1
+        if(previous!==tile) link?.(previous,tile)
+        previous=tile
+      }
       x=u
       y=v
     }
@@ -97,7 +160,8 @@ function noise(i:number) {
   return ((n ^ (n>>>16)) >>> 0) / 4294967296
 }
 
-// Do the neighborhood expansion once, while loading the atlas.
+// Preserve the original atlas's shore and peak masks for saved worlds.
+// This is a one-cell dilation of a geographic raster, independent of movement.
 function adjacent(mask:Uint8Array) {
   const result=new Uint8Array(cells)
   for(let i=0;i<cells;i++) if(mask[i]) {
@@ -151,19 +215,23 @@ export function land(i:number) {
   return valid(i) && terrain[i]!=='ice' && terrain[i]!=='coast' && terrain[i]!=='ocean'
 }
 
-/** Search wrapped Chebyshev rings, tie-breaking by straight-line distance. */
+/** Search wrapped hex rings, tie-breaking by geometric distance. */
 export function nearestTile(i:number,accept:(tile:number)=>boolean) {
-  if (!valid(i)) throw new RangeError('Outside the Earth grid')
-  if (accept(i)) return i
+  if(!valid(i)) throw new RangeError('Outside the Earth grid')
+  if(accept(i)) return i
   const x=col(i), y=row(i)
-  for(let r=1;r<=Math.max(WIDTH/2,HEIGHT-1);r++) {
+  for(let r=1;r<=Math.ceil((WIDTH+HEIGHT-1)/2);r++) {
     let best=-1, shortest=Infinity
-    for(let dy=-r;dy<=r;dy++) {
-      if(y+dy<0 || y+dy>=HEIGHT) continue
-      const step=Math.abs(dy)===r ? 1 : r*2
-      for(let dx=-r;dx<=r;dx+=step) {
-        const tile=(y+dy)*WIDTH+wrap(x+dx)
-        const d=dx*dx+dy*dy
+    for(let dy=Math.max(-y,-r);dy<=Math.min(HEIGHT-1-y,r);dy++) {
+      const span=2*r-Math.abs(dy)
+      // Only the two extreme rows lie entirely on the ring. Other rows
+      // contribute one cell from each end until they pass the date line.
+      const stride=Math.abs(dy)===r ? 2 : 2*span
+      for(let dx=-span;dx<=span;dx+=stride) {
+        if(dx< -WIDTH || dx>=WIDTH) continue
+        const c=x+(dx+(y&1)-((y+dy)&1))/2
+        const tile=(y+dy)*WIDTH+wrap(c)
+        const d=dx*dx+3*dy*dy
         if(d<shortest && accept(tile)) {best=tile;shortest=d}
       }
     }
@@ -174,4 +242,9 @@ export function nearestTile(i:number,accept:(tile:number)=>boolean) {
 
 export function nearestLand(i:number) {
   return nearestTile(i,land)
+}
+
+export function origin(civ:string) {
+  const location=civs[civ], center=coord(location.lon,location.lat)
+  return nearestTile(center,i=>land(i)&&terrain[i]!=='mountains')
 }

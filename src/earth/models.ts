@@ -5,7 +5,7 @@ import type { Terrain } from './geography.ts'
 import type { Style } from './content.ts'
 import { Mesh, tau } from './modelmesh.ts'
 import { person, type Costume } from './people.ts'
-import { mount, ship, wagon } from './transport.ts'
+import { mount, ox, ship, wagon } from './transport.ts'
 
 export type Formation = 'vanguard' | 'company' | 'column'
 
@@ -26,7 +26,8 @@ function sculpt(mesh:Mesh,c:Costume,variant:Formation,water:boolean,camel:boolea
       } else if(c.kind==='settler' && lead) {
         mesh.group([x,0,z],.954,1,()=>{
           mesh.group([0,0,-.644],0,1,()=>wagon(mesh,figure))
-          mesh.group([0,0,.757],-.27,.953,()=>person(mesh,figure))
+          if(mesh.detailed) mesh.group([0,0,.371],0,1,()=>ox(mesh,figure))
+          mesh.group([mesh.detailed ? -.724 : 0,0,.757],-.27,.953,()=>person(mesh,figure))
         })
       } else {
         mesh.group([x,0,z],.49+.12*offset,lead ? 1 : .922,()=>person(mesh,figure,false,lead))
@@ -59,10 +60,12 @@ export function drawFormation(
   const water=terrain==='coast' || terrain==='ocean'
   const camel=!water && terrain==='desert' && kind==='explorer'
   const knight=!water && kind==='warrior' && era>=2
-  const steps=moving ? 16 : 24
+  const detailed=size>260
+  const steps=moving && !detailed ? 16 : 24
   const frame=Math.floor(timeMs/(moving ? 34 : 139))%steps
-  const yaw=Math.round(yawRadians/tau*96)%96
-  const resolution=size>164 ? 320 : size>88 ? 160 : size>48 ? 128 : 96
+  const angles=detailed ? 192 : 96
+  const yaw=Math.round(yawRadians/tau*angles)%angles
+  const resolution=detailed ? 640 : size>164 ? 320 : size>88 ? 160 : size>48 ? 128 : 96
   const subject=water ? 'ship' : camel ? 'camel' : kind
   const key=[subject,color,Math.min(3,era),style,variant,moving,frame,yaw,resolution].join('/')
   let canvas=poses.get(key)
@@ -76,11 +79,11 @@ export function drawFormation(
     const image=painter.createImageData(resolution,resolution)
     const big=water || camel || knight || kind==='settler'
     const decay=variant==='column' ? (big ? .496 : .689) : variant==='company' ? (big ? .65 : .809) : 1
-    const proportion=water ? .281 : camel || knight ? .268 : kind==='settler' ? .323 : .329
-    const ground=kind==='settler' && !water ? .219 : water ? .269 : .322
-    const mesh=new Mesh(image,proportion*decay,.5+decay*ground)
+    const proportion=water ? .281 : camel || knight ? .268 : kind==='settler' ? detailed ? .307 : .323 : .329
+    const ground=kind==='settler' && !water ? detailed ? .274 : .219 : water ? .269 : .322
+    const mesh=new Mesh(image,proportion*decay,.5+decay*ground,detailed,detailed && !water ? .205 : .37)
     const costume:Costume={kind,style,era,moving,phase:frame*tau/steps,heraldry:parseInt(color.slice(1),16)}
-    sculpt(mesh,costume,variant,water,camel,knight,yaw*tau/96)
+    sculpt(mesh,costume,variant,water,camel,knight,yaw*tau/angles)
     mesh.finish(water,costume.phase)
     painter.putImageData(image,0,0)
     remember(key,canvas)

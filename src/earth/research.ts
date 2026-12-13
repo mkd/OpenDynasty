@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { eras, governments, nextTech, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
 import { cost } from './rules.ts'
 import { researchTarget } from './state.ts'
@@ -123,7 +124,9 @@ function details(view:View,id:string,steps:ReturnType<typeof forecast>) {
     '<h4>'+title+'</h4>'+keys.map(k=>link(k)).join(''):''
   const unlocks=[
     ...Object.values(production).filter(p=>p.requires===id).map(p=>[p.name,p.detail]),
-    ...Object.values(governments).filter(g=>g.requires===id).map(g=>[g.name,g.effect])
+    ...Object.values(governments).filter(g=>g.requires===id).map(g=>[g.name,g.effect]),
+    ...(Object.keys(resources) as ResourceId[]).filter(key=>resources[key].requires===id)
+      .map(key=>[resources[key].name+' in city districts',resourceEffect(key)])
   ].map(([name,detail])=>'<p><b>'+name+'</b> · '+detail+'</p>').join('')
   const timing=last&&Number.isFinite(last.total)?
     `<strong>${time(last.total)}</strong>

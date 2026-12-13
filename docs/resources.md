@@ -1,0 +1,31 @@
+# Earth resources
+
+A city can work its own hex and the six hexes touching it. Each citizen works one available resource automatically. The three-hex minimum between city centers prevents two cities from claiming the same resource.
+
+Every starting location has fruit or deer available immediately and one resource to unlock through research. Founding Kyoto on Japan’s starting hex gives your first citizen deer. With Sailing and a second citizen, the city also gains food from the coastal fish.
+
+| Resource | Research needed | Benefit per worked hex |
+| --- | --- | --- |
+| Fruit | None | +1 food |
+| Deer | None | +1 food |
+| Cattle | Agriculture | +1 food, +1 production |
+| Fish | Sailing | +1 food |
+| Stone | Masonry | +1 production, +1 defense |
+| Gold | Masonry | +2 gold |
+| Horses | The wheel | +1 gold, +1 defense |
+| Iron | Metallurgy | +1 production, +1 defense |
+| Copper | Metallurgy | +1 production, +1 gold |
+
+## Choosing a city site
+
+Select a settler to see what the first citizen would work. In a city, open **Local resources** to check the benefits, location and missing requirements for each hex. Fish are most common along coasts. Schools farther out to sea can be beyond the reach of any city.
+
+Citizens prioritize food, then production, defense and gold. For example, a size-one city with fruit and cattle starts with fruit. Researching Agriculture shifts that citizen to cattle, keeping the food and adding production. At size two, both resources contribute. A change of ownership, population or technology immediately updates the assignment.
+
+Food, production and gold count each harvest. Workers can add farms, mines and roads separately. Resource production counts toward government bonuses and conversion into research. Each point of defense strengthens the defending unit on the city hex and adds to the +5 from walls. An empty city still needs a garrison.
+
+## Map and saved games
+
+[Resource placement](../src/earth/resources.ts) uses fixed Earth tile IDs, terrain and a small set of balanced starting districts. The locations are designed for gameplay and approximate each biome. They stay the same across solo games, multiplayer rooms and saved worlds, regardless of which civilizations are playing. Computer settlers only score resources on explored hexes.
+
+Both the browser and the server derive resources from the same map. Existing saves gain the new yields automatically. Loading a save preserves accumulated food, production and gold. The next harvest uses the updated yields.
