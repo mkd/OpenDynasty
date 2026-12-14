@@ -1,22 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "Tides of Time" © OpenDynasty contributors, CC BY-SA 4.0.
-import { variation, type Voice } from './instruments.ts'
+import { type Voice } from './instruments.ts'
+import { conduct, voicings, type Measure } from './orchestra.ts'
+import { crownsBar } from './crowns.ts'
+import { starsBar } from './stars.ts'
+export type { Note } from './orchestra.ts'
 
-// Bass, tenor, viola, violin and a color tone for the harp. Keep the inner
-// voices near one another as the harmony changes beneath them.
-const voicings = {
-  Dm: [38, 50, 57, 65, 69], D9: [38, 53, 57, 64, 69],
-  Bb: [34, 50, 58, 65, 69], B6: [34, 50, 55, 62, 65],
-  F:  [41, 48, 57, 65, 72], Fa: [33, 48, 57, 65, 72],
-  C:  [36, 48, 55, 64, 67], Cs: [36, 48, 55, 62, 67],
-  Ce: [40, 48, 55, 64, 72], Gm: [43, 50, 58, 62, 67],
-  Am: [33, 52, 57, 60, 67], A:  [33, 52, 57, 61, 69],
-  Eb: [39, 51, 58, 67, 70], G:  [43, 50, 59, 67, 74],
+export const soundtracks = {
+  auto: 'Play all',
+  crowns: 'Crown of the Sun',
+  tides: 'Tides of Time',
+  stars: 'Atlas of Stars',
+}
+export type Soundtrack = keyof typeof soundtracks
+export function isSoundtrack(x: unknown): x is Soundtrack {
+  return typeof x === 'string' && Object.hasOwn(soundtracks, x)
 }
 
-// Eight measures per phrase. Each measure spells out pairs of MIDI pitch
-// (0 for a breath) and duration in eighth notes.
-type Measure = [keyof typeof voicings, ...number[]]
+// A fixed number of bars per movement keeps track boundaries independent
+// of turn speed and era. Only the tempo within a bar depends on the era.
+export const bars = 96
+const playlist = ['crowns', 'tides', 'stars'] as const
+export function currentTrack(index: number, soundtrack: Soundtrack) {
+  return soundtrack === 'auto' ? playlist[Math.floor(index / bars) % playlist.length] : soundtrack
+}
+
+export function scoreBar(index: number, era: number, soundtrack: Soundtrack = 'tides') {
+  const local = index % bars
+  switch (currentTrack(index, soundtrack)) {
+    case 'crowns': return crownsBar(local, era)
+    case 'tides': return tidesBar(local, era)
+    case 'stars': return starsBar(local, era)
+  }
+}
+
 const shore: Measure[] = [
   ['Dm', 0,3, 69,2, 74,3], ['Bb', 72,2, 69,2, 65,4],
   ['F',  67,1, 69,3, 72,3, 69,1], ['C', 67,5, 0,2, 64,1],
@@ -74,18 +91,8 @@ const suite: Phrase[] = [
   [still, 'harp', 63, .73], [oars, 'flute', 70, .83], [sky, 'choir', 72, .95],
   [crossing, 'strings', 80, 1.05], [returnHome, 'flute', 78, 1.12], [coda, 'horn', 66, .76],
 ]
-export const bars = suite.length * 8
 
-export interface Note {
-  voice: Voice
-  key: number
-  at: number
-  length: number
-  level: number
-  pan: number
-}
-
-export function scoreBar(index: number, era: number) {
+function tidesBar(index: number, era: number) {
   const part = Math.floor(index / 8) % suite.length
   const bar = index % 8
   const [phrase, solo, bpm, forte] = suite[part]
@@ -97,12 +104,7 @@ export function scoreBar(index: number, era: number) {
   const stride = phrase === oars || phrase === crossing
   const climax = phrase === returnHome || phrase === sky
   const beat = 30 / (bpm + [0, 1, 2, 4, 3, -2][era]) * (closing ? 1.075 : 1)
-  const rand = variation(2039 + index * 1597)
-  const notes: Note[] = []
-  function add(voice: Voice, key: number, start: number, length: number, level: number, pan = 0) {
-    notes.push({ voice, key, at: start * beat + rand() * .018, length: length * beat,
-      level: level * forte * (.92 + .12 * rand()), pan })
-  }
+  const { add, finish } = conduct(2039 + index * 1597, 8, beat, forte)
 
   // Basses and upper strings enter at different speeds, with room in the
   // middle for the response from the horn or choir.
@@ -142,5 +144,20 @@ export function scoreBar(index: number, era: number) {
     }
   }
   if (closing && !quiet) add('cymbal', 60, 4, 9, .063, -.21)
-  return { length: 8 * beat, notes: notes.sort((a, b) => a.at - b.at) }
+  // A cello answer follows the long vocal tones. On the final climb,
+  // short bows and a low drum reinforce the flute without doubling it.
+  if (!closing && (solo === 'choir' || phrase === still) && bar % 2 === 1) {
+    add('strings', viola, 2.5, 2.8, .16, .28)
+    add('strings', tenor, 5, 3.2, .21, .22)
+  }
+  if (phrase === returnHome || phrase === crossing && solo === 'strings') {
+    add('timpani', bass, 0, 5, .2, -.06)
+    if (!closing) {
+      add('spiccato', tenor, 1.5, 1.1, .21, .35)
+      add('spiccato', viola, 3, 1.1, .16, -.43)
+      add('spiccato', tenor, 5.5, 1.1, .2, .35)
+      add('spiccato', violin, 7, 1.1, .15, -.43)
+    }
+  }
+  return finish()
 }

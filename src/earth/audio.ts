@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// "Tides of Time" and sound designs © OpenDynasty contributors, CC BY-SA 4.0.
+// Score and sound designs © OpenDynasty contributors, CC BY-SA 4.0.
 import { hz, record, sampleKey, sampleRate, variation, type Voice } from './instruments.ts'
-import { scoreBar, type Note } from './music.ts'
+import { scoreBar, currentTrack, soundtracks, type Note, type Soundtrack } from './music.ts'
 import { FieldPlayer, locationMix, type Mix } from './ambience.ts'
-import type { View } from './types.ts'
+import { movementSound, type MovementSound } from './movementfx.ts'
+import type { Unit, View } from './types.ts'
 
+export type Preview = 'nature' | 'march' | 'recruit'
 export type Cue = 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
-  'battle' | 'defend' | 'capture' | 'join'
+  'battle' | 'defend' | 'capture' | 'join' | 'recruit'
 
 // The convolver runs at the output device's rate. Its first reflections arrive
 // separately at each ear. High frequencies decay faster than the hall's body.
@@ -34,8 +36,10 @@ type Recording = { buffer: AudioBuffer; root: number; loop: boolean }
 class Ensemble {
   readonly ctx: AudioContext
   readonly music: GainNode
+  private section: GainNode
   readonly effects: GainNode
   readonly field: FieldPlayer
+  private lastPreview?: { at: number, bus: GainNode }
   private readonly master: GainNode
   private readonly recordings = new Map<string, Recording>()
   private readonly rand = variation(702)
@@ -60,6 +64,8 @@ class Ensemble {
     wet.gain.value = .72
     mix.connect(room).connect(wet).connect(compressor)
     this.music = ctx.createGain()
+    this.section = ctx.createGain()
+    this.section.connect(this.music)
     this.effects = ctx.createGain()
     this.music.connect(mix)
     this.effects.connect(mix)
@@ -68,6 +74,21 @@ class Ensemble {
 
   fade(on: boolean) {
     this.master.gain.setTargetAtTime(on ? .88 : 0, this.ctx.currentTime, on ? .05 : .012)
+  }
+
+  // Fade all scheduled notes in the old piece together. Every source has a
+  // finite stop time. The music fader and the map mix remain independent.
+  changeTrack() {
+    const now = this.ctx.currentTime
+    this.section.gain.setTargetAtTime(0, now, .11)
+    this.section = this.ctx.createGain()
+    this.section.gain.value = 0
+    this.section.connect(this.music)
+    this.section.gain.setTargetAtTime(1, now, .1)
+  }
+
+  perform(note: Note) {
+    this.sound(this.section, note)
   }
 
   private instrument(voice: Voice, key: number) {
@@ -84,7 +105,7 @@ class Ensemble {
     return recording
   }
 
-  sound(bus: GainNode, {voice, key, at, length, level, pan}: Note) {
+  private sound(bus: GainNode, {voice, key, at, length, level, pan}: Note) {
     const {buffer, root, loop} = this.instrument(voice, key)
     const source = this.ctx.createBufferSource()
     source.buffer = buffer
@@ -136,17 +157,50 @@ class Ensemble {
     source.stop(end + .01)
   }
 
-  cue(cue: Cue, era: number, wait: number) {
+  // The settings panel can audition a sound without consuming gameplay
+  // cooldowns or changing the listener's selected tile.
+  preview(which: Preview, era: number) {
+    const now = this.ctx.currentTime
+    if (this.lastPreview) {
+      if (now - this.lastPreview.at < .22) return false
+      this.lastPreview.bus.gain.setTargetAtTime(0, now, .012)
+    }
+    const bus = this.ctx.createGain()
+    this.lastPreview = {at: now, bus}
+    if (which === 'nature') {
+      bus.connect(this.field.volume)
+      this.field.play(bus, 'leaves', now + .01, .12, 1.13, -.42, .15)
+      this.field.play(bus, 'birds', now + .09, .146, 1, .32, .21)
+      bus.gain.setTargetAtTime(0, now + 1.75, .12)
+    } else {
+      bus.connect(this.effects)
+      if (which === 'march')
+        this.cue('move', era, 0, {name:'march', level:.49, speed:1, pan:.29}, bus)
+      else this.cue('recruit', era, 0, undefined, bus)
+    }
+    return true
+  }
+
+  cue(cue: Cue, era: number, wait: number, motion?: MovementSound, bus = this.effects) {
     const now = this.ctx.currentTime + .024 + wait
     const note = (voice: Voice, key: number, delay: number, length: number, level: number, pan = 0) =>
-      this.sound(this.effects, {voice, key, at: now + delay, length, level, pan})
+      this.sound(bus, {voice, key, at: now + delay, length, level, pan})
     const cascade = (pitches: number[], interval: number, duration: number) =>
       pitches.forEach((pitch, i) => note(era >= 4 ? 'celesta' : 'harp', pitch, i * interval, duration, .28, (i - 2) * .1))
     switch (cue) {
       case 'select': note('lute', 74, 0, .23, .16); break
-      case 'move':
-        note('brush', 43, 0, .15, .12, -.19)
-        note('brush', 47, .116, .14, .1, .19)
+      case 'move': {
+        const { name, level, speed, pan } = motion ?? { name:'steps', level:.36, speed:1, pan:.22 }
+        this.field.play(bus, name, now, level, speed * (.953 + this.rand() * .094), -pan, pan)
+        break
+      }
+      case 'recruit':
+        // A short call and answer, distinct from the soft end-turn arpeggio.
+        note('drum', 62, 0, .48, .22)
+        note('horn', 57, .012, .22, .21, -.16)
+        note('horn', 62, .2, .75, .23, .15)
+        note('horn', 50, .22, .61, .13, -.23)
+        note(era >= 4 ? 'celesta' : 'harp', 74, .235, 1.06, .18, .27)
         break
       case 'turn': cascade([57, 64, 69], .095, .94); break
       case 'join': cascade([62, 69, 76], .124, 1.45); break
@@ -166,20 +220,20 @@ class Ensemble {
         note('lute', 62, .11, .49, .27)
         break
       case 'battle':
-        this.field.play(this.effects, 'clash', now, .56, .96, -.31)
-        this.field.play(this.effects, 'impact', now + .129, .58, era < 3 ? 1.17 : .91, .12)
-        this.field.play(this.effects, 'clash', now + .254, .32, .76, .35)
+        this.field.play(bus, 'clash', now, .56, .96, -.31)
+        this.field.play(bus, 'impact', now + .129, .58, era < 3 ? 1.17 : .91, .12)
+        this.field.play(bus, 'clash', now + .254, .32, .76, .35)
         note('drum', 55, .4, .94, .31, .16)
         break
       case 'defend':
-        this.field.play(this.effects, 'alarm', now, .29, .84, -.21)
-        this.field.play(this.effects, 'impact', now + .282, .6, .93, .26)
-        this.field.play(this.effects, 'clash', now + .391, .33, .78, -.19)
+        this.field.play(bus, 'alarm', now, .29, .84, -.21)
+        this.field.play(bus, 'impact', now + .282, .6, .93, .26)
+        this.field.play(bus, 'clash', now + .391, .33, .78, -.19)
         note('horn', 45, .29, 1.31, .26)
         break
       case 'capture':
-        this.field.play(this.effects, 'impact', now, .56, 1.04, .13)
-        this.field.play(this.effects, 'clash', now + .056, .45, .88, -.16)
+        this.field.play(bus, 'impact', now, .56, 1.04, .13)
+        this.field.play(bus, 'clash', now + .056, .45, .88, -.16)
         note('horn', 50, .14, 1.4, .25, -.27)
         note('horn', 57, .41, 1.38, .22, .21)
         note('celesta', 74, .57, 1.71, .19)
@@ -203,15 +257,17 @@ export class Soundscape {
   private bar = 0
   private barStart = 0
   private pending?: ReturnType<typeof scoreBar>
+  private soundtrack: Soundtrack = 'auto'
   private era = 0
   private musicVolume = .75
   private effectsVolume = .8
   private ambienceVolume = .62
   private location?: Mix
   private combatUntil = 0
+  private researchUntil = 0
   private lastCue = new Map<Cue, number>()
 
-  // Only allocate the audio context from the sound button's user gesture.
+  // Allocate the audio context from a user gesture.
   setEnabled(on: boolean) {
     if (this.disposed || typeof document === 'undefined') return
     if (on && !this.ensemble) {
@@ -233,11 +289,36 @@ export class Soundscape {
     this.sync()
   }
 
+  // Browsers may interrupt playback while the tab is away, or accept a
+  // touch release but not a touch press as the initial playback gesture.
+  resume() {
+    const ctx = this.ensemble?.ctx
+    if (!ctx || !this.enabled || document.hidden || ctx.state === 'running' || ctx.state === 'closed') return
+    void ctx.resume().catch(() => {})
+  }
+
   setMusicVolume(level: number) {
     if (!Number.isFinite(level)) return
     this.musicVolume = Math.max(0, Math.min(1, level))
     const band = this.ensemble
     if (band) band.music.gain.setTargetAtTime(this.musicVolume, band.ctx.currentTime, .02)
+  }
+
+  setSoundtrack(value: Soundtrack) {
+    if (this.soundtrack === value) return
+    this.soundtrack = value
+    this.bar = 0
+    this.pending = undefined
+    this.ensemble?.changeTrack()
+    this.barStart = (this.ensemble?.ctx.currentTime ?? 0) + .08
+    this.schedule()
+  }
+
+  nowPlaying() {
+    // The scheduler can finish queuing a measure before its final chord dies.
+    const now = this.ensemble?.ctx.currentTime ?? 0
+    const audible = this.bar && now < this.barStart ? this.bar - 1 : this.bar
+    return soundtracks[currentTrack(audible, this.soundtrack)]
   }
 
   setEffectsVolume(level: number) {
@@ -263,17 +344,36 @@ export class Soundscape {
     if (Number.isFinite(era)) this.era = Math.max(0, Math.min(5, Math.floor(era)))
   }
 
+  move(unit: Pick<Unit,'kind'|'tile'>, to: number) {
+    if (to === unit.tile) return
+    this.trigger('move', movementSound(unit, to))
+  }
+
+  preview(which: Preview) {
+    const band = this.ensemble
+    if (!band || !this.enabled || document.hidden) return false
+    if (!(which === 'nature' ? this.ambienceVolume : this.effectsVolume)) return false
+    return band.preview(which, this.era)
+  }
+
   play(cue: Cue) {
+    this.trigger(cue)
+  }
+
+  private trigger(cue: Cue, motion?: MovementSound) {
     const band = this.ensemble
     if (!band || !this.enabled || !this.effectsVolume || document.hidden) return
     const now = band.ctx.currentTime
     const combat = cue === 'battle' || cue === 'defend' || cue === 'capture'
-    const cooldown = cue === 'select' ? .065 : cue === 'move' ? .12 : combat ? .48 : .27
+    const cooldown = cue === 'select' ? .065 : cue === 'move' ? .21 : combat ? .48 : .27
     if (now - (this.lastCue.get(cue) ?? -1) < cooldown) return
     this.lastCue.set(cue, now)
     if (combat) this.combatUntil = now + (cue === 'capture' ? .94 : .69)
-    const delay = cue === 'turn' || cue === 'research' ? Math.max(0, this.combatUntil - now) : 0
-    band.cue(cue, this.era, delay)
+    const after = cue === 'recruit' ? Math.max(this.combatUntil, this.researchUntil) :
+      cue === 'turn' || cue === 'research' ? this.combatUntil : 0
+    const delay = Math.max(0, after - now)
+    if (cue === 'research') this.researchUntil = now + delay + .79
+    band.cue(cue, this.era, delay, motion)
   }
 
   private schedule = () => {
@@ -285,12 +385,12 @@ export class Soundscape {
     // Keep a short lookahead. On stalls, shift the rest of the bar as a unit
     // to preserve its rhythm without firing overdue notes in a burst.
     while (true) {
-      const measure = this.pending ??= scoreBar(this.bar, this.era)
+      const measure = this.pending ??= scoreBar(this.bar, this.era, this.soundtrack)
       const note = measure.notes[0]
       const at = this.barStart + note.at
       if (at >= now + .65) return
       if (at < now + .008) this.barStart += now + .11 - at
-      band.sound(band.music, { ...note, at: this.barStart + note.at })
+      band.perform({ ...note, at: this.barStart + note.at })
       measure.notes.shift()
       if (!measure.notes.length) {
         this.barStart += measure.length
@@ -306,7 +406,7 @@ export class Soundscape {
     window.clearInterval(this.timer)
     window.clearTimeout(this.pauseTimer)
     if (this.enabled && !document.hidden) {
-      void band.ctx.resume().catch(() => {})
+      this.resume()
       band.fade(true)
       this.schedule()
       this.timer = window.setInterval(this.schedule, 120)

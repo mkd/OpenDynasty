@@ -70,9 +70,9 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
     if (/^\/api\/(rooms|checkpoints)(\/|$)/.test(path)) {
       if (!user) throw new RequestError(401, 'Please sign in or start a guest session.')
       if (write && !account) throw new RequestError(400, 'Specify the current player.')
-      // Old clients cannot interpret generated maps, including restored saves.
+      // Reject older clients before reading a world or restoring a save.
       if (req.headers['x-opendynasty-map'] !== MAP_VERSION)
-        throw new RequestError(412, 'The rules for hexagons and maps changed. Reload this page before continuing.')
+        throw new RequestError(412, 'The game rules have changed. Reload this page before continuing.')
       const since = new URLSearchParams(req.url.split('?')[1]).get('since')
       return rooms(req.method, path, user, body, since)
     }

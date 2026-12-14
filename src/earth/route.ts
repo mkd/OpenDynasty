@@ -12,7 +12,7 @@ export type Route = {
   turns:number, estimated:boolean
 }
 
-type Board = Pick<View,'mapSeed'|'cities'|'units'|'improvements'>
+type Board = Pick<View,'mapSeed'|'players'|'cities'|'units'|'improvements'>
 
 // Scratch labels are valid only for a single synchronous search. Generation
 // stamps avoid clearing a whole world for each neighboring mouse position.
@@ -45,7 +45,7 @@ function trace(start:number,to:number,budget:number,sight:ReadonlySet<number>):R
 }
 
 export function planRoute(board:Board,p:Empire,sight:ReadonlySet<number>,u:Unit,to:number):Route|null {
-  return withWorld(board.mapSeed,()=>search(board,p,sight,u,to))
+  return withWorld(board.mapSeed,()=>search(board,p,sight,u,to),board.players.length)
 }
 
 function search(board:Board,p:Empire,sight:ReadonlySet<number>,u:Unit,to:number):Route|null {

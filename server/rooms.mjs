@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomBytes } from 'node:crypto'
 import { civs } from '../src/earth/content.ts'
+import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { validMapSeed } from '../src/earth/geography.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { openCheckpoints } from './checkpoints.mjs'
 import { RequestError } from './store.mjs'
 
-const seats = 8
 const roomFormat = 1 // Independent of the tile grid version inside each game.
 
 function codeOf(code) {
@@ -61,8 +61,14 @@ export function openRooms(db) {
     END;
   `)
 
+  // Lobby settings must be available before a game exists. A constant default
+  // upgrades old lobbies and saves without rewriting any campaign snapshots.
+  if (!db.prepare('PRAGMA table_info(rooms)').all().some(column => column.name === 'difficulty'))
+    db.exec(`ALTER TABLE rooms ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'normal'
+      CHECK (difficulty IN ('easy', 'normal', 'hard'))`)
+
   const checkpoints = openCheckpoints(db)
-  const summaries = 'SELECT rooms.code, host, bots, revision, status, turn, mapSeed FROM rooms LEFT JOIN room_maps USING (code)'
+  const summaries = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed FROM rooms LEFT JOIN room_maps USING (code)'
   const list = db.prepare(`${summaries} JOIN seats USING (code)
     WHERE user = ? ORDER BY updated DESC, rooms.code`)
   const find = db.prepare(`${summaries} WHERE rooms.code = ?`)
@@ -98,16 +104,17 @@ export function openRooms(db) {
     const { seat } = findSeat.get(code, user)
     return { ...summarize(find.get(code)), view: game ? project(game, seat) : null }
   }
-  function create(user, { civ, bots, mapSeed }) {
-    if (!Number.isInteger(bots) || bots < 0 || bots >= seats)
-      throw new RequestError(400, 'Choose between zero and seven bots.')
+  function create(user, { civ, bots, mapSeed, difficulty = 'normal' }) {
+    if (!Number.isInteger(bots) || bots < 0 || bots >= MAX_PLAYERS)
+      throw new RequestError(400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
+    if (!validDifficulty(difficulty)) throw new RequestError(400, 'Choose Easy, Normal or Hard difficulty.')
     if (mapSeed !== undefined && !validMapSeed(mapSeed))
       throw new RequestError(400, 'Choose a map seed between 1 and 2147483647.')
     checkCapacity(user)
     let code
     do { code = randomBytes(4).toString('hex').toUpperCase() } while (find.get(code))
-    db.prepare('INSERT INTO rooms (code, host, bots, format, updated) VALUES (?, ?, ?, ?, ?)')
-      .run(code, user, bots, roomFormat, Date.now())
+    db.prepare('INSERT INTO rooms (code, host, bots, difficulty, format, updated) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(code, user, bots, difficulty, roomFormat, Date.now())
     if (mapSeed !== undefined)
       db.prepare('INSERT INTO room_maps (code, mapSeed) VALUES (?, ?)').run(code, mapSeed)
     addSeat.run(code, user, civilization(civ), 0)
@@ -118,7 +125,7 @@ export function openRooms(db) {
     if (findSeat.get(room.code, user)) return response(room.code, user, readGame(room.code))
     if (room.status !== 'lobby') throw new RequestError(409, 'This world has already started.')
     const players = members.all(room.code)
-    if (players.length + room.bots >= seats) throw new RequestError(409, 'All seats are taken.')
+    if (players.length + room.bots >= MAX_PLAYERS) throw new RequestError(409, 'All seats are taken.')
     if (players.some(p => p.civ === civ)) throw new RequestError(409, 'Another player chose that civilization.')
     checkCapacity(user)
     addSeat.run(room.code, user, civilization(civ), players.length)
@@ -180,7 +187,7 @@ export function openRooms(db) {
       const humans = members.all(code).map(p => p.civ)
       if (humans.length + room.bots < 2)
         throw new RequestError(409, 'Invite another player to start this world.')
-      game = createGame(humans, room.bots, room.mapSeed ?? undefined)
+      game = createGame(humans, room.bots, room.mapSeed ?? undefined, room.difficulty)
     } else {
       if (room.status !== 'active') throw new RequestError(409, 'This world is not taking orders.')
       if (typeof body.command?.type !== 'string' || body.command.type === 'retire')

@@ -34,7 +34,7 @@ function midpoint(a:Point,b:Point) { return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5} }
 export class EarthMap {
   private canvas:HTMLCanvasElement
   private mini:HTMLCanvasElement
-  private onTile:(tile:number)=>void
+  private onTile:(tile:number,cityLabel:boolean)=>void
   private ctx:CanvasRenderingContext2D
   private background=document.createElement('canvas')
   private globe=document.createElement('canvas')
@@ -74,7 +74,7 @@ export class EarthMap {
   private labels:ReturnType<typeof cityLabel>[]=[]
   private facing=new Map<number,1|-1>()
 
-  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void,survey:HTMLElement,quick:(action:HoverAction)=>void) {
+  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number,cityLabel:boolean)=>void,survey:HTMLElement,quick:(action:HoverAction)=>void) {
     this.card=new HoverCard(canvas,quick)
     this.travel=new Travel(canvas)
     this.survey=survey
@@ -213,8 +213,11 @@ export class EarthMap {
     this.invalidate()
   }
   refresh() {this.invalidate()}
+  private cityAt(p:Point) {
+    return this.labels.find(l=>p.x>=l.x&&p.x<=l.x+l.width&&p.y>=l.y&&p.y<=l.y+l.height)
+  }
   private tileAt(p:Point) {
-    const label=this.labels.find(l=>p.x>=l.x&&p.x<=l.x+l.width&&p.y>=l.y&&p.y<=l.y+l.height)
+    const label=this.cityAt(p)
     if(label) return label.tile
     const x=this.pos.x+(p.x-this.width/2)/this.tileSize
     const y=this.pos.y+(p.y-this.height/2)/(this.tileSize*squash)
@@ -296,7 +299,7 @@ export class EarthMap {
         this.request()
         return
       }
-      this.onTile(tile)
+      this.onTile(tile,!!this.cityAt(local(e)))
     }
     for (const ev of ['pointerup','pointercancel','lostpointercapture'] as const) {
       canvas.addEventListener(ev,lift,{signal})
@@ -407,14 +410,8 @@ export class EarthMap {
       if(u.owner===view.me && (w>=50||this.unit===u.id))
         drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
       if(stack.length>1) {
-        const x=p.x-size*.24,y=p.y-size*.16,r=clamp(w*.078,8,12)
-        ellipse(c,x,y,r+1,r+1,nation.color)
-        ellipse(c,x,y,r,r,'#0b2028')
-        c.save()
-        c.font='bold 11px system-ui';c.fillStyle='#ffebc1'
-        c.textBaseline='middle';c.textAlign='center'
-        c.fillText(String(stack.length),x,y,r*1.7)
-        c.restore()
+        const {x,y}=this.screen(id)
+        stackBadge(c,x-w*(inTown?.2:.215),y-w*.173,w,stack.length)
       }
     }
     this.labels=[]
@@ -528,4 +525,44 @@ export class EarthMap {
       c.strokeStyle='#ffe9ab'; c.lineWidth=1.2*this.dpr; c.stroke()
     }
   }
+}
+
+// At strategic zoom keep the head count legible. At normal zoom the
+// overlapping gold diamonds distinguish stacked units from an order badge.
+function stackBadge(c:CanvasRenderingContext2D,x:number,y:number,w:number,count:number) {
+  c.save()
+  const wide=w>=76, h=clamp(w*.19,16,26)
+  const digits=String(count)
+  const width=h*((wide?1.55:1)+.33*(digits.length-1))
+  c.translate(x,y)
+  c.beginPath()
+  c.roundRect(-width/2,-h/2,width,h,h*.35)
+  c.fillStyle='#0a1e2b'
+  c.fill()
+  c.strokeStyle='#35240e'
+  c.lineWidth=3.5
+  c.stroke()
+  c.strokeStyle='#ffda91'
+  c.lineWidth=1.5
+  c.stroke()
+  if(wide) {
+    c.save()
+    c.translate(-width/2+h*.41,0)
+    c.scale(h/24,h/24)
+    c.fillStyle='#ffda91'
+    c.beginPath()
+    c.moveTo(-6,-3);c.lineTo(0,-6);c.lineTo(6,-3);c.lineTo(0,0)
+    c.fill()
+    c.lineJoin=c.lineCap='round'
+    c.beginPath()
+    for(const dy of [0,3]) {c.moveTo(-6,dy);c.lineTo(0,dy+3);c.lineTo(6,dy)}
+    c.stroke()
+    c.restore()
+  }
+  c.font='bold '+Math.max(11,Math.floor(h*.57))+'px system-ui'
+  c.fillStyle='#fff5d5'
+  c.textBaseline='middle'
+  c.textAlign='center'
+  c.fillText(digits,wide?h*.29:0,0,width-h*(wide?.85:.22))
+  c.restore()
 }

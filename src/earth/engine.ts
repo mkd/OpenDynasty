@@ -31,6 +31,7 @@ function harvest(g:Game,me:number) {
     if(item.category==='unit') {
       if(usesCitizen(key)) c.population--
       const recruit=addUnit(g,me,key as Kind,c.tile)
+      recruit.trained=g.turn+1
       if(['migrate','trade'].includes(roster[recruit.kind].skill)) recruit.origin=c.id
     } else if(item.category==='project') {
       p.projects.push(key)
@@ -94,13 +95,14 @@ function resolveRound(g:Game) {
     if(u.moves===allowance || u.asleep || u.stance==='recover') u.hp=Math.min(100,u.hp+18)
     if(u.stance==='fortifying') u.stance='fortified'
     if(u.stance==='recover' && u.hp>=100) delete u.stance
+    if(u.trained!==undefined && u.trained<g.turn) delete u.trained
     delete u.task
     u.moves=allowance
   }
   for(let i=0;i<g.players.length;i++) observe(g,i)
 }
 export function applyCommand(state:Game,me:number,input:unknown):Game {
-  return withWorld(state.mapSeed,()=>resolveCommand(state,me,input))
+  return withWorld(state.mapSeed,()=>resolveCommand(state,me,input),state.players.length)
 }
 function resolveCommand(state:Game,me:number,input:unknown):Game {
   check(state.winner===null,'This campaign is over.')

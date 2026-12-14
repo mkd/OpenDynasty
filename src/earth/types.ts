@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Kind } from './roster.ts'
 export type { Kind } from './roster.ts'
+export const MAX_PLAYERS=16
+export const difficulties=['easy','normal','hard'] as const
+export type Difficulty=typeof difficulties[number]
+export function validDifficulty(value:unknown):value is Difficulty {
+  return difficulties.some(level=>level===value)
+}
 export type Improvement = 'farm' | 'mine' | 'road'
 export type Unit = {
   id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
-  auto:boolean, target:number|null, asleep:boolean,
+  auto:boolean, target:number|null, asleep:boolean, trained?:number,
   stance?:'fortifying'|'fortified'|'sentry'|'recover',
   task?:'farm'|'mine'|'road'|'clash'|'repair'|'wait', origin?:number
 }
@@ -23,13 +29,13 @@ export type Empire = Leader & {
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Game = {
-  mapSeed?:number,
+  mapSeed?:number, difficulty?:Difficulty,
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
   improvements:Record<number,Improvement>, relations:string[][], nextId:number
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
-  mapSeed?:number,
+  mapSeed?:number, difficulty?:Difficulty,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
   visible:number[], explored:number[], relations:string[], income:Yield, yields:Record<number,Yield>
@@ -47,7 +53,7 @@ export type Command =
  | {type:'research'|'government'|'religion',choice:string}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type RoomSummary = {
-  mapSeed?:number,
+  mapSeed?:number, difficulty?:Difficulty,
   code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
   turn:number,status:'lobby'|'active'|'finished'
 }

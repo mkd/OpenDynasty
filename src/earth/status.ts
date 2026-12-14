@@ -43,7 +43,7 @@ function current(u:Unit):Mark {
   if(u.auto) return roster[u.kind].skill==='improve'?improve:explore
   if(u.target!==null) return journey
   if(u.task && Object.hasOwn(tasks,u.task)) return tasks[u.task]
-  return u.moves<1?done:ready
+  return u.moves<=0?done:ready
 }
 
 export function status(u:Unit):Status {

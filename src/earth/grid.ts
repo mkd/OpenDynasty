@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const WIDTH = 720, HEIGHT = 360
-export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex-3`
+export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex-4`
 export const CELL_DEGREES = 360 / WIDTH
 export type Terrain = 'ocean' | 'coast' | 'plains' | 'forest' | 'desert' | 'hills' |
   'mountains' | 'tundra' | 'ice' | 'grass' | 'jungle'
@@ -108,4 +108,9 @@ export function radius(tile:number,range:number) {
 /** Reserved absent seed means the historical Earth map. */
 export function validMapSeed(value:unknown):value is number {
   return typeof value==='number' && Number.isInteger(value) && value>=1 && value<=0x7fffffff
+}
+
+export function tilePosition(i:number) {
+  const {lon,lat}=coordinates(i)
+  return Math.abs(lat)+'°'+(lat>=0?'N':'S')+' '+Math.abs(lon)+'°'+(lon>=0?'E':'W')
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Seed format 1. Generation is pure and must replay identically on the host
-// and in a browser. Keep this recipe stable for saved games. See docs/newworld.md.
+// Seed format 1, plus a second placement pass for 9–16 seats. The same seed
+// and seat count must replay identically on both host and browser. See docs/newworld.md.
 import { WIDTH, HEIGHT, distance, neighbors, radius, validMapSeed, type Terrain } from './grid.ts'
 
 const cells=WIDTH*HEIGHT
+export const CLASSIC_SEATS=8
 type Random=()=>number
 type World={terrain:Terrain[],rivers:number[],flow:[number,number][],starts:number[]}
 
@@ -191,7 +192,7 @@ function climate(random:Random,{region,height,level}:Land,terrain:Terrain[]) {
 
 type Candidate={ tile:number, coastal:boolean, score:number, gap:number }
 
-function positions(random:Random,{region,area,sea}:Land,terrain:Terrain[],rivers:number[],length:Int32Array) {
+function positions(random:Random,{region,area,sea}:Land,terrain:Terrain[],rivers:number[],length:Int32Array,expanded:boolean) {
   const sites:Candidate[]=[]
   const usable=(t:number)=>region[t]>0 && terrain[t]!=='mountains'
   for(const tile of rivers) {
@@ -247,30 +248,44 @@ function positions(random:Random,{region,area,sea}:Land,terrain:Terrain[],rivers
     }
     return chosen
   }
-  while(starts.length<25) {
-    const target=(starts.length%4<2)===coastalFirst
-    const rating=(s:Candidate)=>s.score+Math.min(s.gap,120)*.4+(s.coastal===target?16:0)
-    const ranked=sites.filter(s=>s.gap>=12).sort((a,b)=>rating(b)-rating(a))
-    if(!ranked.length) break
-    if(starts.length>=8) {
-      select(ranked[0].tile)
-      continue
-    }
-    let mate=-1
-    for(const anchor of ranked.slice(0,40)) {
-      mate=neighbor(anchor)
-      if(mate!==-1) {
-        select(anchor.tile)
-        select(mate)
-        break
+  function fill(pairs:number,limit:number) {
+    while(starts.length<25) {
+      const target=(starts.length%4<2)===coastalFirst
+      const rating=(s:Candidate)=>s.score+Math.min(s.gap,120)*.4+(s.coastal===target?16:0)
+      const ranked=sites.filter(s=>s.gap>=12).sort((a,b)=>rating(b)-rating(a))
+      if(!ranked.length) break
+      if(starts.length>=pairs*2) {
+        select(ranked[0].tile)
+        continue
       }
+      let mate=-1
+      for(const anchor of ranked.slice(0,limit)) {
+        mate=neighbor(anchor)
+        if(mate!==-1) {
+          select(anchor.tile)
+          select(mate)
+          break
+        }
+      }
+      if(mate===-1) break
     }
-    if(mate===-1) break
   }
-  return starts
+
+  // Always validate the original placement first. Starting with more pairs
+  // can otherwise reject a previously valid coast and silently change the
+  // entire seed. The second pass uses no additional random draws.
+  fill(4,40)
+  if(!expanded || starts.length!==25) return starts
+  const classic=starts.splice(0)
+  for(const site of sites) site.gap=WIDTH
+  for(const tile of classic.slice(0,CLASSIC_SEATS)) select(tile)
+  fill(8,sites.length)
+  // Prefer valid districts to re-rolling the terrain if a rare map lacks
+  // four additional pairs with short overland routes.
+  return starts.length===25?starts:classic
 }
 
-export function generateWorld(seed:number):World {
+export function generateWorld(seed:number,seats=0):World {
   if(!validMapSeed(seed)) throw new RangeError('Invalid New World seed')
   const random=sequence(seed)
   for(let attempt=0;attempt<3;attempt++) {
@@ -280,7 +295,7 @@ export function generateWorld(seed:number):World {
     const {rivers,flow,length}=drainage(random,land,terrain)
     climate(random,land,terrain)
     for(const tile of rivers) terrain[tile]='grass'
-    const starts=positions(random,land,terrain,rivers,length)
+    const starts=positions(random,land,terrain,rivers,length,seats>CLASSIC_SEATS)
     if(starts.length===25) return {terrain,rivers,flow,starts}
   }
   throw new Error('Insufficient starting sites on this map')

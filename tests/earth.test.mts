@@ -60,7 +60,7 @@ test('each civilization opens on Earth in 10,000 BC with four distinct starting 
 })
 
 test('malformed, foreign, inaccessible and duplicate orders cannot mutate the world',()=>{
-  for(const [names,bots] of [[[],2],[['egypt'],0],[['egypt'],8],[['bad'],1],[['rome','rome'],0]] as const) {
+  for(const [names,bots] of [[[],2],[['egypt'],0],[['egypt'],16],[['bad'],1],[['rome','rome'],0]] as const) {
     assert.throws(()=>createGame([...names],bots))
   }
   const g=found(found(egypt()),1)

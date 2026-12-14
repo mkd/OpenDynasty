@@ -79,6 +79,31 @@ dialog.city-sheet {
 }
 .cs-ledger .resource-art { width:32px; height:32px; }
 .cs-ledger .resource-empty { padding-block:10px; }
+.cs-garrison {
+  padding-inline:22px; background:linear-gradient(100deg,#123036,#0d252bc9); border-bottom:var(--line);
+}
+.cs-post,.cs-post b { display:flex; align-items:center; gap:9px; }
+.cs-post { min-height:46px; padding-block:7px; }
+.cs-post .icon { width:32px; height:21px; color:var(--gold); }
+.cs-post small { margin-left:auto; text-align:right; }
+.cs-count {
+  color:var(--gold); padding:1px 5px; margin-right:auto; font-size:12px; text-align:center;
+  min-width:21px; border:1px solid #e8c78861; border-radius:5px;
+}
+.cs-garrison summary { list-style:none; cursor:pointer; }
+.cs-garrison summary::-webkit-details-marker { display:none; }
+.cs-garrison summary:focus-visible { outline-offset:-2px; }
+.cs-garrison summary:hover,.cs-garrison [open] summary { color:var(--gold); }
+.cs-garrison summary small { color:var(--mint); }
+.cs-garrison summary::after {
+  content:''; flex:none; width:7px; height:7px; margin:0 5px 3px 2px;
+  border:solid var(--gold); border-width:0 1.5px 1.5px 0; transform:rotate(45deg);
+}
+.cs-garrison [open] summary::after { transform:rotate(225deg); margin-block:3px 0; }
+.cs-garrison .unit-rows {
+  max-height:clamp(180px,32dvh,300px); overflow:auto; margin:0 -4px 12px; padding-inline:4px;
+  scrollbar-width:thin; scrollbar-color:#59797a transparent;
+}
 .cs-panel { padding:14px 22px; border-bottom:var(--line); }
 .cs-line { justify-content:space-between; }
 .cs-population { --cs-accent:var(--mint); }
@@ -185,7 +210,7 @@ dialog.city-sheet {
   .cs-yields { padding:9px 0; }
   .cs-yields small { font-size:11px; }
   .cs-panel { padding:14px 16px; }
-  .cs-ledger .district,.cs-ledger .resource-empty { padding-inline:16px; }
+  .cs-ledger .district,.cs-ledger .resource-empty,.cs-garrison { padding-inline:16px; }
   .cs-panel h3 { font-size:21px; }
   .cs-panel.cs-production { grid-template-columns:minmax(0,1fr); gap:11px; padding:10px 16px 13px; }
   .cs-job { grid-template-columns:43px minmax(0,1fr) auto; column-gap:10px; }

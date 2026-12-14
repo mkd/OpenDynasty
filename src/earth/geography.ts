@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { generateWorld } from './newworld.ts'
+import { CLASSIC_SEATS, generateWorld } from './newworld.ts'
 import { civs } from './content.ts'
 import { channels, continents, deserts, inlandWaters, islands, mountainChains, waterways, type Shape } from './land.ts'
 
@@ -125,17 +125,20 @@ const cache=new Map<number,World>()
 export let world=earth
 export let {terrain,rivers,riverTiles}=earth
 
-function atlas(seed?:number):World {
+function atlas(seed:number|undefined,seats:number):World {
   if(seed===undefined) return earth
   if(!validMapSeed(seed)) throw new Error('Choose a valid map seed.')
-  let result=cache.get(seed)
-  if(result) cache.delete(seed)
+  // Seeds are positive. Negative cache keys isolate the larger rooms'
+  // starting districts without changing the saved seed.
+  const key=seats>CLASSIC_SEATS?-seed:seed
+  let result=cache.get(key)
+  if(result) cache.delete(key)
   else {
-    const generation=generateWorld(seed)
+    const generation=generateWorld(seed,seats)
     result={seed,...generation,riverTiles:new Set(generation.rivers)}
     if(cache.size>=6) cache.delete(cache.keys().next().value!)
   }
-  cache.set(seed,result)
+  cache.set(key,result)
   return result
 }
 function activate(next:World) {
@@ -146,17 +149,18 @@ function activate(next:World) {
 }
 
 /** Browser only. Exactly one lobby preview or campaign owns the canvas. */
-export function displayWorld(seed?:number) {
-  if(world.seed!==seed) activate(atlas(seed))
+export function displayWorld(seed?:number,seats=0) {
+  activate(atlas(seed,seats))
 }
 
 /** The engine is synchronous. Never carry a room's context across an await.
  * Nested calls (e.g. a bot requesting its view) use the same immutable map.
  * Restoring the previous object in finally isolates rooms even on rejection. */
-export function withWorld<T>(seed:number|undefined,run:()=>T):T {
-  if(seed===world.seed) return run()
+export function withWorld<T>(seed:number|undefined,run:()=>T,seats=0):T {
+  const next=atlas(seed,seats)
+  if(next===world) return run()
   const previous=world
-  activate(atlas(seed))
+  activate(next)
   try {return run()} finally {activate(previous)}
 }
 

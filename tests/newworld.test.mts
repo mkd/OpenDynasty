@@ -3,7 +3,10 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {test} from 'node:test'
 import {generateWorld} from '../src/earth/newworld.ts'
-import {world,withWorld} from '../src/earth/geography.ts'
+import {world,withWorld,displayWorld} from '../src/earth/geography.ts'
+import {applyCommand,createGame,project} from '../src/earth/engine.ts'
+import {civs} from '../src/earth/content.ts'
+import {cityIncome} from '../src/earth/rules.ts'
 import {resourceAt} from '../src/earth/resources.ts'
 import {WIDTH,HEIGHT,distance,neighbors,radius,type Terrain} from '../src/earth/grid.ts'
 
@@ -97,15 +100,59 @@ for(const seed of seeds) test('New World '+seed+' provides connected seas, drain
   }
 })
 
-test('every generated homeland has an equal opening district and resources for expansion',()=>{
-  for(const seed of [17,3901]) withWorld(seed,()=>{
-    for(const start of world.starts) {
-      const district=radius(start,1).map(resourceAt).filter(Boolean).sort()
-      assert.deepEqual(district,['fruit','stone'])
-      const frontier=radius(start,4).map(resourceAt)
-      for(const id of ['fish','cattle','horses','iron'] as const) {
-        assert.ok(frontier.includes(id),seed+' lacks '+id+' near '+start)
-      }
+function checkResources() {
+  for(const start of world.starts) {
+    const district=radius(start,1).map(resourceAt).filter(Boolean).sort()
+    assert.deepEqual(district,['fruit','stone'])
+    const frontier=radius(start,4).map(resourceAt)
+    for(const id of ['fish','cattle','horses','iron'] as const) {
+      assert.ok(frontier.includes(id),world.seed+' lacks '+id+' near '+start)
     }
-  })
+  }
+}
+
+test('every generated homeland has an equal opening district and resources for expansion',()=>{
+  for(const seed of [17,3901]) withWorld(seed,checkResources)
+})
+
+test('9–16 seats use eight pairs without changing classic geography or its first four pairs',()=>{
+  // The old 40-candidate limit misses a mate on seed 121567381.
+  for(const seed of [123,121567381,2147483647]) {
+    const classic=generateWorld(seed,8), large=generateWorld(seed,16)
+    if(seed===123) assert.equal(digest(large),'40023ceb7231ddb99d6ac59fe10b1d83905f04c73978135de722c5df68d3c073')
+    assert.deepEqual(large.terrain,classic.terrain)
+    assert.deepEqual(large.flow,classic.flow)
+    assert.deepEqual(large.starts.slice(0,8),classic.starts.slice(0,8))
+    assert.equal(large.starts.length,25)
+    for(const [seat,tile] of large.starts.entries()) {
+      assert.ok(large.starts.slice(0,seat).every(t=>distance(t,tile)>=12))
+      if(seat<16 && seat%2===1) assert.ok(earlyAccess(large.terrain,tile).has(large.starts[seat-1]))
+    }
+  }
+})
+
+test('the client and server recover the same large districts with a classic room on the same seed',()=>{
+  const seed=123, earth=world
+  const g=createGame(Object.keys(civs).slice(0,9),0,seed)
+  const settler=g.units.find(u=>u.owner===8&&u.kind==='settler')!
+  const settled=applyCommand(g,8,{type:'found',unit:settler.id})
+  const view=project(JSON.parse(JSON.stringify(settled)),8)
+  const city=view.cities[0]
+  assert.equal(world,earth)
+  try {
+    displayWorld(seed,8)
+    const classic=world
+    assert.notEqual(classic.starts[8],settler.tile)
+    withWorld(seed,()=>{
+      assert.equal(world.starts[8],settler.tile)
+      checkResources()
+    },16)
+    assert.equal(world,classic)
+    displayWorld(view.mapSeed,view.players.length)
+    assert.equal(world.starts[8],settler.tile)
+    assert.deepEqual(cityIncome(city,view.self,view.improvements),view.yields[city.id])
+    assert.equal(view.yields[city.id].food,5+Number(civs[view.self.civ].gift==='food'))
+    assert.deepEqual(project(settled,8),view)
+  } finally {displayWorld()}
+  assert.equal(world,earth)
 })

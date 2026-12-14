@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { createHost } from '../server/app.mjs'
 import type { Room } from '../src/earth/types.ts'
@@ -33,7 +34,7 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-3') {
+  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-4') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -60,24 +61,24 @@ async function fixture(t: TestContext, config = {}) {
   async function create(session: Session, bots: number) {
     return room('', session, { civ: 'egypt', bots })
   }
-  return { request, room, identify, create, restart }
+  return { request, room, identify, create, restart, database }
 }
 
 test('private rooms enforce guest identity, membership, seat limits and host-only start', async t => {
   const { request, room, identify, create } = await fixture(t)
   const [a, b, outsider] = await Promise.all([identify(), identify(), identify()])
-  const { code, revision } = await create(a, 6)
+  const { code, revision } = await create(a, 14)
   assert.equal((await request('rooms')).status, 401)
   assert.equal((await request('rooms/' + code, b)).status, 404)
   assert.equal((await request('rooms/' + code, a, undefined, '180x90')).status, 412)
   const staleMap=await request('rooms/' + code, a, undefined, '720x360')
   assert.equal(staleMap.status, 412)
-  assert.match((await staleMap.json()).error, /hexagons/)
+  assert.match((await staleMap.json()).error, /Reload/)
   assert.equal((await request('rooms/start', a, {code, revision}, '')).status, 412)
   assert.equal((await request('rooms/' + code, { ...a, user: b.user })).status, 409)
   assert.equal((await request('rooms', { ...b, user: '' }, { civ: 'rome', bots: 1 })).status, 400)
   assert.equal((await request('rooms', b, { civ: 'not-a-civ', bots: 3 })).status, 400)
-  assert.equal((await request('rooms', b, { civ: 'china', bots: 8 })).status, 400)
+  assert.equal((await request('rooms', b, { civ: 'china', bots: 16 })).status, 400)
   assert.equal((await request('rooms/join', b, { code, civ: 'egypt' })).status, 409)
   const joined = await room('/join', b, { code: code.toLowerCase(), civ: 'rome' })
   assert.equal(joined.revision, revision + 1)
@@ -91,8 +92,8 @@ test('private rooms enforce guest identity, membership, seat limits and host-onl
   assert.equal((await request('rooms/start', a, { code, revision })).status, 409)
   const world = await room('/start', a, { code, revision: joined.revision })
   assert.deepEqual(await (await request(poll, a)).json(), world)
-  assert.equal(world.view!.players.length, 8)
-  assert.equal(world.view!.players.filter(p => p.bot).length, 6)
+  assert.equal(world.view!.players.length, 16)
+  assert.equal(world.view!.players.filter(p => p.bot).length, 14)
   assert.equal((await request('rooms/command', outsider, { code, revision: world.revision, command: {type:'end'} })).status, 404)
   assert.deepEqual(await (await request('rooms', outsider)).json(), { rooms: [] })
   const { view, ...summary } = world
@@ -249,15 +250,16 @@ test('named solo saves survive registration and restart, restore independently, 
 test('only creation sets the map and all seats keep it across a lobby restart and host transfer', async t => {
   const {request, room, identify, restart} = await fixture(t)
   const host=await identify(), guest=await identify(), friend=await identify()
-  const options={civ:'japan',bots:0,mapSeed:2147483647}
-  const old='720x360-hex-2'
+  const options={civ:'japan',bots:0,mapSeed:2147483647,difficulty:'easy'}
+  const old='720x360-hex-3'
   assert.equal((await request('rooms',host,options,old)).status,412)
   for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
     assert.equal((await request('rooms',host,{...options,mapSeed})).status,400)
   assert.deepEqual((await (await request('rooms',host)).json()).rooms,[])
   const {code}=await room('',host,options)
   assert.equal((await request('rooms/'+code,guest)).status,404)
-  const joined=await room('/join',guest,{code,civ:'rome',mapSeed:42})
+  const joined=await room('/join',guest,{code,civ:'rome',mapSeed:42,difficulty:'hard'})
+  assert.equal(joined.difficulty,'easy')
   assert.equal(joined.mapSeed,options.mapSeed)
   assert.equal((await request('rooms/start',guest,joined)).status,403)
   await restart()
@@ -267,9 +269,11 @@ test('only creation sets the map and all seats keep it across a lobby restart an
   const transfer=await room('/'+code,guest)
   assert.equal(transfer.host,guest.user)
   assert.equal(transfer.mapSeed,options.mapSeed)
-  const world=await room('/start',guest,{...transfer,mapSeed:42})
+  const world=await room('/start',guest,{...transfer,mapSeed:42,difficulty:'hard'})
   const other=await room('/'+code,friend)
   for(const seat of [world,other]) {
+    assert.equal(seat.difficulty,'easy')
+    assert.equal(seat.view!.difficulty,'easy')
     assert.equal(seat.mapSeed,options.mapSeed)
     assert.equal(seat.view!.mapSeed,options.mapSeed)
     assert.equal(seat.view!.self.gold,100)
@@ -311,11 +315,74 @@ test('an Earth room and a New World checkpoint stay independent after deleting t
   assert.deepEqual((await (await request('checkpoints',b)).json()).saves,[])
   const {saves}=await (await request('checkpoints',a)).json()
   assert.equal(saves[0].mapSeed,1)
-  assert.equal((await request('checkpoints/restore',a,{id},'720x360-hex-2')).status,412)
+  assert.equal((await request('checkpoints/restore',a,{id},'720x360-hex-3')).status,412)
   assert.equal((await request('checkpoints/restore',b,{id})).status,404)
   const restored=await (await request('checkpoints/restore',a,{id,mapSeed:42})).json()
   assert.equal(restored.mapSeed,1)
   assert.deepEqual(restored.view,world.view)
   assert.deepEqual(await room('/'+earth.code,a),earth)
   assert.equal((await listed()).length,2)
+})
+
+test('fifteen opponents fill a lobby, challenge settings survive a solo restore and cannot be changed by later orders', async t=>{
+  const {request, room, identify, restart}=await fixture(t)
+  const host=await identify(), other=await identify()
+  const opts={civ:'finland',bots:15,difficulty:'hard',mapSeed:123}
+  for(const bots of [16, -1, 2.5, '15', null, false])
+    assert.equal((await request('rooms', host, {...opts,bots})).status,400)
+  for(const difficulty of ['Hard','',null,false,1,{},['easy']])
+    assert.equal((await request('rooms', host, {...opts,difficulty})).status,400)
+  assert.deepEqual((await (await request('rooms',host)).json()).rooms,[])
+  const {code,revision}=await room('',host,opts)
+  assert.equal((await request('rooms/join',other,{code,civ:'rome'})).status,409)
+  const start=await room('/start',host,{code,revision,difficulty:'easy'})
+  assert.equal(start.view!.players.filter(p=>p.bot).length,15)
+  assert.equal(new Set(start.view!.players.map(p=>p.civ)).size,16)
+  const game=await room('/command',host,{code,revision:start.revision,command:{type:'end'},difficulty:'easy'})
+  assert.equal(game.turn,2)
+  assert.equal(game.difficulty,'hard')
+  assert.equal(game.view!.difficulty,'hard')
+  const save={code,revision:game.revision,name:'Rivals',difficulty:'easy'}
+  const {id}=await (await request('checkpoints',host,save)).json()
+  await restart()
+  const {saves}=await (await request('checkpoints',host)).json()
+  assert.equal(saves[0].difficulty,'hard')
+  const copy=await (await request('checkpoints/restore',host,{id,difficulty:'easy'})).json()
+  assert.equal(copy.difficulty,'hard')
+  assert.equal(copy.bots,15)
+  assert.deepEqual(copy.view,game.view)
+  const {rooms}=await (await request('rooms',host)).json()
+  assert.deepEqual(rooms.map((r:Room)=>r.difficulty),['hard','hard'])
+})
+
+test('SQLite upgrade defaults existing lobbies, games and checkpoints to Normal and preserves the exact turn', async t=>{
+  const {request, room, create, identify, restart, database}=await fixture(t)
+  const user=await identify()
+  const lobby=await create(user,1)
+  const game=await room('/start',user,await create(user,2))
+  const {code,revision}=game
+  const {id}=await (await request('checkpoints',user,{code,revision,name:'Legacy'})).json()
+  // Recreate the 0.7 schema in this disposable fixture.
+  const db=new DatabaseSync(database)
+  try {
+    db.exec(`
+      ALTER TABLE rooms DROP COLUMN difficulty;
+      UPDATE rooms SET game=json_remove(game,'$.difficulty') WHERE game IS NOT NULL;
+      UPDATE checkpoints SET game=json_remove(game,'$.difficulty');
+    `)
+  } finally {db.close()}
+  await restart()
+  assert.equal((await room('/'+lobby.code,user)).difficulty,'normal')
+  const launched=await room('/start',user,lobby)
+  assert.equal(launched.view!.difficulty,'normal')
+  assert.deepEqual(await room('/'+code,user),game)
+  const {saves}=await (await request('checkpoints',user)).json()
+  assert.equal(saves[0].difficulty,'normal')
+  const copy=await (await request('checkpoints/restore',user,{id})).json()
+  assert.equal(copy.difficulty,'normal')
+  assert.deepEqual(copy.view,game.view)
+  await restart()
+  const next=await room('/command',user,{code,revision,command:{type:'end'}})
+  assert.equal(next.turn,game.turn+1)
+  assert.equal(next.view!.difficulty,'normal')
 })

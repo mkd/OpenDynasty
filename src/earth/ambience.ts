@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original environmental sound design, CC BY-SA 4.0.
-import { distance, neighbors, riverTiles, terrain } from './geography.ts'
+import { coordinates, distance, neighbors, riverTiles, terrain } from './geography.ts'
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
+import { motionLengths } from './movementfx.ts'
 import { variation } from './instruments.ts'
 import type { View } from './types.ts'
 
@@ -31,30 +32,38 @@ export function locationMix(view:View,tile:number):Mix|undefined {
   const era=view.self.era
   const industry=era>=3
   const modern=era>=4
-  const birds=sea||ground==='ice' ? 0 : bare ? .013 : wooded ? .073 : .043
+  const birds=sea||ground==='ice' ? 0 : bare ? .029 : wooded ? .124 : .093
+  const warm=Math.abs(coordinates(tile).lat)<53
+  const trees=wooded ? 1 : nearby.some(n=>terrain[n]==='forest'||terrain[n]==='jungle') ? .51 : 0
   return {
-    wind:(bare ? .139 : wooded ? .113 : .092)*(1-.55*city),
-    surf:.167*coast,
-    river:.128*stream,
-    birds:birds*(1-.79*city),
-    gulls:.046*coast,
-    market:(.128*city+.056*market)*(modern ? .51 : era===0 ? .75 : 1),
-    cart:industry ? 0 : city*(era===0 ? .048 : .107),
-    works:industry ? (.069*city+.064*works)*(modern ? .43 : 1) : 0,
-    traffic:city*(modern ? .157 : industry ? .054 : 0),
-    aircraft:modern ? city*(era===5 ? .139 : .112) : 0
+    wind:(bare ? .179 : wooded ? .138 : .12)*(1-.55*city),
+    surf:.24*coast,
+    river:.191*stream,
+    birds:birds*(1-(industry?.77:.51)*city),
+    gulls:.076*coast,
+    leaves:sea||bare ? 0 : .107*trees*(1-.61*city),
+    crickets:sea||bare||!warm ? 0 : (wooded?.038:.026)*(1-.79*city),
+    hearth:industry ? 0 : city*(era===0 ? .119 : .073),
+    workshop:industry ? 0 : city*(era===0 ? .091 : .12),
+    market:(.151*city+.061*market)*(modern ? .57 : era===0 ? .75 : 1),
+    cart:industry ? 0 : city*(era===0 ? .084 : .135),
+    works:industry ? (.087*city+.076*works)*(modern ? .43 : 1) : 0,
+    traffic:city*(modern ? .193 : industry ? .071 : 0),
+    aircraft:modern ? city*(era===5 ? .178 : .14) : 0
   }
 }
 
 type Layer={gain:GainNode,level:number,next:number}
 const sporadic:Partial<Record<Atmosphere,[number,number]>>={
-  birds:[5,13],gulls:[12,29],cart:[10,23],traffic:[3,7],aircraft:[29,57]
+  birds:[4.1,10],gulls:[9,24],leaves:[4,8],crickets:[6,14],workshop:[9,25],
+  cart:[10,23],traffic:[3,7],aircraft:[26,51]
 }
 // Stagger arrivals so a city never introduces birds, crowds and vehicles
 // all on the same downbeat. The longer textures overlap after that.
 const arrival:Record<Atmosphere,number>={
-  wind:0,surf:.36,river:.54,market:.28,works:.73,
-  birds:1.75,gulls:4.7,cart:3.2,traffic:1.7,aircraft:8.8
+  wind:0,surf:.25,river:.32,market:.28,works:.73,
+  birds:.53,gulls:1.64,leaves:.76,crickets:2.79,hearth:0,workshop:1.86,
+  cart:3.85,traffic:.86,aircraft:6.62
 }
 
 export class FieldPlayer {
@@ -73,7 +82,9 @@ export class FieldPlayer {
 
   play(bus:GainNode,name:Recording,at:number,level:number,speed:number,pan:number,endPan=pan) {
     const ctx=this.ctx
-    const take=name==='birds'||name==='gulls' ? Math.floor(this.rand()*4) : 0
+    const variants=name==='birds'||name==='gulls' ? 4 :
+      name in motionLengths||name==='crickets'||name==='workshop' ? 3 : 1
+    const take=variants>1 ? Math.floor(this.rand()*variants) : 0
     const key=name+take
     let sample=this.samples.get(key)
     if(!sample) {
@@ -114,7 +125,7 @@ export class FieldPlayer {
       const level=mix?.[key]??0
       if(level!==layer.level) {
         if(!layer.level && layer.next<=now) layer.next=now+arrival[key]*(.86+.44*this.rand())
-        layer.gain.gain.setTargetAtTime(level,now,.45)
+        layer.gain.gain.setTargetAtTime(level,now,.26)
         layer.level=level
       }
       if(!level || layer.next>now+.26) continue
@@ -124,7 +135,7 @@ export class FieldPlayer {
       const at=max(now+.063,layer.next)
       const speed=.866+.237*this.rand()
       const length=this.play(layer.gain,key,at,.77+.28*this.rand(),speed,pan,passes ? -pan : pan*.63)
-      layer.next=at+(interval ? interval[0]+this.rand()*(interval[1]-interval[0]) : length*(.55+.118*this.rand()))
+      layer.next=at+(interval ? interval[0]+this.rand()*(interval[1]-interval[0]) : length*(.64+.115*this.rand()))
     }
   }
 }

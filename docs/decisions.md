@@ -69,3 +69,11 @@ Next balance checks should compare human expansion and technology paths against 
 - Use the existing five economic bonuses for the nine additional civilizations. Each bonus now has five choices. Set the treasury at game creation only. Earlier saves keep their balances.
 - Use the same [route search](../src/earth/route.ts) for the pointer preview and each turn of automatic travel. Ignore unseen roads and occupants in the estimate. Mark travel beyond sight as approximate. Automatic travel stops or detours to avoid initiating combat.
 - Replace permanent unit names with owner-visible order badges and contextual [hover cards](../src/earth/hover.ts). Keep selection and quick orders usable without hover. Preserve the still illustrations at strategic zoom and animate close-up models according to their current orders.
+
+## 2026-12-14 · OD-011
+
+- Limit a campaign to 16 civilizations. Reserve one guest seat when setting up a private room. Preserve the previous [New World](newworld.md) terrain and opening districts in existing games. Larger rooms can pair the next eight seats for overland contact.
+- Store one [difficulty](rivals.md) with the room and game, including independent saves. Use Normal for previous games. Let the levels differ in investment, settlement and diplomacy choices while retaining the same resource yields and sight rules.
+- Derive [units awaiting orders](../src/earth/unitlist.ts) from the current player’s view. Store the recruitment turn on newly trained units until their first order or the following turn. This also handles simultaneous completions and reloads. Keep ending a turn with idle units possible.
+- Share the roster rows between the order list, stacks and garrison. Open a stack when selecting a crowded hex. Keep the city label as a direct path to the city.
+- Generate [three scores and a changing outdoor mix](audio.md) locally. Keep music, ambience and effects on separate volume controls. Combine movement and recruitment cues per update to avoid a burst of simultaneous sounds.

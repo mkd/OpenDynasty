@@ -19,7 +19,7 @@ Open [the server](http://127.0.0.1:8080/) using that exact hostname. The main ga
 
 1. Open two browser profiles or two different browsers. Two tabs in one profile share the same identity.
 2. Start a guest session or sign in with a separate account in each profile. In the first browser, choose Egypt and either **Earth** or **New World**, then create a room. Send the link from **Copy invite link** or the eight-character code privately to the second player.
-3. Join from the second profile as China. The host can start once the room has at least two participants including bots. Each room supports eight seats. The host reserves the requested number of bot seats when creating the lobby.
+3. Join from the second profile as China. The host can start once the room has at least two participants including bots. Each room supports 16 seats. The host reserves the requested number of bot seats when creating the lobby. With two human players, choose at most 14 bots. For a solo world, you can choose up to 15.
 4. Found a city. Check that the other player sees their own part of the map. End one player's turn, reload, and confirm the year has not changed. End the other player's turn and verify both browsers reach the next turn.
 5. Stop and restart the server with the same data directory. Each player can resume from their room list. Members can return to their own games without an invite. New participants can join only while the host is assembling the lobby.
 
@@ -35,9 +35,11 @@ The server checks session membership, turn rules and the expected room revision 
 
 The SQLite host allows 40 named solo saves per player, including guests. Registering a guest preserves these snapshots. Only the owner can list, restore or delete them. The server checks the current room revision, copies the position directly from its database and restores into a new room with the same civilization. Restoring uses one of the 24 active room slots. The managed host supports automatic room saves only.
 
-The host chooses the map when creating the lobby. For **New World**, `POST /api/rooms` includes a numeric `mapSeed` between 1 and 2,147,483,647 inclusive. **Earth** omits the field. The initial choice follows the room through joins, host changes, orders, restarts and named saves. Earlier worlds remain on Earth. The seed describes the terrain and is visible to room members. It grants no access to the room or other seats.
+The host chooses the map when creating the lobby. For **New World**, `POST /api/rooms` includes a numeric `mapSeed` between 1 and 2,147,483,647 inclusive. **Earth** omits the field. The initial choice follows the room through joins, host changes, orders, restarts and named saves. Older worlds without a seed remain on Earth. Games with more than eight seats use the larger starting lineup, including when a bot takes over a departing player's seat. The seed is visible to room members. It grants no access to the room or other seats.
 
-Room and checkpoint requests include `X-OpenDynasty-Map: 720x360-hex-3`. HTTP 412 means the client needs a reload after a map upgrade. Older tabs cannot issue orders or restore games using outdated terrain rules. See [the migration notes](geography.md) for the conversion rules.
+The host sets one difficulty for all bots in a world, including those that take over after a human leaves. The room creation request accepts `difficulty` as `easy`, `normal` or `hard`. Omitting the field selects Normal. Joining a room, issuing an order or restoring a named save preserves that choice. On first startup, the SQLite server adds a difficulty column with the Normal default. Earlier rooms and saved games use Normal on both servers.
+
+Room and checkpoint requests include `X-OpenDynasty-Map: 720x360-hex-4`. HTTP 412 means the client needs a reload after a rules upgrade. Older tabs cannot issue orders or restore games using outdated rules. See [the migration notes](geography.md) for the conversion rules.
 
 ## Settings
 

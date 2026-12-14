@@ -2,7 +2,7 @@
 import { distance } from './geography.ts'
 import { roster } from './roster.ts'
 import { atWar } from './rules.ts'
-import type { City, Empire, Unit } from './types.ts'
+import type { City, Empire, Unit, View } from './types.ts'
 
 export function onWatch(u:Unit,units:Unit[],relations:string[]) {
   return units.some(x=>x.owner!==u.owner && atWar(relations[x.owner]) && distance(x.tile,u.tile)<=2)
@@ -48,4 +48,16 @@ export function combatCue(before:Empire,after:Empire) {
   if((after.captures??0)>(before.captures??0)) return 'capture'
   if((after.battles??0)>(before.battles??0)) return 'battle'
   if((after.defenses??0)>(before.defenses??0)||(after.losses??0)>(before.losses??0)) return 'defend'
+}
+
+// One representative sound per batch keeps automation from playing an
+// entire army at once. Ignore reinforcements, enemies and stationary orders.
+export function movementCue(before:View,after:View) {
+  if(before.me!==after.me) return
+  const positions=new Map(after.units.filter(u=>u.owner===after.me).map(u=>[u.id,u.tile]))
+  for(const unit of before.units) {
+    if(unit.owner!==before.me) continue
+    const to=positions.get(unit.id)
+    if(to!==undefined && to!==unit.tile) return {unit,to}
+  }
 }

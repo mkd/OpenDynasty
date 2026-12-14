@@ -12,7 +12,8 @@ export function openCheckpoints(db) {
     saved INTEGER NOT NULL, game TEXT NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS saved_worlds ON checkpoints(user, id DESC);`)
-  const list = db.prepare(`SELECT id,name,civ,turn,saved,json_extract(game,'$.mapSeed') AS mapSeed
+  const list = db.prepare(`SELECT id,name,civ,turn,saved,json_extract(game,'$.mapSeed') AS mapSeed,
+    COALESCE(json_extract(game,'$.difficulty'), 'normal') AS difficulty
     FROM checkpoints WHERE user=? ORDER BY id DESC`)
   const count = db.prepare('SELECT count(*) AS n FROM checkpoints WHERE user=?')
   const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game) VALUES(?,?,?,?,?,?)')
@@ -53,7 +54,9 @@ export function openCheckpoints(db) {
     }
     if (path === '/api/checkpoints/restore') {
       const game = migrateGame(JSON.parse(row.game))
-      const copy = create(user, {civ: row.civ, bots: game.players.length - 1, mapSeed: game.mapSeed})
+      const copy = create(user, {
+        civ: row.civ, bots: game.players.length - 1, mapSeed: game.mapSeed, difficulty: game.difficulty
+      })
       write(copy, game)
       return response(copy.code, user, game)
     }

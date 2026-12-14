@@ -2,15 +2,17 @@
 // Original environmental and battle audio, CC BY-SA 4.0. These recordings
 // are synthesized once per audio context. No downloads or game RNG required.
 import { variation } from './instruments.ts'
+import { motionLengths, renderMotion } from './movementfx.ts'
 
 export const fieldRate=24000
-const duration={
+const backgrounds={
   wind:7.7,surf:5.82,river:6.16,birds:2.33,gulls:2.65,
-  market:5.9,cart:3.24,works:5.29,traffic:4.7,aircraft:8.6,
-  clash:1.04,impact:1.86,alarm:1.47
+  leaves:3.9, crickets:3.54, hearth:4.69, workshop:2.91,
+  market:5.9,cart:3.24,works:5.29,traffic:4.7,aircraft:8.6
 }
+const duration={...backgrounds,...motionLengths,clash:1.04,impact:1.86,alarm:1.47}
 export type Recording=keyof typeof duration
-export type Atmosphere=Exclude<Recording,'clash'|'impact'|'alarm'>
+export type Atmosphere=keyof typeof backgrounds
 const {PI,sin,cos,exp,min,max,abs,sqrt,floor}=Math
 const tau=2*PI
 const ramp=(t:number)=>min(1,max(0,t))
@@ -27,13 +29,16 @@ function phrase(data:Float32Array,start:number,length:number,
 }
 
 function calls(data:Float32Array,gulls:boolean,rand:()=>number) {
+  // Alternate a higher trilling song with a softer, lower warbling call.
   const count=gulls ? 2+floor(2*rand()) : 5+floor(3*rand())
+  const low=!gulls && rand()<.5
   for(let j=0;j<count;j++) {
-    const pitch=gulls ? 883+205*rand() : [2140,2630,2450,1890,2570,2890,2200][j]*(.9+.2*rand())
+    const pitch=gulls ? 741+184*rand() :
+      (low?[1530,1340,1610,1400,1890,1460,1370]:[2140,2630,2450,1890,2570,2890,2200])[j]*(.9+.2*rand())
     const start=(gulls ? [.078,.779,1.58][j] : [.036,.223,.384,.878,1.027,1.25,1.43][j])+.081*rand()
     const length=gulls ? .372+rand()*.289 : .069+.126*rand()
     const rise=rand()>.42 ? 1 : -1
-    const trill=!gulls && rand()>.61
+    const trill=!gulls && !low && rand()>.61
     let phase=rand()*tau
     phrase(data,start,length,(u,t)=>{
       const vibrato=sin(t*tau*(gulls ? 23 : 39)+u*u*9)
@@ -47,6 +52,64 @@ function calls(data:Float32Array,gulls:boolean,rand:()=>number) {
   // A soft early reflection from the bank, then a smaller, later return.
   for(let i=data.length-1;i>fieldRate*.138;i--)
     data[i]+=.087*data[i-1800]+.043*data[i-3312]
+}
+
+function crickets(data:Float32Array,rand:()=>number) {
+  // Each chirp is a group of closely spaced wing strokes. A second,
+  // quieter caller has a slightly different pitch and pulse spacing.
+  for(const caller of [1,.51]) {
+    const pitch=3510+rand()*890
+    const pulse=.018+rand()*.009
+    const spacing=.31+rand()*.32
+    for(let start=.018+rand()*.44;start<duration.crickets-.17;start+=spacing+.09*rand()) {
+      if(rand()<.18) continue
+      const count=3+floor(rand()*3)
+      const volume=caller*(.53+rand()*.47)
+      for(let j=0;j<count;j++)
+        phrase(data,start+j*pulse,pulse*.8,(u,t)=>
+          volume*sin(PI*u)*sin(tau*pitch*t*(1+.013*u)))
+    }
+  }
+}
+
+function crackle(data:Float32Array,hearth:boolean,rand:()=>number) {
+  let low=0,mid=0
+  for(let i=0;i<data.length;i++) {
+    const noise=rand()-.5
+    low+=.032*(noise-low)
+    mid+=.18*(noise-mid)
+    const ebb=.65+.22*sin(4.21*i/fieldRate)+.13*sin(9.7*i/fieldRate)
+    data[i]=(hearth ? .73*low+.11*mid : .29*(mid-low)+.036*(noise-mid))*ebb
+  }
+  for(let j=0;j<(hearth?157:121);j++) {
+    const start=hearth ? rand()*duration.hearth : floor(5*rand())*.81+rand()**2*.63
+    const length=hearth ? .006+rand()*.025 : .051+rand()*.24
+    const pitch=340+rand()*1781
+    const gain=hearth ? .08+.71*rand()**3 : .061+.17*rand()
+    let mid=0
+    phrase(data,start,length,(u,t)=>{
+      const noise=rand()-.5
+      mid+=.314*(noise-mid)
+      return gain*(hearth ? ((noise+.47*mid)*2.8+.43*sin(tau*pitch*t))*exp(-7.3*u) :
+        (.61*mid+.32*noise)*sin(PI*u)**2)
+    })
+  }
+}
+
+function workshop(data:Float32Array,rand:()=>number) {
+  // Occasional hollow knocks, then the brighter sound of metal tools.
+  for(const at of [.05,.48,.92,1.91,2.24]) {
+    const pitch=at<1 ? 148+rand()*52 : 523+rand()*101
+    const weight=.71+.28*rand()
+    let mid=0
+    phrase(data,at+.049*rand(),.58,(_,t)=>{
+      const partial=tau*pitch*t
+      const noise=rand()-.5
+      mid+=.27*(noise-mid)
+      return weight*((sin(partial)+.61*sin(partial*1.73)+.25*sin(partial*3.47))*
+        exp(-(at<1?43:16)*t)+2.1*noise*exp(-127*t)+3.6*mid*exp(-28*t))
+    })
+  }
 }
 
 // Filter the same airflow into slow pressure, body, rustle and spray. The
@@ -195,14 +258,18 @@ export function fieldRecording(name:Recording,take=0) {
   switch(name) {
     case 'wind': case 'river': case 'surf': landscape(data,name,rand);break
     case 'birds': case 'gulls': calls(data,name==='gulls',rand);break
+    case 'crickets': crickets(data,rand);break
+    case 'leaves': case 'hearth': crackle(data,name==='hearth',rand);break
+    case 'workshop': workshop(data,rand);break
     case 'market': crowd(data,rand);break
     case 'traffic': case 'aircraft': case 'works': machinery(data,name,rand);break
-    default: transients(data,name,rand)
+    case 'clash': case 'impact': case 'alarm': case 'cart': transients(data,name,rand);break
+    default: renderMotion(data,fieldRate,name,rand)
   }
-  // Fade overlapping beds over their outer quarters. Trim one-shot attacks
+  // Fade overlapping beds along their outer edges. Trim one-shot attacks
   // and tails much more briefly to avoid clicks without dulling the transient.
-  const bed=['wind','surf','river','works','market','traffic','aircraft'].includes(name)
-  const attack=bed ? .27 : .001
+  const bed=['wind','surf','river','works','market','traffic','aircraft','leaves','hearth'].includes(name)
+  const attack=bed ? .15 : .001
   let sum=0,peak=0
   for(let i=0;i<data.length;i++) {
     const edge=min(i,data.length-1-i)/data.length

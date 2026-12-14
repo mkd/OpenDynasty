@@ -25,7 +25,7 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-3')=>{
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-4')=>{
     const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
@@ -63,7 +63,7 @@ test('online worlds bind seats to trusted identities, guard stale writes and sur
   const first={code,revision:launched.data.revision,command:{type:'end'}}
   const staleMap=await host('/command',first,'720x360')
   assert.equal(staleMap.status,412)
-  assert.match(staleMap.data.error,/hexagons/)
+  assert.match(staleMap.data.error,/Reload/)
   const ends=await Promise.all([host('/command',first),host('/command',first)])
   assert.deepEqual(ends.map(x=>x.status).sort(),[200,409])
   const other=await guest('/'+code)
@@ -136,7 +136,7 @@ test('managed maps are fixed by the host at creation and survive commands, lists
   t.after(()=>db.close())
   const host=await client('world-builder'), guest=await client('traveler')
   const options={civ:'japan',bots:0,mapSeed:429}
-  const old='720x360-hex-2'
+  const old='720x360-hex-3'
   assert.equal((await host('',options,old)).status,412)
   for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
     assert.equal((await host('',{...options,mapSeed})).status,400)
@@ -165,4 +165,33 @@ test('managed maps are fixed by the host at creation and survive commands, lists
   assert.equal(rooms.find((r:{code:string})=>r.code===code).mapSeed,options.mapSeed)
   assert.deepEqual((await reconnected('/'+code)).data,founded.data)
   assert.deepEqual((await reconnected('/'+earth.data.code)).data,other.data)
+})
+
+test('managed games reserve up to fifteen bot seats, lock the host difficulty and default old rooms to Normal',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('full-table'), guest=await client('visitor')
+  const opts={civ:'finland',bots:15,difficulty:'hard'}
+  for(const bots of [16,-1,1.5,'15',null])
+    assert.equal((await host('',{...opts,bots})).status,400)
+  for(const difficulty of ['Normal','',1,{},['easy'],null])
+    assert.equal((await host('',{...opts,difficulty})).status,400)
+  assert.deepEqual((await host('')).data.rooms,[])
+  const {code,revision}=(await host('',opts)).data
+  assert.equal((await guest('/join',{code,civ:'rome'})).status,409)
+  const launch=await host('/start',{code,revision,difficulty:'easy'})
+  assert.equal(launch.data.view.players.length,16)
+  assert.equal(launch.data.view.difficulty,'hard')
+  const game=await host('/command',{code,revision:launch.data.revision,command:{type:'end'},difficulty:'easy'})
+  assert.equal(game.data.turn,2)
+  assert.equal(game.data.view.difficulty,'hard')
+  assert.equal((await host('')).data.rooms[0].difficulty,'hard')
+  assert.deepEqual((await host('/'+code)).data,game.data)
+  const old=await host('',{civ:'japan',bots:2})
+  assert.equal(old.data.difficulty,'normal')
+  const initial=await host('/start',old.data)
+  db.prepare("UPDATE worlds SET state=json_remove(state,'$.difficulty','$.game.difficulty') WHERE code=?").run(old.data.code)
+  assert.deepEqual((await host('/'+old.data.code)).data,initial.data)
+  const {rooms}=(await host('')).data
+  assert.equal(rooms.find((r:{code:string})=>r.code===old.data.code).difficulty,'normal')
 })

@@ -4,6 +4,7 @@
 import { WIDTH, HEIGHT, MAP_VERSION, validMapSeed } from '../src/earth/geography.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { civs } from '../src/earth/content.ts'
+import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
 const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
@@ -67,6 +68,7 @@ function player(user, civ, seat) {
 function summary(code, revision, members, state) {
   const { host, bots, turn, status } = state
   return { code, revision, host, bots, turn, status, mapSeed: state.mapSeed ?? undefined,
+    difficulty: state.difficulty ?? 'normal',
     players: members.map(({ user, civ }) => ({ user, civ })) }
 }
 
@@ -81,7 +83,7 @@ async function list(db, user) {
   const rows = await db.prepare(`SELECT code, revision, members,
     json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
     json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status,
-    json_extract(state, '$.mapSeed') AS mapSeed
+    json_extract(state, '$.mapSeed') AS mapSeed, json_extract(state, '$.difficulty') AS difficulty
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
   return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), row)) }
 }
@@ -92,11 +94,12 @@ async function checkCapacity(db, user) {
   check(row.n < 24, 409, 'Leave an unused room before creating or joining another.')
 }
 
-async function create(db, user, { civ, bots, mapSeed }) {
-  check(Number.isInteger(bots) && bots >= 0 && bots < 8, 400, 'Choose between zero and seven bots.')
+async function create(db, user, { civ, bots, mapSeed, difficulty = 'normal' }) {
+  check(Number.isInteger(bots) && bots >= 0 && bots < MAX_PLAYERS, 400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
+  check(validDifficulty(difficulty), 400, 'Choose Easy, Normal or Hard difficulty.')
   check(mapSeed === undefined || validMapSeed(mapSeed), 400, 'Choose a map seed between 1 and 2147483647.')
   const members = [player(user, civ, 0)]
-  const state = { format: 1, host: user, bots, mapSeed, turn: 0, status: 'lobby', game: null }
+  const state = { format: 1, host: user, bots, mapSeed, difficulty, turn: 0, status: 'lobby', game: null }
   await checkCapacity(db, user)
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = hex(crypto.getRandomValues(new Uint8Array(4))).toUpperCase()
@@ -117,7 +120,7 @@ async function dispatch(request, db) {
   const read = request.method === 'GET'
   if (read && path === '/api/session') return { user, managed: true }
   if (path === '/api/rooms' || path.startsWith('/api/rooms/'))
-    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'The rules for hexagons and maps changed. Reload this page before continuing.')
+    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'The game rules have changed. Reload this page before continuing.')
   if (read && path === '/api/rooms') return list(db, user)
   let body
   if (read) {
@@ -155,7 +158,7 @@ async function dispatch(request, db) {
   const leaving = path === '/api/rooms/leave'
   if (joining) {
     check(state.status === 'lobby', 409, 'This world has already started.')
-    check(members.length + state.bots < 8, 409, 'All seats are taken.')
+    check(members.length + state.bots < MAX_PLAYERS, 409, 'All seats are taken.')
     check(!members.some(entry => entry.civ === body.civ), 409, 'Another player chose that civilization.')
     member = player(user, body.civ, members.length)
     await checkCapacity(db, user)
@@ -177,7 +180,7 @@ async function dispatch(request, db) {
     check(state.host === user, 403, 'Only the host can start the game.')
     check(!state.game, 409, 'This world has already started.')
     check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
-    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed)
+    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed, state.difficulty)
   } else {
     check(state.status === 'active', 409, 'This world is not taking orders.')
     check(typeof body.command?.type === 'string' && body.command.type !== 'retire', 400, 'Choose a valid order.')

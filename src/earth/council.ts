@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, eras, governments, nextTech, production, projects, religions, techs, year } from './content.ts'
-import { terrain, riverTiles, coordinates } from './geography.ts'
+import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
 import { growthLabel } from './pieces.ts'
@@ -9,7 +9,7 @@ import { district, hexResource } from './resourceui.ts'
 import { forecast } from './forecast.ts'
 import { portrait } from './atlas.ts'
 import { roster, canAutomate, skills } from './roster.ts'
-import { mission, onWatch } from './duty.ts'
+import { mission, onWatch, readyForOrders } from './duty.ts'
 import { status } from './status.ts'
 import { localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
@@ -23,10 +23,6 @@ const names={food:'Food',production:'Production',science:'Science',gold:'Gold',f
 const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h2>${title}</h2>`
 const bar=(now:number,max:number)=>`<div class="rail"><i style="width:${Math.min(100,100*now/max)}%"></i></div>`
 const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(riverTiles.has(i)?' · River':'')
-const tilePosition=(i:number)=>{
-  const {lon,lat}=coordinates(i)
-  return Math.abs(lat)+'°'+(lat>=0?'N':'S')+' '+Math.abs(lon)+'°'+(lon>=0?'E':'W')
-}
 const rise=(value:number)=>value>0?'+'+value:String(value)
 export function resources(v:View) {
   return (Object.keys(defs) as (keyof Yield)[]).map(id=>{
@@ -170,10 +166,12 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   if(s.section==='world') return foreign()
   const u=unitsOf(v).find(x=>x.id===s.unit), c=mine.find(x=>x.tile===s.tile)
   const other=[...v.units,...v.cities].find(x=>x.owner!==v.me&&x.tile===s.tile)
-  const menu=`<div class="unitlist">${unitsOf(v).map(x=>`<button title="${roster[x.kind].name} · ${status(x).label}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${roster[x.kind].name}">
+  const menu=`<div class="unitlist" aria-label="All units">${unitsOf(v).map(x=>`<button class="${readyForOrders(x)?'available':'assigned'}" title="${roster[x.kind].name} · ${status(x).label}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${roster[x.kind].name}">
     ${portrait(x.kind)}<small>${status(x).glyph}</small></button>`).join('')}</div>`+
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
-  return menu+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
+  const group=unitsOf(v).filter(x=>x.tile===s.tile)
+  const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} units here <span>Choose unit ${icon('next')}</span></button>`:''
+  return menu+stack+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

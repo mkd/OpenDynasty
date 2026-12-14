@@ -141,10 +141,12 @@ test('SQLite migrates the room lazily, persisting only a successful command',t=>
   db.exec("CREATE TABLE players(user TEXT PRIMARY KEY); INSERT INTO players VALUES('A'),('B')")
   const room=openRooms(db)
   const code='ABCD1234', old=JSON.stringify(legacy())
-  db.prepare("INSERT INTO rooms VALUES(?, 'A', 0, 7, 'active', 32, 1, ?, 0)").run(code,old)
+  db.prepare(`INSERT INTO rooms (code, host, bots, revision, status, turn, format, game, updated)
+    VALUES(?, 'A', 0, 7, 'active', 32, 1, ?, 0)`).run(code,old)
   db.prepare("INSERT INTO seats VALUES(?, 'A', 'japan', 0),(?, 'B', 'egypt', 1)").run(code,code)
   const state=()=>db.prepare('SELECT game FROM rooms').get()!.game as string
   const before=room('GET','/api/rooms/'+code,'A')
+  assert.equal(before.difficulty,'normal')
   assert.deepEqual(before.view,project(migrateGame(legacy()),0))
   assert.equal(before.revision,7)
   const body={code,revision:7,command:{type:'end'}}

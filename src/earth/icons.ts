@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original 24-unit interface glyphs. Artwork CC BY-SA 4.0.
 const paths = {
+  layers:'M2 8l10-5 10 5-10 5Z M2 12l10 5 10-5M2 16l10 5 10-5',
   globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18Z M5 7q7 3 14 0 M5 17q7-3 14 0',
   shuffle:'M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q1-3 4-3h3m-3-3 3 3-3 3',
   search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',

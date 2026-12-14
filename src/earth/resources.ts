@@ -68,7 +68,7 @@ for(const [civ,pair] of Object.entries(homelands)) {
   }
 }
 
-// Guaranteed districts use the map's start list, never the number of seats.
+// Reserve every district in this map's start list, even on unoccupied sites.
 // Keep generation local to this atlas. Earth landmarks must not leak into a
 // random continent, and reloading a game cannot re-roll nearby deposits.
 type Landmarks=Map<number,ResourceId|undefined>

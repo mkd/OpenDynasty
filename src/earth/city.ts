@@ -10,11 +10,15 @@ import { district } from './resourceui.ts'
 import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
 import { buildError, cost, currentBuild, governor, growth, productionPrice, rushCost } from './rules.ts'
 import { researchTarget } from './state.ts'
+import { awaiting, unitRow } from './unitlist.ts'
 import type { City, Command, View } from './types.ts'
 
 const filters = { all:'All', unit:'Units', city:'Buildings', project:'Space' }
 type Filter = keyof typeof filters
-type Session = { view:View, id:number, filter:Filter, search?:string, branch?:string, submit:(command:Command)=>void }
+type Session = {
+  view:View, id:number, filter:Filter, search?:string, branch?:string,
+  submit:(command:Command)=>void, pickUnit:(id:number)=>void
+}
 let session:Session|undefined
 let sheet:HTMLDialogElement|undefined
 
@@ -50,6 +54,24 @@ function cityPortrait(v:View,c:City) {
 function meter(label:string,value:number,target:number) {
   return `<progress value="${Math.min(value,target)}" max="${target}" aria-label="${label}"></progress>
     <small>${value} / ${target} ${label}</small>`
+}
+function garrison(v:View,c:City,expanded:boolean) {
+  const here=v.units.filter(u=>u.owner===v.me && u.tile===c.tile)
+  const title=`<b>${icon('guard')} Garrison</b>`
+  if(!here.length) return `<section class="cs-garrison" aria-label="Garrison">
+    <div class="cs-post">${title}<small>No units stationed here</small></div></section>`
+  // Match the global queue's priority for new recruits, then show all other duties.
+  const ready=awaiting(v).filter(u=>u.tile===c.tile)
+  const pending=new Set(ready)
+  const units=[...ready,...here.filter(u=>!pending.has(u))]
+  return `<section class="cs-garrison" aria-label="Garrison">
+    <details${expanded?' open':''}>
+      <summary class="cs-post">${title}<span class="cs-count">${units.length}</span>
+        ${ready.length?`<small>${ready.length} awaiting orders</small>`:''}
+      </summary>
+      <div class="unit-rows">${units.map(u=>unitRow(v,u)).join('')}</div>
+    </details>
+  </section>`
 }
 function population(v:View,c:City) {
   const capped=c.population>=capacity(v)
@@ -238,10 +260,12 @@ function render(reset=false) {
   const draft=!reset && sheet.querySelector<HTMLFormElement>('#cs-rename:not([hidden])')
   const editing=draft && unlocked(v) && c.name===sheet.querySelector('#city-name')!.textContent
   const expanded=!reset && sheet.querySelector<HTMLDetailsElement>('.district')?.open
+  const showGarrison=reset || (sheet.querySelector<HTMLDetailsElement>('.cs-garrison details')?.open??true)
   const positions=new Map<string,number>()
   const top=reset?0:sheet.scrollTop
-  if(!reset) for(const node of sheet.querySelectorAll<HTMLElement>('.cs-body,.cs-ledger,.cs-orders')) {
-    positions.set(node.className,node.scrollTop)
+  if(!reset) for(const selector of ['.cs-body','.cs-ledger','.cs-orders','.cs-garrison .unit-rows']) {
+    const pane=sheet.querySelector<HTMLElement>(selector)
+    if(pane) positions.set(selector,pane.scrollTop)
   }
   sheet.innerHTML=`<div class="cs-title">
       <div class="cs-cycle">
@@ -264,6 +288,7 @@ function render(reset=false) {
       <div class="cs-ledger">
         ${cityPortrait(v,c)}
         ${district(v,c,expanded)}
+        ${garrison(v,c,showGarrison)}
         ${population(v,c)}
         ${c.buildings.length?`<div class="cs-built"><span class="kicker">Built</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
       </div>
@@ -275,13 +300,23 @@ function render(reset=false) {
   filterUnits(true)
   if(draft && editing) sheet.querySelector('#cs-rename')!.replaceWith(draft)
   sheet.scrollTop=top
-  for(const [name,top] of positions) sheet.querySelector<HTMLElement>('.'+name)!.scrollTop=top
+  for(const [selector,top] of positions) {
+    const pane=sheet.querySelector<HTMLElement>(selector)
+    if(pane) pane.scrollTop=top
+  }
   if(draft && !editing) sheet.querySelector<HTMLButtonElement>('[data-city-ui="rename"]')!.focus({preventScroll:true})
   else if(draft && focus && draft.contains(focus)) focus.focus({preventScroll:true})
   else if(search && focus && search.contains(focus)) focus.focus({preventScroll:true})
   else if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
     .find(button=>button.dataset.cityUi===focus.dataset.cityUi)?.focus({preventScroll:true})
-  else if(focus?.tagName==='SUMMARY') sheet.querySelector<HTMLElement>('.district summary')?.focus({preventScroll:true})
+  else if(focus?.dataset.pickUnit) {
+    const row=sheet.querySelector<HTMLElement>(`[data-pick-unit="${focus.dataset.pickUnit}"]`)
+    const target=row??sheet.querySelector<HTMLElement>('.cs-garrison summary')
+    target?.focus({preventScroll:true})
+  } else if(focus?.tagName==='SUMMARY') {
+    const section=focus.classList.contains('cs-post')?'.cs-garrison':'.district'
+    sheet.querySelector<HTMLElement>(section+' summary')?.focus({preventScroll:true})
+  }
 }
 function interact(event:MouseEvent) {
   if(!session||!sheet || !(event.target instanceof Element)) return
@@ -290,6 +325,15 @@ function interact(event:MouseEvent) {
     const rect=sheet.getBoundingClientRect()
     if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom) closeCity()
     return
+  }
+  const row=event.target.closest<HTMLButtonElement>('[data-pick-unit]')
+  if(row) {
+    const {view,id,pickUnit}=session
+    const city=owned(view).find(c=>c.id===id)
+    const unit=view.units.find(u=>u.id===Number(row.dataset.pickUnit))
+    if(!city||!unit||unit.owner!==view.me||unit.tile!==city.tile) return
+    closeCity()
+    return pickUnit(unit.id)
   }
   const button=event.target.closest<HTMLButtonElement>('[data-city-ui]')
   if(!button||button.disabled) return
@@ -320,7 +364,7 @@ function interact(event:MouseEvent) {
   if(action==='rush'||action==='festival') submit({type:action,city:id})
 }
 
-export function openCity(view:View,cityId:number,submit:(command:Command)=>void):void {
+export function openCity(view:View,cityId:number,submit:Session['submit'],pickUnit:Session['pickUnit']):void {
   if(!owned(view).some(c=>c.id===cityId)) return
   if(!sheet) {
     sheet=document.createElement('dialog')
@@ -341,7 +385,7 @@ export function openCity(view:View,cityId:number,submit:(command:Command)=>void)
     sheet.addEventListener('close',()=>{ if(!sheet?.open) session=undefined })
     document.body.append(sheet)
   }
-  session={view,id:cityId,filter:'all',submit}
+  session={view,id:cityId,filter:'all',submit,pickUnit}
   render(true)
   if(!sheet.open) sheet.showModal()
 }

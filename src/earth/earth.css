@@ -323,3 +323,30 @@ dialog.inspection{width:min(590px,96vw);overflow:auto}
   .map-picker button,#settings select{padding-block:4px}
   #settings .hint{display:none}
 }
+
+/* Seat count and policy belong to the same campaign. */
+.ai-setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}
+.ai-setup label{display:grid;gap:4px;font-size:13px;color:var(--dim)}
+.ai-setup select{color:var(--ink);font-size:15px;max-width:100%}
+#ai-hint{grid-column:1/-1;font-size:12px}
+#settings .ai-setup select{padding-block:7px}
+#content .album{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#playing-track{color:var(--mint);margin-top:-6px}
+@media(max-height:705px){
+  #settings .ai-setup{gap:4px 10px}
+  #settings .ai-setup select{font-size:14px;padding:6px}
+  #settings .ai-setup label{gap:2px}
+  #settings{gap:7px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  #ai-hint{display:none}
+  #settings .ai-setup label{font-size:12px}
+  #settings .ai-setup select{padding:3px}
+  #settings .gold{padding:6px}
+}
+.sound-tests button{padding:9px 5px;color:var(--mint);font-size:14px}
+.sound-tests button:disabled{opacity:.55}
+.sound-tests button .icon{width:17px}
+#sound[aria-pressed=false]::after{content:'';position:absolute;inset:50% 12%;border-top:1.6px solid currentColor;transform:rotate(-45deg);box-shadow:0 1px #0e222a}
+#sound{position:relative}
+@media(max-width:420px){.sound-tests{gap:5px}.sound-tests button{font-size:13px}}

@@ -4,6 +4,7 @@ import { civs, nextTech } from './content.ts'
 import { land, neighbors, distance, origin, withWorld } from './geography.ts'
 import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
+import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
 import type { Game, Empire, Kind, Leader, Unit, View, Yield } from './types.ts'
 
 export function check(value:unknown, message:string):asserts value {
@@ -61,13 +62,14 @@ export function observe(g:Game,owner:number) {
   }
 }
 export { origin }
-export function createGame(humans:string[],bots:number,mapSeed?:number):Game {
-  return withWorld(mapSeed,()=>startCampaign(humans,bots,mapSeed))
-}
-function startCampaign(humans:string[],bots:number,mapSeed?:number):Game {
+export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal'):Game {
   const count=humans.length+bots
-  check(humans.length && count>=2 && count<=8 && Number.isInteger(bots) && bots>=0,'A game needs two to eight participants.')
+  check(humans.length && count>=2 && count<=MAX_PLAYERS && Number.isInteger(bots) && bots>=0,'A game needs 2 to '+MAX_PLAYERS+' participants.')
   check(humans.every(c=>Object.hasOwn(civs,c)) && new Set(humans).size===humans.length,'Choose different civilizations.')
+  check(validDifficulty(difficulty),'Choose Easy, Normal or Hard.')
+  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed),count)
+}
+function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number):Game {
   const names=[...humans]
   // Place some neighbors close enough for early diplomacy, others overseas.
   const pool=Object.keys(civs).filter(c=>!names.includes(c))
@@ -83,7 +85,7 @@ function startCampaign(humans:string[],bots:number,mapSeed?:number):Game {
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:2,hex:true,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,hex:true,difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   if(mapSeed!==undefined) game.mapSeed=mapSeed
   const starts=names.map((name,i)=>origin(name,i))
@@ -105,7 +107,7 @@ function startCampaign(humans:string[],bots:number,mapSeed?:number):Game {
   return game
 }
 export function totals(g:Game,me:number) {
-  return withWorld(g.mapSeed,()=>sumIncome(g,me))
+  return withWorld(g.mapSeed,()=>sumIncome(g,me),g.players.length)
 }
 function sumIncome(g:Game,me:number) {
   const self=g.players[me]
@@ -122,7 +124,7 @@ function sumIncome(g:Game,me:number) {
   return {income,yields}
 }
 export function project(g:Game,me:number):View {
-  return withWorld(g.mapSeed,()=>playerView(g,me))
+  return withWorld(g.mapSeed,()=>playerView(g,me),g.players.length)
 }
 function playerView(g:Game,me:number):View {
   check(g.players[me],'No such seat.')
@@ -135,7 +137,7 @@ function playerView(g:Game,me:number):View {
     id:u.id,owner:u.owner,kind:u.kind,tile:u.tile,hp:u.hp,moves:u.moves,target:null,auto:false,asleep:false})
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
-  return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
+  return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}
 }
 export function researchTarget(p:Empire) {

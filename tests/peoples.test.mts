@@ -37,14 +37,14 @@ test('each civilization has its own identity and valid settlement names',()=>{
   }
 })
 
-test('every Earth opening fits eight seats without obscuring deposits or stacking escorts',()=>{
+test('every Earth opening fits sixteen seats without obscuring deposits or stacking escorts',()=>{
   const starts=Object.keys(civs).map(id=>origin(id))
   for(const [i,tile] of starts.entries())
     for(const other of starts.slice(i+1)) assert.ok(distance(tile,other)>=3)
   for(const civ of Object.keys(civs)) {
-    const game=createGame([civ],7)
-    assert.equal(new Set(game.players.map(p=>p.civ)).size,8,civ)
-    assert.equal(new Set(game.units.map(u=>u.tile)).size,32,civ)
+    const game=createGame([civ],15)
+    assert.equal(new Set(game.players.map(p=>p.civ)).size,16,civ)
+    assert.equal(new Set(game.units.map(u=>u.tile)).size,64,civ)
     for(const unit of game.units) {
       const owner=game.players[unit.owner].civ
       assert.equal(distance(unit.tile,origin(owner)),unit.kind==='settler'?0:1,owner)

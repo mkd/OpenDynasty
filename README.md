@@ -19,22 +19,30 @@ For a shared online game, see [hosting and saves](docs/hosting.md) and [Docker a
 
 ## The first turns
 
-1. Choose one of 25 civilizations. Search by name, modern country or capital. Pick **Earth** for familiar geography or **New World** for new continents. The shuffle button changes the map and its seed. The globe centers on your starting tile. Choose one to seven computer opponents for solo play, or choose **Host**, create a private room and use **Copy invite link**. Friends can open the link, choose a free civilization and press **Join world**. They can also paste the link or eight-character code under **Join**. Each person needs their own browser session. The host starts the world once the other players have joined.
+1. Choose one of 25 civilizations. Search by name, modern country or capital. Pick **Earth** for familiar geography or **New World** for new continents. The shuffle button changes the map and its seed. The globe centers on your starting tile. Choose 1–15 computer opponents and their [difficulty](docs/rivals.md) for solo play, or choose **Host**, create a private room and use **Copy invite link**. Friends can open the link, choose a free civilization and press **Join world**. They can also paste the link or eight-character code under **Join**. Each person needs their own browser session. The host starts the world once the other players have joined.
 2. Select your **Settler** and **Found city**. The city window opens with its growth date, production forecast and available orders. Reopen it from the settlement or its name. On the map, **Kyoto · 1 ↑ 5t** means population one with growth expected in five turns. A governor builds infrastructure as it becomes available. Choose **Settler** in city production to expand. Training consumes one population. Found the next city at least three hexes from any existing city.
 3. Move the **Explorer** to reveal terrain and meet rivals. Set the **Worker** to automate improvements. Farms need Agriculture, mines need Masonry and roads need The wheel. Use the **Warrior** to protect a frontier. Select a highlighted hex to move. For a longer trip, press **G** or **Go to** and point at a destination. The arrow shows the path, numbered stops and travel time. **≈** marks an estimate beyond sight. Click to commit or press **Escape** to cancel. On touchscreens tap once to preview and again to confirm.
 4. Choose **Research**, select any discovery in the tree to preview its prerequisites, years and unlocks, then press **Set research goal**. The game schedules prerequisites and carries forward unspent science. Writing unlocks libraries, Oral traditions unlocks the founding of a religion, and Written law allows monarchy. **Society** manages reforms and faith. **World** shows diplomatic offers and the race to Mars.
-5. Choose **End turn**. Orders take effect as the server accepts them. After all active humans finish, computer players and automated units act, cities harvest and the calendar advances by **100 years**. There is no turn limit. The server saves every accepted order.
+5. Review **Awaiting orders** beside **End turn**. Choose a unit to give orders, or use **Wait** to skip this turn. You can end a turn with units still available. Orders take effect as the server accepts them. After all active humans finish, computer players and automated units act, cities harvest and the calendar advances by **100 years**. There is no turn limit. The server saves every accepted order.
 6. Build an orbital shipyard, a fusion core and a living habitat. After planetary engineering, complete the Mars colony to win. A simultaneous finish favors the larger science reserve, then the earlier seat. The last independent civilization also wins. When all humans fall, the leading surviving rival wins.
 
-Drag the map, zoom with the wheel or pinch, and use the overview to jump between continents. Keyboard shortcuts include **N** for the next unit, **F** to found a city, **E** to end a turn and **Escape** for the menu. Tap the music note to toggle audio. The game menu has separate music, ambience and effects controls and an optional grid. Select a unit and open **3D view** to rotate it, preview its movement and choose a formation. Select the most recent report to review the chronicle.
+Drag the map, zoom with the wheel or pinch, and use the overview to jump between continents. Keyboard shortcuts include **U** for units awaiting orders, **N** for the next available unit, **F** to found a city, **E** to end a turn and **Escape** for the menu. Tap the music note to toggle audio. The game menu has separate music, ambience and effects controls and an optional grid. Select a unit and open **3D view** to rotate it, preview its movement and choose a formation. Select the most recent report to review the chronicle.
 
 A guest session lasts 14 days. Register before it expires to recover your games on another device. **Return to worlds** preserves your seat. **Leave this world permanently** hands the seat to a bot and removes the world when the last human leaves.
 
 On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
 
-## Version 0.7.0
+## Version 0.8.0
 
-New campaigns give every player **100 gold**, including computer opponents. Existing treasuries carry over. The host chooses the map for a multiplayer room. On [New World](docs/newworld.md), every starting district has a river, fruit and stone. The same seed gives everyone the same terrain and resources when they reconnect.
+**Opponents.** Choose **Easy** for peaceful exploration, **Normal** for the original pace or **Hard** for rivals that invest early in expansion and science. The host chooses one level for the campaign. Older games use Normal. All levels play by the same economic rules.
+
+**Orders.** New recruits sound a short horn call and appear first in the list. Click their notification to take command. Several completions in one harvest share a notification. Units return to the list when they finish traveling, recover or wake from sentry duty and have movement left. A numbered badge marks a stack. Click the hex to choose a unit, or select the city name and open **Garrison** to see all stationed units and their current orders.
+
+**Audio.** Open **Game menu → Music and sound settings** to rotate or repeat three [original pieces](docs/audio.md). Listen for marching ranks, hoofbeats, engines or a ship’s wake as you travel. The environment changes with the selected hex. Use the Nature, March and Recruit previews to check the mix. After reloading a game, click or press a key to resume sound.
+
+## World and campaign
+
+New campaigns give every player **100 gold**, including computer opponents. Existing treasuries carry over. The host chooses the map for a multiplayer room. On [New World](docs/newworld.md), every starting district has a river, fruit and stone. The game restores terrain and resources from the seed and seat count when players reconnect.
 
 The nine new choices are Castile (Spain), Wessex (England), Thirteen Colonies (United States), West Francia (France), Suomi (Finland), Svear (Sweden), Portucale (Portugal), Đại Việt (Vietnam) and Majapahit (Indonesia). These names come from different periods. On Earth, the starting locations approximate their historical regions.
 
@@ -56,7 +64,7 @@ The alternate-history campaign has 28 technologies across six eras, five governm
 
 Small badges on the map and in the unit list show current orders. **Sentry** wakes when an enemy comes within two hexes. Eligible units with full movement can **Fortify** for extra defense from the next turn. **Wait** skips one turn. **Recover** rests a wounded unit until it heals. **Wake** returns a unit to manual control. Environmental sounds follow the selected place, population and era. Battles, defenses and captures have separate cues.
 
-Private rooms support two to eight participants including bots. A disconnected human can hold up the next turn. Public matchmaking, turn timers and multi-server hosting are outside this build. The previous valley experiment survives only in legacy save support and separate art studies. Its saves cannot become Earth campaigns.
+Private rooms support up to 16 participants including bots. Host reserves at least one place for a friend and allows up to 14 bots. A disconnected human can hold up the next turn. Public matchmaking, turn timers and multi-server hosting are outside this build. The previous valley experiment survives only in legacy save support and separate art studies. Its saves cannot become Earth campaigns.
 
 | Responsibility | Source |
 | --- | --- |
