@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
+import { withWorld } from './geography.ts'
 import { order, wakeWatch } from './orders.ts'
 import { cost, currentBuild, growth, movement, progress } from './rules.ts'
 import { automatic, runBot } from './rival.ts'
@@ -99,6 +100,9 @@ function resolveRound(g:Game) {
   for(let i=0;i<g.players.length;i++) observe(g,i)
 }
 export function applyCommand(state:Game,me:number,input:unknown):Game {
+  return withWorld(state.mapSeed,()=>resolveCommand(state,me,input))
+}
+function resolveCommand(state:Game,me:number,input:unknown):Game {
   check(state.winner===null,'This campaign is over.')
   check(input && typeof input==='object' && !Array.isArray(input),'Choose an order.')
   const c=input as Command

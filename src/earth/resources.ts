@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The client and the authoritative server derive deposits from the same
 // immutable Earth. A save needs no resource table and changing seats has no effect.
-import { coordinates, neighbors, origin, terrain, type Terrain } from './geography.ts'
+import { coordinates, neighbors, origin, terrain, world, radius, land, type Terrain } from './geography.ts'
 import type { City, Empire } from './types.ts'
 
 type Bonus = {food:number,production:number,gold:number,defense:number}
@@ -52,7 +52,10 @@ const homelands:Record<string,[ResourceId,ResourceId]>={
   persia:['iron','fruit'], mali:['gold','fruit'], japan:['fish','deer'],
   inca:['copper','deer'], norse:['iron','deer'], haudenosaunee:['stone','deer'],
   swahili:['fish','fruit'], khmer:['stone','fruit'], ethiopia:['cattle','fruit'],
-  mongolia:['horses','deer']
+  mongolia:['horses','deer'],
+  spain:['horses','fruit'], england:['stone','deer'], america:['cattle','deer'],
+  france:['cattle','fruit'], finland:['fish','deer'], sweden:['iron','deer'],
+  portugal:['fish','fruit'], vietnam:['fish','fruit'], indonesia:['stone','fruit']
 }
 const landmarks=new Map<number,ResourceId|undefined>()
 for(const [civ,pair] of Object.entries(homelands)) {
@@ -65,20 +68,53 @@ for(const [civ,pair] of Object.entries(homelands)) {
   }
 }
 
+// Guaranteed districts use the map's start list, never the number of seats.
+// Keep generation local to this atlas. Earth landmarks must not leak into a
+// random continent, and reloading a game cannot re-roll nearby deposits.
+type Landmarks=Map<number,ResourceId|undefined>
+const districts=new WeakMap<typeof world,Landmarks>()
+function startingDistricts() {
+  const cached=districts.get(world)
+  if(cached) return cached
+  const result:Landmarks=new Map()
+  for(const start of world.starts) {
+    const ring=neighbors(start)
+    const food=ring.find(t=>terrain[t]==='grass'||terrain[t]==='plains')
+    const quarry=ring.find(t=>terrain[t]==='forest'||terrain[t]==='hills'||terrain[t]==='mountains')
+      ??ring.find(t=>t!==food && land(t))
+    if(food===undefined || quarry===undefined) throw new Error('Missing starting district.')
+    result.set(start,undefined)
+    for(const t of ring) result.set(t,undefined)
+    result.set(food,'fruit')
+    result.set(quarry,'stone')
+  }
+  for(const start of world.starts) {
+    // Nearby deposits can lie across an inlet. The radius measures hexes, not a land route.
+    const options=radius(start,4).filter(t=>!result.has(t))
+    for(const id of ['cattle','iron','horses','fish'] as const) {
+      const t=options.find(t=>!result.has(t)&&biomes[terrain[t]][1].includes(id))
+      if(t!==undefined) result.set(t,id)
+    }
+  }
+  districts.set(world,result)
+  return result
+}
+
 export function resourceAt(tile:number):ResourceId|undefined {
   if(!Number.isInteger(tile)||tile<0||tile>=terrain.length) return
-  if(landmarks.has(tile)) return landmarks.get(tile)
+  const fixed=world.seed===undefined?landmarks:startingDistricts()
+  if(fixed.has(tile)) return fixed.get(tile)
   const [chance,options]=biomes[terrain[tile]]
   // Independent of the terrain noise. One uniform draw determines whether
   // a deposit exists, then its rank within the weighted list above.
-  let hash=Math.imul(tile+0x9e3779b9,0x85ebca6b)
+  let hash=Math.imul(tile+(world.seed??0)+0x9e3779b9,0x85ebca6b)
   hash=Math.imul(hash^(hash>>>13),0xc2b2ae35)
   const roll=((hash^(hash>>>16))>>>0)*100/4294967296
   if(roll>=chance) return
   const id=options[Math.floor(roll*options.length/chance)]
   // Keep the original draw and its yield. In regions without native deer,
   // the same food hex supplies fruit instead. Starting districts are fixed above.
-  if(id==='deer' && terrain[tile]!=='tundra') {
+  if(world.seed===undefined && id==='deer' && terrain[tile]!=='tundra') {
     const {lon,lat}=coordinates(tile)
     const africa=lon>=-18 && lon<60 && lat<24
     const oceania=(lon>112 && lat< -10) || (lon>130 && lat<0) || (lon< -145 && lat<25)

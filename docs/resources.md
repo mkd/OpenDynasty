@@ -1,8 +1,10 @@
-# Earth resources
+# City resources
 
 A city can work its own hex and the six hexes touching it. Each citizen works one available resource automatically. The three-hex minimum between city centers prevents two cities from claiming the same resource.
 
-Every starting location has fruit or deer available immediately and one resource to unlock through research. Founding Kyoto on Japan’s starting hex gives your first citizen deer. With Sailing and a second citizen, the city also gains food from the coastal fish.
+On Earth, every starting location has fruit or deer available immediately and one resource to unlock through research. Founding Kyoto on Japan’s starting hex gives your first citizen deer. With Sailing and a second citizen, the city also gains food from the coastal fish.
+
+On [New World](newworld.md), every starting position offers fruit and stone on neighboring hexes. The first is usable immediately and the second after Masonry. The generator places cattle, iron, horses and fish on suitable terrain within four hexes where possible. Some resources may sit across water or need a second city. Only worked resources count toward the city’s output.
 
 | Resource | Research needed | Benefit per worked hex |
 | --- | --- | --- |
@@ -26,7 +28,7 @@ Food, production and gold count each harvest. Workers can add farms, mines and r
 
 ## Map and saved games
 
-[Resource placement](../src/earth/resources.ts) uses fixed Earth tile IDs, terrain and a small set of balanced starting districts. The locations are designed for gameplay and approximate each biome. Version 0.6 replaces deer with fruit in parts of Africa and Oceania, preserving the same food and research requirements. Cattle and horses represent domestic stock. Resource locations stay the same across solo games, multiplayer rooms and saved worlds, regardless of which civilizations are playing. Computer settlers only score resources on explored hexes.
+[Resource placement](../src/earth/resources.ts) uses fixed Earth tile IDs, terrain and a small set of balanced starting districts. The locations are designed for gameplay and approximate each biome. Version 0.6 replaces deer with fruit in parts of Africa and Oceania, preserving the same food and research requirements. Cattle and horses represent domestic stock. Version 0.7 adds nine starting districts on Earth. For a given map and version, resources stay in place across solo games, multiplayer rooms and saved worlds, regardless of which civilizations are playing. Computer settlers only score resources on explored hexes.
 
 Both the browser and the server derive resources from the same map. Existing saves gain the new yields automatically. Loading a save preserves accumulated food, production and gold. The next harvest uses the updated yields.
 

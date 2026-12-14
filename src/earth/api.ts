@@ -2,7 +2,7 @@
 import { MAP_VERSION } from './geography.ts'
 import type { Command, Room, RoomSummary } from './types.ts'
 
-export type Checkpoint={id:number,name:string,civ:string,turn:number,saved:number}
+export type Checkpoint={mapSeed?:number,id:number,name:string,civ:string,turn:number,saved:number}
 
 export class Failure extends Error {
   status:number
@@ -37,9 +37,9 @@ export class Server {
   async list() {
     return this.user ? (await this.request<{rooms:RoomSummary[]}>('rooms')).rooms : []
   }
-  async create(civ:string,bots:number) {
+  async create(civ:string,bots:number,mapSeed?:number) {
     if(!this.user) await this.identify('guest')
-    return this.request<Room>('rooms',{civ,bots})
+    return this.request<Room>('rooms',{civ,bots,mapSeed})
   }
   async join(civ:string,code:string) {
     if(!this.user) await this.identify('guest')

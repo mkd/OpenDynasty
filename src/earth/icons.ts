@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original 24-unit interface glyphs. Artwork CC BY-SA 4.0.
 const paths = {
+  globe:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M3 12h18 M12 3q-8 9 0 18 8-9 0-18Z M5 7q7 3 14 0 M5 17q7-3 14 0',
+  shuffle:'M3 6h3c5 0 6 12 11 12h4m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q1-3 4-3h3m-3-3 3 3-3 3',
+  search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l6 6',
   grain:'M4 21 20 5 M8 17Q2 16 4 10Q9 12 8 17 M12 13Q7 11 9 6Q13 7 12 13 M16 9Q12 6 14 2Q18 4 16 9 M8 17Q10 22 15 19Q14 15 8 17 M12 13Q15 17 20 14Q17 11 12 13 M16 9Q19 11 22 9Q20 6 16 9 M17 7Q16 2 22 2Q22 6 17 7',
   wood:'M7 20h10l-5-7 4 1-4-7h2L10 2 6 7h2l-5 7 5-1-5 7h4Zm3 0v2m6-17 5 8h-2l3 5h-3',
   coin:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-9-5 4 5-4 5-4-5Z',

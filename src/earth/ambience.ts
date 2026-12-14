@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original environmental sound design, CC BY-SA 4.0.
-import { distance, neighbors, rivers, terrain } from './geography.ts'
+import { distance, neighbors, riverTiles, terrain } from './geography.ts'
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
 import { variation } from './instruments.ts'
 import type { View } from './types.ts'
 
-const riverTiles=new Set(rivers)
 const {min,max}=Math
 export type Mix=Record<Atmosphere,number>
 

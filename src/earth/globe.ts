@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Orthographic projection of the same tile data used by the game. The pin is
 // the center of the selected civilization's actual starting tile.
-import { terrain, coord, coordinates } from './geography.ts'
-import { origin } from './state.ts'
+import { terrain, coord, coordinates, world, origin } from './geography.ts'
 const colors={
   coast:[46,144,157],ocean:[18,76,105],plains:[205,177,106],forest:[92,139,92],
   desert:[225,181,114],hills:[164,141,98],mountains:[203,191,172],tundra:[166,167,133],
@@ -38,13 +37,17 @@ export function globe(canvas:HTMLCanvasElement) {
     context.putImageData(pixels,0,0)
   }
   let lon=0,lat=0,frame=0,first=true
-  return (name:string)=>{
-    const center=coordinates(origin(name))
+  let previous:typeof world|undefined
+  return (name:string,seat=0)=>{
+    const center=coordinates(origin(name,seat))
+    const changed=previous!==world
+    previous=world
+    canvas.setAttribute('aria-label',(world.seed?'New World':'Earth')+' centered on your starting location')
     const x=center.lon*radians,y=center.lat*radians
-    if(!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
+    if(!changed&&!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
     const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))
     const begin=performance.now()
-    const instant=first || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const instant=changed || first || matchMedia('(prefers-reduced-motion: reduce)').matches
     first=false
     cancelAnimationFrame(frame)
     function spin(time:number) {

@@ -70,7 +70,7 @@ test('marine mammals use open seas and coasts, with land animals in their native
   assert.deepEqual(sea,new Set(['whale coast','whale ocean','dolphins coast','dolphins ocean']))
 })
 
-test('all 16 openings have a few distinct sightings in the initial viewport, away from starting units',t=>{
+test('all Earth openings have a few distinct sightings in the initial viewport, away from starting units',t=>{
   const totals={quiet:0,natural:0,abundant:0}
   for(const civ in civs) {
     const game=createGame([civ],1)

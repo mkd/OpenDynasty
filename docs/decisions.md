@@ -62,3 +62,10 @@ Next balance checks should compare human expansion and technology paths against 
 - Use the same [forecast](../src/earth/forecast.ts) in city and map displays. Simulate future harvests with current policies and discoveries. Mark citizen requirements and show delivery separately from paying for the work. On changing orders, return paid gold and retain earned work.
 - Persist orders and combat counters with the world. Expose private orders only to their owner. Require a refreshed browser for the new roster. Use optional fields so older saves load directly.
 - Keep regional species and scenery deterministic. Keep the same resource yields. Derive ambient sound from the selected hex, population and era. Respect separate volume settings and reduced motion.
+
+## 2026-12-14 · OD-010
+
+- Keep Earth as the default. Store the [New World](newworld.md) seed in the room and campaign so joins and reloads reproduce the same terrain without storing a second map in each save. Scope geography to a synchronous engine call and restore it on exit. Never hold the selection across asynchronous work.
+- Use the existing five economic bonuses for the nine additional civilizations. Each bonus now has five choices. Set the treasury at game creation only. Earlier saves keep their balances.
+- Use the same [route search](../src/earth/route.ts) for the pointer preview and each turn of automatic travel. Ignore unseen roads and occupants in the estimate. Mark travel beyond sight as approximate. Automatic travel stops or detours to avoid initiating combat.
+- Replace permanent unit names with owner-visible order badges and contextual [hover cards](../src/earth/hover.ts). Keep selection and quick orders usable without hover. Preserve the still illustrations at strategic zoom and animate close-up models according to their current orders.

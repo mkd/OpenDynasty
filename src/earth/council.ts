@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, eras, governments, nextTech, production, projects, religions, techs, year } from './content.ts'
-import { terrain, rivers, coordinates } from './geography.ts'
+import { terrain, riverTiles, coordinates } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
 import { growthLabel } from './pieces.ts'
@@ -22,7 +22,7 @@ const defs={food:'grain',production:'wood',science:'lore',gold:'coin',faith:'sun
 const names={food:'Food',production:'Production',science:'Science',gold:'Gold',faith:'Faith'}
 const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h2>${title}</h2>`
 const bar=(now:number,max:number)=>`<div class="rail"><i style="width:${Math.min(100,100*now/max)}%"></i></div>`
-const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(rivers.includes(i)?' · River':'')
+const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(riverTiles.has(i)?' · River':'')
 const tilePosition=(i:number)=>{
   const {lon,lat}=coordinates(i)
   return Math.abs(lat)+'°'+(lat>=0?'N':'S')+' '+Math.abs(lon)+'°'+(lon>=0?'E':'W')
@@ -157,7 +157,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       return `<button title="${hint}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${label}</button>`
     }
     const threat=onWatch(u,v.units,v.relations)
-    return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?'Choose a destination anywhere on Earth.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
+    return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?'Point to preview a route. Select a hex to travel.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
       <div class="unit-orders"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${s.route?'Cancel route':'Go to…'}</button>
       ${dutyButton('sentry','Sentry',threat?'Hostile unit nearby':'Wake when an enemy is within two hexes',threat)}
       ${canFortify(u)?dutyButton('fortify','Fortify','Start with full movement. Gain 35% base defense next turn.',u.moves!==movement(u.kind,p)):''}

@@ -25,7 +25,7 @@ The provisional city silhouettes follow the founder across conquests. Colors and
 
 Original visual and musical material is credited to OpenDynasty contributors under CC BY-SA 4.0 where applicable. Code is AGPL-3.0-only.
 
-## 0.5 and 0.6 map studies
+## 0.5 to 0.7 map studies
 
 The twelve transparent [WebP sheets](../public/art) are original OpenAI image generation studies made on 13 December 2026 for OpenDynasty. They are credited under the same terms as the concepts above. The original six WebP exports use quality 93 and alpha quality 95. The game loads them locally. Each sheet is the editable raster source in this release. They have no layered originals or hidden 3D geometry. The [atlas](../src/earth/atlas.ts) records the source rectangles and ground anchors.
 
@@ -46,7 +46,7 @@ The twelve transparent [WebP sheets](../public/art) are original OpenAI image ge
 
 The six new unit sheets add 86 portraits to the four starting roles. The [portrait index](../src/earth/atlas.ts) gives the exact order. The city menu, unit selector and map share the same source rectangles. The animated miniatures use original procedural [land](../src/earth/modelland.ts), [marine](../src/earth/modelnavy.ts), [aerial](../src/earth/modelair.ts) and [animal](../src/earth/modelbeasts.ts) geometry.
 
-The map camera stays at a fixed angle. Cinematic and Tactical use static [illustrations](../src/earth/figures.ts) at rest. Sculpted uses the procedural meshes continuously. Moving and rotating figures always use the mesh renderer, so some costumes, vehicles and poses differ between the close portrait and its animated counterpart. Fish on the map are independently drawn [animated schools](../src/earth/shoals.ts). The water mask keeps them off the beach. The still fish illustration is used in the interface.
+The map camera stays at a fixed angle. Tactical uses [illustrations](../src/earth/figures.ts) at rest. Cinematic switches from portraits to 3D figures when a hex reaches 195 CSS pixels wide. Sculpted uses the procedural meshes continuously. The [pose controller](../src/earth/modelpose.ts) varies head, arm and stance movements by order. Sentries look around, defenders brace and workers lean into their tasks. Reduced motion keeps a static pose. Moving and rotating figures always use the mesh renderer, so some costumes, vehicles and poses differ between the close portrait and its animated counterpart. Fish on the map are independently drawn [animated schools](../src/earth/shoals.ts). The water mask keeps them off the beach. The still fish illustration is used in the interface.
 
 The [nature guide](../src/earth/natureguide.ts) uses the same art as the map. The [humpback and dolphin models](../src/earth/cetaceans.ts) surface and dive through the water. Schools of sardines, yellowfin tuna, butterflyfish, salmon and lake perch each have their own silhouettes and motion. Reduced motion freezes the water and its inhabitants in a visible pose. The land mammals and new trees are still illustrations. The [habitats](../src/earth/habitats.ts) and [tree distributions](../src/earth/woodland.ts) approximate regional ranges for play.
 

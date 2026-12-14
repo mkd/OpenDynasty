@@ -3,14 +3,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { kinds, roster, type Kind } from '../src/earth/roster.ts'
-import { renderPose, type Formation } from '../src/earth/models.ts'
+import { closeUnit, renderPose, type Formation } from '../src/earth/models.ts'
+import { armJoint, gestureFor, motionFrame, posture, type Gesture } from '../src/earth/modelpose.ts'
+import { sub, type Point } from '../src/earth/modelmesh.ts'
 import type { Terrain } from '../src/earth/geography.ts'
 
-function pose(kind:Kind,yaw=0,phase=.81,terrain:Terrain='grass',variant:Formation='vanguard',detailed=false) {
+function pose(kind:Kind,yaw=0,phase=.81,terrain:Terrain='grass',variant:Formation='vanguard',detailed=false,gesture?:Gesture) {
   const size=detailed ? 228 : 102
   const data=new Uint8ClampedArray(size*size*4)
   const image={data,width:size,height:size} as ImageData
-  renderPose(image,{kind,phase,era:3,style:'stone',heraldry:0xcc3154,moving:true},variant,terrain,yaw,detailed)
+  renderPose(image,{kind,phase,era:3,style:'stone',heraldry:0xcc3154,moving:gesture===undefined,gesture},variant,terrain,yaw,detailed)
   let opaque=0
   for(let i=3;i<data.length;i+=4) if(data[i]>210) opaque++
   assert.ok(opaque>size*size*.022,kind+' needs a visible silhouette')
@@ -47,5 +49,50 @@ test('moving formations and detailed inspection render for each model family',()
     assert.notEqual(pose(kind,0,.16),pose(kind,0,1.763),kind)
     pose(kind,.69,.113,'grass','column')
     pose(kind,-.78,.899,'grass','company',true)
+  }
+})
+
+test('near-camera animation preserves distant illustrations and reduced-motion poses',()=>{
+  assert.equal(closeUnit(150,'cinematic'),false)
+  assert.equal(closeUnit(220,'cinematic'),true)
+  assert.equal(closeUnit(245,'tactical'),false)
+  const watch={kind:'explorer',id:2,stance:'sentry',auto:false,asleep:false} as const
+  assert.equal(motionFrame(0,false,false,watch).frame,0)
+  assert.equal(motionFrame(0,false,true,watch).gesture,'sentry')
+  assert.equal(posture(0,'sentry').shade,1)
+  assert.ok(posture(0,'fortified').brace>.9)
+  assert.equal(motionFrame(150,true,false,watch).gesture,'idle')
+  assert.notEqual(motionFrame(850,false,false,watch).frame,motionFrame(850,false,false,{...watch,id:3}).frame)
+  const ready={...watch,stance:undefined}
+  assert.equal(gestureFor(ready),'idle')
+  assert.equal(gestureFor({...ready,auto:true}),'survey')
+  assert.equal(gestureFor({...ready,asleep:true}),'sleep')
+  assert.equal(gestureFor({...ready,kind:'worker',task:'farm'}),'work')
+})
+
+test('the watch cycle turns both ways and keeps upper arm and forearm lengths',()=>{
+  assert.ok(posture(Math.PI*.5,'sentry').sweep>.8)
+  assert.ok(posture(Math.PI*1.5,'sentry').sweep<-.8)
+  assert.equal(posture(Math.PI,'sentry').shade,0)
+  for(const side of [-1,1]) {
+    const shoulder:Point=[side*.246,.026,0]
+    for(const hand of [[side*.104,.366,.271],[side*.363,-.542,.131],[side*.116,.032,.416]] as Point[]) {
+      const elbow=armJoint(shoulder,hand,side)
+      for(const end of [shoulder,hand]) assert.ok(Math.abs(Math.hypot(...sub(end,elbow))-.325)<1e-8)
+    }
+  }
+})
+
+test('orders produce distinct silhouettes in both inspector and strategy camera',()=>{
+  for(const detail of [false,true]) {
+    const states:Gesture[]=['idle','sentry','fortifying','fortified','recover','sleep']
+    const images=states.map(g=>pose('warrior',0,1.42,'grass','vanguard',detail,g))
+    assert.equal(new Set(images).size,states.length)
+    for(const kind of ['explorer','worker','settler','knight','hound','tank','caravel','fighter'] as const) {
+      const at=(g:Gesture,phase:number)=>pose(kind,.3,phase,'grass','vanguard',detail,g)
+      const action=kind==='worker'?'work':'sentry'
+      assert.notEqual(at(action,0),at(action,1.37),kind)
+      assert.notEqual(at(action,1.37),at('idle',1.37),kind)
+    }
   }
 })

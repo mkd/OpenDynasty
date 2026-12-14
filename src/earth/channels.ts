@@ -1,21 +1,33 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original procedural river beds and floodplains, CC BY-SA 4.0.
-import { HEIGHT, WIDTH, coord, rivers, terrain, trace, neighbors } from './geography.ts'
+import { HEIGHT, WIDTH, coord, riverTiles as river, terrain, trace, neighbors, world } from './geography.ts'
 import { waterways } from './land.ts'
 import { CHUNK, GRAIN, SIZE, index, random, surfaceNoise } from './relief.ts'
 
-export const river=new Set(rivers)
-const sources=new Set(waterways.map(line=>coord(...line[0])))
-// A pair of adjacent hexes may lie on separate branches of a river. Follow
-// the geographic polyline rather than adding spurious links at every fork.
-const reaches=new Map<number, Set<number>>()
-function link(from:number,to:number) {
-  if(!river.has(from)) return
-  let next=reaches.get(from)
-  if(!next) reaches.set(from,next=new Set())
-  next.add(to)
+export { river }
+const networks=new WeakMap<typeof world,{sources:Set<number>,reaches:Map<number,Set<number>>}>()
+function riverNetwork() {
+  const known=networks.get(world)
+  if(known) return known
+  const sources=new Set(world.flow?world.rivers:waterways.map(line=>coord(...line[0])))
+  const reaches=new Map<number, Set<number>>()
+  function link(from:number,to:number) {
+    if(!river.has(from)) return
+    let next=reaches.get(from)
+    if(!next) reaches.set(from,next=new Set())
+    next.add(to)
+  }
+  function connect(from:number,to:number) {
+    link(from,to)
+    link(to,from)
+    if(world.flow) sources.delete(to)
+  }
+  if(world.flow) for(const [from,to] of world.flow) connect(from,to)
+  else trace(waterways,connect)
+  const network={sources,reaches}
+  networks.set(world,network)
+  return network
 }
-trace(waterways,(from,to)=>{ link(from,to); link(to,from) })
 type Point={x:number,y:number}
 function clamp(x:number) { return Math.min(1,Math.max(0,x)) }
 
@@ -40,6 +52,7 @@ function curve(field:Float32Array,start:Point,control:Point,end:Point,bend:numbe
 }
 
 function bed(left:number,top:number) {
+  const {sources,reaches}=riverNetwork()
   let field:Float32Array|undefined
   function node(x:number,y:number) {
     const rand=random(index(left+x,top+y)*2917)

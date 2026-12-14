@@ -2,11 +2,10 @@
 // This module is shared by the server, order previews and bot decisions.
 import { roster, isUnit } from './roster.ts'
 import { civs, production, projects, techs } from './content.ts'
-import { radius, neighbors, distance, land, terrain, rivers } from './geography.ts'
+import { radius, neighbors, distance, land, terrain, riverTiles as river } from './geography.ts'
 import { cityResources } from './resources.ts'
 import type {City, Empire, Improvement, Kind, Unit, Yield} from './types.ts'
 
-const river = new Set(rivers)
 export { radius }
 export function movement(kind:Kind,p:Empire) {
   return roster[kind].moves+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))

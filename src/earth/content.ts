@@ -3,11 +3,11 @@ import { roster } from './roster.ts'
 // Historical names are an alternate-history premise. Origins refer to modern Earth.
 export type Style = 'stone'|'timber'|'tile'|'adobe'|'step'
 type Civ = {
-  name:string, region:string, color:string, style:Style, lon:number, lat:number,
+  name:string, modern?:string, region:string, color:string, style:Style, lon:number, lat:number,
   cities:string[], gift:'food'|'production'|'science'|'gold'|'faith'
 }
-function civ(name:string,region:string,lon:number,lat:number,color:string,style:Style,gift:Civ['gift'],cities:string):Civ {
-  return {name,region,lon,lat,color,style,gift,cities:cities.split('|')}
+function civ(name:string,region:string,lon:number,lat:number,color:string,style:Style,gift:Civ['gift'],cities:string,modern?:string):Civ {
+  return {name,modern,region,lon,lat,color,style,gift,cities:cities.split('|')}
 }
 export const civs:Record<string,Civ> = {
   egypt:civ('Egypt','Nile Valley',31,30,'#f3c35c','adobe','food','Memphis|Thebes|Giza|Abydos|Heliopolis|Sais|Aswan'),
@@ -25,7 +25,27 @@ export const civs:Record<string,Civ> = {
   swahili:civ('Swahili','East African coast',39,-6,'#a8dec0','stone','gold','Kilwa|Mombasa|Lamu|Pate|Malindi|Zanzibar'),
   khmer:civ('Khmer','Tonlé Sap',104,13,'#e8ac63','step','faith','Angkor|Hariharalaya|Isanapura|Koh Ker|Longvek'),
   ethiopia:civ('Ethiopia','Abyssinian Highlands',39,14,'#9cc580','stone','faith','Aksum|Adulis|Lalibela|Gondar|Harar'),
-  mongolia:civ('Mongolia','Orkhon Valley',103,47,'#86afe5','timber','production','Karakorum|Ordu-Baliq|Khentii|Ölgii|Khovd')
+  mongolia:civ('Mongolia','Orkhon Valley',103,47,'#86afe5','timber','production','Karakorum|Ordu-Baliq|Khentii|Ölgii|Khovd'),
+  spain:civ('Castile','Northern Meseta',-3.7,42.34,'#f36584','stone','faith',
+    'Burgos|Toledo|Segovia|Valladolid|Ávila|Salamanca|Soria','Spain'),
+  england:civ('Wessex','Itchen Valley',-1.31,51.06,'#f4efce','timber','science',
+    'Winchester|Wantage|Wareham|Exeter|Wilton|Dorchester|Chippenham','England'),
+  america:civ('Thirteen Colonies','Delaware Valley',-75.16,39.95,'#779bff','timber','gold',
+    'Philadelphia|Boston|New York|Newport|Annapolis|Charles Town|Savannah','United States'),
+  france:civ('West Francia','Seine Basin',2.35,48.85,'#a39bff','stone','food',
+    'Paris|Laon|Reims|Tours|Orléans|Rouen|Poitiers','France'),
+  // The Turku waterfront falls in a coastal cell. Start one hex upriver
+  // so three escorts and both deposits fit beside the settler.
+  finland:civ('Suomi','Aura River Valley',22.58,60.65,'#78caff','timber','science',
+    'Turku|Porvoo|Ulvila|Rauma|Naantali|Viipuri|Hämeenlinna','Finland'),
+  sweden:civ('Svear','Uppland',17.63,59.9,'#ffe14d','timber','production',
+    'Uppsala|Sigtuna|Västerås|Strängnäs|Stockholm|Enköping|Örebro','Sweden'),
+  portugal:civ('Portucale','Douro Estuary',-8.61,41.15,'#5cda90','stone','gold',
+    'Porto|Guimarães|Braga|Viseu|Coimbra|Lamego|Barcelos','Portugal'),
+  vietnam:civ('Đại Việt','Red River Delta',105.85,21.03,'#ff754a','tile','food',
+    'Thăng Long|Hoa Lư|Vân Đồn|Thiên Trường|Tây Đô|Hội An|Phú Xuân','Vietnam'),
+  indonesia:civ('Majapahit','East Java',112.38,-7.55,'#ffad94','step','faith',
+    'Trowulan|Tuban|Gresik|Surabaya|Daha|Singhasari|Lasem','Indonesia')
 }
 
 export const eras = ['First settlements','Ancient world','Age of inquiry','Industrial age','Information age','Interplanetary age']

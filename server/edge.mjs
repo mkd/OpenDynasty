@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private hosting only. The upstream identity gateway must replace any
 // client-supplied identity header and reject anonymous traffic.
-import { WIDTH, HEIGHT, MAP_VERSION } from '../src/earth/geography.ts'
+import { WIDTH, HEIGHT, MAP_VERSION, validMapSeed } from '../src/earth/geography.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { civs } from '../src/earth/content.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
@@ -66,7 +66,8 @@ function player(user, civ, seat) {
 
 function summary(code, revision, members, state) {
   const { host, bots, turn, status } = state
-  return { code, revision, host, bots, turn, status, players: members.map(({ user, civ }) => ({ user, civ })) }
+  return { code, revision, host, bots, turn, status, mapSeed: state.mapSeed ?? undefined,
+    players: members.map(({ user, civ }) => ({ user, civ })) }
 }
 
 function describe(code, revision, members, state, seat) {
@@ -79,7 +80,8 @@ const membership = `EXISTS (SELECT 1 FROM json_each(worlds.members) AS member
 async function list(db, user) {
   const rows = await db.prepare(`SELECT code, revision, members,
     json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
-    json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status
+    json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status,
+    json_extract(state, '$.mapSeed') AS mapSeed
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
   return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), row)) }
 }
@@ -90,10 +92,11 @@ async function checkCapacity(db, user) {
   check(row.n < 24, 409, 'Leave an unused room before creating or joining another.')
 }
 
-async function create(db, user, { civ, bots }) {
+async function create(db, user, { civ, bots, mapSeed }) {
   check(Number.isInteger(bots) && bots >= 0 && bots < 8, 400, 'Choose between zero and seven bots.')
+  check(mapSeed === undefined || validMapSeed(mapSeed), 400, 'Choose a map seed between 1 and 2147483647.')
   const members = [player(user, civ, 0)]
-  const state = { format: 1, host: user, bots, turn: 0, status: 'lobby', game: null }
+  const state = { format: 1, host: user, bots, mapSeed, turn: 0, status: 'lobby', game: null }
   await checkCapacity(db, user)
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = hex(crypto.getRandomValues(new Uint8Array(4))).toUpperCase()
@@ -113,9 +116,9 @@ async function dispatch(request, db) {
   if (supplied !== null) check(supplied === user, 409, 'Your signed-in account changed. Refresh first.')
   const read = request.method === 'GET'
   if (read && path === '/api/session') return { user, managed: true }
+  if (path === '/api/rooms' || path.startsWith('/api/rooms/'))
+    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'The rules for hexagons and maps changed. Reload this page before continuing.')
   if (read && path === '/api/rooms') return list(db, user)
-  if (path.startsWith('/api/rooms/'))
-    check(request.headers.get('x-opendynasty-map') === MAP_VERSION, 412, 'The rules for hexagons and units changed. Reload this page before continuing.')
   let body
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
@@ -174,7 +177,7 @@ async function dispatch(request, db) {
     check(state.host === user, 403, 'Only the host can start the game.')
     check(!state.game, 409, 'This world has already started.')
     check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
-    state.game = createGame(members.map(entry => entry.civ), state.bots)
+    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed)
   } else {
     check(state.status === 'active', 409, 'This world is not taking orders.')
     check(typeof body.command?.type === 'string' && body.command.type !== 'retire', 400, 'Choose a valid order.')

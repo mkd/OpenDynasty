@@ -33,7 +33,7 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-2') {
+  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-3') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -244,4 +244,78 @@ test('named solo saves survive registration and restart, restore independently, 
   const both=await room('/join',other,{code:shared.code,civ:'rome'})
   const game=await room('/start',account,both)
   assert.equal((await request('checkpoints',account,{...game,name:'Shared'})).status,404)
+})
+
+test('only creation sets the map and all seats keep it across a lobby restart and host transfer', async t => {
+  const {request, room, identify, restart} = await fixture(t)
+  const host=await identify(), guest=await identify(), friend=await identify()
+  const options={civ:'japan',bots:0,mapSeed:2147483647}
+  const old='720x360-hex-2'
+  assert.equal((await request('rooms',host,options,old)).status,412)
+  for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
+    assert.equal((await request('rooms',host,{...options,mapSeed})).status,400)
+  assert.deepEqual((await (await request('rooms',host)).json()).rooms,[])
+  const {code}=await room('',host,options)
+  assert.equal((await request('rooms/'+code,guest)).status,404)
+  const joined=await room('/join',guest,{code,civ:'rome',mapSeed:42})
+  assert.equal(joined.mapSeed,options.mapSeed)
+  assert.equal((await request('rooms/start',guest,joined)).status,403)
+  await restart()
+  const lobby=await room('/join',friend,{code,civ:'china'})
+  assert.equal(lobby.mapSeed,options.mapSeed)
+  assert.equal((await request('rooms/leave',host,lobby)).status,200)
+  const transfer=await room('/'+code,guest)
+  assert.equal(transfer.host,guest.user)
+  assert.equal(transfer.mapSeed,options.mapSeed)
+  const world=await room('/start',guest,{...transfer,mapSeed:42})
+  const other=await room('/'+code,friend)
+  for(const seat of [world,other]) {
+    assert.equal(seat.mapSeed,options.mapSeed)
+    assert.equal(seat.view!.mapSeed,options.mapSeed)
+    assert.equal(seat.view!.self.gold,100)
+  }
+  assert.notEqual(world.view!.units[0].tile,other.view!.units[0].tile)
+  assert.equal((await request('rooms/'+code,host)).status,404)
+  assert.equal((await request('rooms/'+code,friend,undefined,old)).status,412)
+  const first=await room('/command',guest,{code,revision:world.revision,command:{type:'end'}})
+  const next=await room('/command',friend,{code,revision:first.revision,command:{type:'end'}})
+  assert.equal(next.turn,2)
+  assert.equal(next.view!.mapSeed,options.mapSeed)
+  await restart()
+  assert.deepEqual(await room('/'+code,friend),next)
+})
+
+test('an Earth room and a New World checkpoint stay independent after deleting the original room', async t => {
+  const {request, room, identify, restart} = await fixture(t)
+  const a=await identify(), b=await identify()
+  const start=async (mapSeed?:number)=>{
+    const lobby=await room('',a,{civ:'japan',bots:1,mapSeed})
+    const {code,revision}=await room('/start',a,lobby)
+    return room('/command',a,{code,revision,command:{type:'found',unit:1}})
+  }
+  const world=await start(1), earth=await start()
+  assert.equal('mapSeed' in earth,false)
+  assert.equal('mapSeed' in earth.view!,false)
+  assert.equal(world.view!.mapSeed,1)
+  assert.notEqual(world.view!.cities[0].tile,earth.view!.cities[0].tile)
+  assert.deepEqual(await room('/'+world.code,a),world)
+  const listed=async()=> (await (await request('rooms',a)).json()).rooms as Room[]
+  const rooms=await listed()
+  assert.equal(rooms.find(entry=>entry.code===earth.code)?.mapSeed,undefined)
+  assert.equal(rooms.find(entry=>entry.code===world.code)?.mapSeed,1)
+  const save={code:world.code,revision:world.revision,name:'Horizon',mapSeed:42}
+  const {id}=await (await request('checkpoints',a,save)).json()
+  assert.equal((await request('rooms/leave',a,save)).status,200)
+  await restart()
+  assert.equal((await request('rooms/'+world.code,a)).status,404)
+  assert.deepEqual((await (await request('checkpoints',b)).json()).saves,[])
+  const {saves}=await (await request('checkpoints',a)).json()
+  assert.equal(saves[0].mapSeed,1)
+  assert.equal((await request('checkpoints/restore',a,{id},'720x360-hex-2')).status,412)
+  assert.equal((await request('checkpoints/restore',b,{id})).status,404)
+  const restored=await (await request('checkpoints/restore',a,{id,mapSeed:42})).json()
+  assert.equal(restored.mapSeed,1)
+  assert.deepEqual(restored.view,world.view)
+  assert.deepEqual(await room('/'+earth.code,a),earth)
+  assert.equal((await listed()).length,2)
 })

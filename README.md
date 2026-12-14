@@ -1,6 +1,6 @@
 # OpenDynasty
 
-An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
+An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
 ## Run a server
 
@@ -19,9 +19,9 @@ For a shared online game, see [hosting and saves](docs/hosting.md) and [Docker a
 
 ## The first turns
 
-1. Choose one of 16 civilizations. The globe centers on its starting tile. Choose one to seven computer opponents for solo play, or choose **Host**, create a private room and use **Copy invite link**. Friends can open the link, choose a free civilization and press **Join world**. They can also paste the link or eight-character code under **Join**. Each person needs their own browser session. The host starts the world once the other players have joined.
+1. Choose one of 25 civilizations. Search by name, modern country or capital. Pick **Earth** for familiar geography or **New World** for new continents. The shuffle button changes the map and its seed. The globe centers on your starting tile. Choose one to seven computer opponents for solo play, or choose **Host**, create a private room and use **Copy invite link**. Friends can open the link, choose a free civilization and press **Join world**. They can also paste the link or eight-character code under **Join**. Each person needs their own browser session. The host starts the world once the other players have joined.
 2. Select your **Settler** and **Found city**. The city window opens with its growth date, production forecast and available orders. Reopen it from the settlement or its name. On the map, **Kyoto · 1 ↑ 5t** means population one with growth expected in five turns. A governor builds infrastructure as it becomes available. Choose **Settler** in city production to expand. Training consumes one population. Found the next city at least three hexes from any existing city.
-3. Move the **Explorer** to reveal terrain and meet rivals. Set the **Worker** to automate improvements. Farms need Agriculture, mines need Masonry and roads need The wheel. Use the **Warrior** to protect a frontier. Select a highlighted hex to move or **Go to** for a longer route.
+3. Move the **Explorer** to reveal terrain and meet rivals. Set the **Worker** to automate improvements. Farms need Agriculture, mines need Masonry and roads need The wheel. Use the **Warrior** to protect a frontier. Select a highlighted hex to move. For a longer trip, press **G** or **Go to** and point at a destination. The arrow shows the path, numbered stops and travel time. **≈** marks an estimate beyond sight. Click to commit or press **Escape** to cancel. On touchscreens tap once to preview and again to confirm.
 4. Choose **Research**, select any discovery in the tree to preview its prerequisites, years and unlocks, then press **Set research goal**. The game schedules prerequisites and carries forward unspent science. Writing unlocks libraries, Oral traditions unlocks the founding of a religion, and Written law allows monarchy. **Society** manages reforms and faith. **World** shows diplomatic offers and the race to Mars.
 5. Choose **End turn**. Orders take effect as the server accepts them. After all active humans finish, computer players and automated units act, cities harvest and the calendar advances by **100 years**. There is no turn limit. The server saves every accepted order.
 6. Build an orbital shipyard, a fusion core and a living habitat. After planetary engineering, complete the Mars colony to win. A simultaneous finish favors the larger science reserve, then the earlier seat. The last independent civilization also wins. When all humans fall, the leading surviving rival wins.
@@ -32,11 +32,17 @@ A guest session lasts 14 days. Register before it expires to recover your games 
 
 On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
 
-## Version 0.6.0
+## Version 0.7.0
+
+New campaigns give every player **100 gold**, including computer opponents. Existing treasuries carry over. The host chooses the map for a multiplayer room. On [New World](docs/newworld.md), every starting district has a river, fruit and stone. The same seed gives everyone the same terrain and resources when they reconnect.
+
+The nine new choices are Castile (Spain), Wessex (England), Thirteen Colonies (United States), West Francia (France), Suomi (Finland), Svear (Sweden), Portucale (Portugal), Đại Việt (Vietnam) and Majapahit (Indonesia). These names come from different periods. On Earth, the starting locations approximate their historical regions.
+
+Hover over a unit to check its current order and remaining moves. You can select a member of a stack or issue an order directly. Hover over your city to see growth and production, then choose **Open city** to make changes. On a touchscreen use the selection panel.
 
 Earth has **259,200 hexes** on a 720 × 360 grid. Movement, sight, road links, settlement spacing, borders and combat share the same six neighbors. Longitude wraps. Honshu has 97 connected land hexes. Existing Earth games migrate automatically. Reload open tabs after upgrading. Version 0.4 positions stay in place, though a few improvements at the corners of the old square radius may now lie beyond a city’s two-hex reach.
 
-Open **Map style** to compare three presentations on the same position. **Cinematic** uses detailed illustrations when stationary and animated models in motion. **Sculpted** keeps units and cities in 3D. **Tactical** uses smaller figures and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
+Open **Map style** to compare three presentations on the same position. **Cinematic** uses detailed illustrations at normal scale and animated models during movement or at close zoom. Sentries scan the horizon and fortified troops brace behind their shields. **Sculpted** keeps units and cities in 3D. **Tactical** uses smaller figures and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
 
 Each citizen automatically works one of [nine resources](docs/resources.md) on the city hex or its neighbors. Check **First harvest** before settling and **Local resources** in any city you manage. Hover over a resource or select its hex to see its benefits in the side panel. Resource names stay off the map in every style. As Japan, try founding Kyoto and researching Sailing. Deer feed your first citizen and a second citizen can work the coastal fish.
 

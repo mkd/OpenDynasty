@@ -12,12 +12,17 @@ export function openCheckpoints(db) {
     saved INTEGER NOT NULL, game TEXT NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS saved_worlds ON checkpoints(user, id DESC);`)
-  const list = db.prepare('SELECT id,name,civ,turn,saved FROM checkpoints WHERE user=? ORDER BY id DESC')
+  const list = db.prepare(`SELECT id,name,civ,turn,saved,json_extract(game,'$.mapSeed') AS mapSeed
+    FROM checkpoints WHERE user=? ORDER BY id DESC`)
+  const count = db.prepare('SELECT count(*) AS n FROM checkpoints WHERE user=?')
   const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game) VALUES(?,?,?,?,?,?)')
   const fetch = db.prepare('SELECT civ,game FROM checkpoints WHERE user=? AND id=?')
   const remove = db.prepare('DELETE FROM checkpoints WHERE user=? AND id=?')
   return (method, path, user, body, {create, readGame, write, response}) => {
-    if (method === 'GET' && path === '/api/checkpoints') return { saves: list.all(user) }
+    if (method === 'GET' && path === '/api/checkpoints') {
+      const saves = list.all(user).map(save => ({ ...save, mapSeed: save.mapSeed ?? undefined }))
+      return { saves }
+    }
     if (method !== 'POST') throw new RequestError(404, 'Unknown save operation.')
     if (path === '/api/checkpoints') {
       const {code, revision} = body
@@ -31,7 +36,7 @@ export function openCheckpoints(db) {
       if (!room || room.status !== 'active')
         throw new RequestError(404, 'Choose an active solo game to save.')
       if (revision !== room.revision) throw new RequestError(409, 'This world changed. Save again.')
-      if (list.all(user).length >= 40) throw new RequestError(409, 'Delete an older save to free a slot.')
+      if (count.get(user).n >= 40) throw new RequestError(409, 'Delete an older save to free a slot.')
       const game = readGame(code)
       if (game.players[0].bot || game.players.slice(1).some(p => !p.bot))
         throw new RequestError(409, 'Shared worlds save automatically.')
@@ -48,7 +53,7 @@ export function openCheckpoints(db) {
     }
     if (path === '/api/checkpoints/restore') {
       const game = migrateGame(JSON.parse(row.game))
-      const copy = create(user, {civ: row.civ, bots: game.players.length - 1})
+      const copy = create(user, {civ: row.civ, bots: game.players.length - 1, mapSeed: game.mapSeed})
       write(copy, game)
       return response(copy.code, user, game)
     }

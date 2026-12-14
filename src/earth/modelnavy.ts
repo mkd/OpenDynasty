@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original unit models and motion studies, CC BY-SA 4.0.
+import { posture } from './modelpose.ts'
 import { Mesh, add, tau, type Point } from './modelmesh.ts'
 import { gold, pennant, type Costume } from './people.ts'
 import { enamel, glass, iron, navy, panel, sides, silver } from './modelparts.ts'
@@ -54,7 +55,8 @@ function deckPlanes(m:Mesh) {
 }
 
 export function fleet(m:Mesh,c:Costume,form:string,lead:boolean) {
-  const id:string=c.kind,t=c.phase,bob=.037*sin(t)
+  const {brace,rest,lookout}=posture(c.phase,c.gesture)
+  const id:string=c.kind,t=c.phase,bob=.024*sin(t)-.049*brace-.06*rest
   const carrier=form==='carrier',merchant=id==='transport',early=id==='ironclad'
   const large=carrier||merchant||id==='battleship',modern=id==='aegis'
   if(form==='sub') return submersible(m,c,.196+bob)
@@ -148,7 +150,7 @@ export function fleet(m:Mesh,c:Costume,form:string,lead:boolean) {
         m.rod([x,y,s*(.286-.042*j)],[x,y+.093,s*(.286-.042*j)],.012,.011,enamel)
       }
     }
-    const p:Point=[0,.203*tiers+.648,0]
+    const p:Point=[0,.203*tiers+.648+(lookout ? .168 : 0),0]
     m.rod([0,.203*tiers,0],p,.052,.021,silver,66)
     m.rod([-.272,p[1]-.251,0],[.272,p[1]-.251,0],.017,.017,iron)
     if(modern || carrier) m.oval([0,p[1]-.31,0],.141,.163,.141,enamel,73,14)

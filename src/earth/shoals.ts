@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original marine wildlife, CC BY-SA 4.0. All positions are relative to the
 // centre of one hex. A shoal carries no simulation state between camera moves.
-import { coordinates, terrain } from './geography.ts'
+import { coordinates, terrain, world } from './geography.ts'
 import { marineWater } from './habitats.ts'
 
 type Brush=CanvasRenderingContext2D
@@ -47,7 +47,7 @@ export function shoalAt(tile:number):Shoal {
   const {lat,lon}=coordinates(tile)
   const coast=terrain[tile]==='coast'
   const choice=(Math.imul(tile+1,0x9e3779b1)>>>12)%100
-  if(lon>=-5 && lon<=42 && lat>=30 && lat<=46.5) return 'sardines'
+  if(world.seed===undefined && lon>=-5 && lon<=42 && lat>=30 && lat<=46.5) return 'sardines'
   const tropical=Math.abs(lat)<31
   if(coast && tropical && choice>=51) return 'butterflyfish'
   if(coast && lat>=42 && choice>=40) return 'salmon'

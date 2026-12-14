@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original procedural miniature canopies, ground cover and scree, CC BY-SA 4.0.
-import { HEIGHT, coordinates, neighbors, terrain } from './geography.ts'
+import { HEIGHT, coordinates, neighbors, terrain, world } from './geography.ts'
 import { marineWater, region, tibetanPlateau } from './habitats.ts'
 import { stamp } from './atlas.ts'
 import { CHUNK, GRAIN, SIZE, index, random, type Relief } from './relief.ts'
@@ -232,6 +232,16 @@ type Mix=readonly [Tree,Tree,Tree]
 function woodlandMix(id:number,river:boolean,season:number):Mix|undefined {
   const {lat,lon}=coordinates(id), latitude=Math.abs(lat)
   const upland=terrain[id]==='hills'||terrain[id]==='mountains'
+  if(world.seed!==undefined) {
+    if(latitude>68) return
+    if(latitude>51) return ['fir','pine','birch']
+    if(latitude<25 && !upland && neighbors(id).some(marineWater)) return ['mangrove','jungle','broadleaf']
+    if(terrain[id]==='jungle') return ['jungle','broadleaf','jungle']
+    if(upland) return latitude>38?['cedar','fir','pine']:['cedar','pine','cypress']
+    if(river) return ['willow','oak','broadleaf']
+    if(latitude<27) return ['acacia','broadleaf','baobab']
+    return season<.28?['oak','blossom','birch']:['oak','maple','amber']
+  }
   if(lat>=67 || treeless(id) || tibetanPlateau(id)) return
   if(!river && steppe(id) && terrain[id]==='plains' && season<.75) return
   const coldCoast=lon> -82 && lon< -69 && lat< -4 || lon>6 && lon<20 && lat< -12
@@ -279,7 +289,7 @@ export function treeStands(id:number,rivers:ReadonlySet<number>) {
   const rand=random(Math.imul(id+17,0x6ab632d7))
   const mix=woodlandMix(id,rivers.has(id),rand())
   if(!mix) return trees
-  const dense=(kind==='forest'||kind==='jungle') && !savanna(id)
+  const dense=(kind==='forest'||kind==='jungle') && (world.seed!==undefined || !savanna(id))
   const groups=dense?7:kind==='hills'?3:1+Math.floor(rand()*2)
   for(let g=0;g<groups;g++) {
     const roll=rand()

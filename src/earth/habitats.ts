@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ambient animals belong to the atlas. They have no orders, yields or save data.
 import { civs } from './content.ts'
-import { coord, coordinates, neighbors, origin, radius, raster, terrain } from './geography.ts'
+import { coord, coordinates, neighbors, origin, radius, raster, terrain, world } from './geography.ts'
 import { inlandWaters, type Shape } from './land.ts'
 import { resourceAt } from './resources.ts'
 
@@ -34,7 +34,28 @@ function water(tile:number) {
   return terrain[tile]==='coast'||terrain[tile]==='ocean'
 }
 
+// Large open basins host marine life. Isolated lakes get freshwater fish.
+// Cache the component once per body of water on the displayed map.
+const waters=new WeakMap<typeof world,Uint8Array>()
+function openWater(tile:number) {
+  let mask=waters.get(world)
+  if(!mask) waters.set(world,mask=new Uint8Array(terrain.length))
+  if(!mask[tile]) {
+    const basin=[tile]
+    mask[tile]=1
+    for(const at of basin) for(const next of neighbors(at)) {
+      if(!mask[next] && water(next)) {
+        mask[next]=1
+        basin.push(next)
+      }
+    }
+    if(basin.length>=1500) for(const at of basin) mask[at]=2
+  }
+  return mask[tile]===2
+}
+
 export function marineWater(tile:number) {
+  if(world.seed!==undefined) return water(tile) && openWater(tile)
   return water(tile) && (!basin(tile)||blackSea(tile))
 }
 
@@ -93,9 +114,19 @@ function habitat(tile:number):Animal[] {
   const {lat,lon}=coordinates(tile),ground=terrain[tile]
   if(water(tile)) {
     if(!marineWater(tile)||Math.abs(lat)>70) return []
-    if(sheltered(tile)) return Math.abs(lat)<=56?['dolphins']:[]
+    if(world.seed===undefined && sheltered(tile)) return Math.abs(lat)<=56?['dolphins']:[]
     if(Math.abs(lat)>56) return ['whale']
     return ground==='coast'?['dolphins','dolphins','whale']:['dolphins','whale']
+  }
+  if(world.seed!==undefined) {
+    const climate=Math.abs(lat)
+    if(ground==='ice'||ground==='tundra')
+      return lat>=62 && neighbors(tile).some(marineWater)?['polar']:[]
+    if(ground==='mountains'||ground==='hills') return climate>36?['ibex','yak']:['llama','ibex']
+    if(ground==='desert') return climate<36?['kangaroo']:['fox']
+    if(ground==='jungle') return ['elephant','tiger']
+    if(climate<27) return ground==='forest'?['boar','tiger']:['zebra','elephant']
+    return ground==='forest'?['bear','fox','boar']:['fox','bison']
   }
   if(ground==='ice'||ground==='tundra') {
     // Arctic coast and the edge of pack ice. Exclude Fennoscandia and Iceland.
@@ -130,7 +161,16 @@ const encounters:Record<string,[number,number,Animal][]>={
   swahili:[[38.25,-6.75,'elephant'],[40.25,-6.25,'dolphins'],[40.25,-7.75,'whale']],
   khmer:[[103.25,12.75,'elephant'],[104.75,12.25,'tiger'],[102.75,11.25,'dolphins']],
   ethiopia:[[38.25,13.75,'zebra'],[39.75,12.75,'ibex']],
-  mongolia:[[102.25,46.25,'yak'],[104.25,47.75,'ibex']]
+  mongolia:[[102.25,46.25,'yak'],[104.25,47.75,'ibex']],
+  spain:[[-4.25,41.75,'ibex'],[-2.75,41.75,'boar'],[-2.75,43.25,'dolphins']],
+  england:[[-2.25,51.25,'fox'],[-.75,50.25,'dolphins']],
+  america:[[-76.25,40.25,'fox'],[-74.25,38.75,'dolphins']],
+  france:[[1.25,48.75,'boar'],[2.75,49.25,'fox']],
+  finland:[[21.25,61.25,'bear'],[23.25,61.75,'fox']],
+  sweden:[[16.75,59.25,'fox'],[17.75,60.75,'bear']],
+  portugal:[[-9.75,41.25,'dolphins'],[-7.75,40.75,'boar'],[-8.25,42.25,'fox']],
+  vietnam:[[105.25,20.75,'tiger'],[107.25,20.75,'dolphins'],[106.25,22.25,'boar']],
+  indonesia:[[113.25,-7.75,'tiger'],[111.75,-8.75,'dolphins']]
 }
 const fixed=new Map<number,{id:Animal,quiet:boolean}>()
 const reserved=new Set<number>(),opening=new Set<number>()
@@ -159,12 +199,12 @@ const chance={quiet:.035,natural:.115,abundant:.30}
 
 export function animalAt(tile:number,density:Density='natural'):Animal|undefined {
   if(!Number.isInteger(tile)||tile<0||tile>=terrain.length) return
-  if(reserved.has(tile)) {
+  if(world.seed===undefined && reserved.has(tile)) {
     const site=fixed.get(tile)
     if(density==='quiet' && !site?.quiet) return
     return site?.id
   }
-  if(density!=='abundant' && opening.has(tile)) return
+  if(world.seed===undefined && density!=='abundant' && opening.has(tile)) return
   const score=rank(tile)
   const limit=chance[density]*(terrain[tile]==='ocean' ? .15 : 1)
   if(score>=limit||resourceAt(tile)||neighbors(tile).some(t=>rank(t)<score)) return

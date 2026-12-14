@@ -25,7 +25,7 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-2')=>{
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-3')=>{
     const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
@@ -129,4 +129,40 @@ test('managed saved worlds expand old exploration and keep dense maps compact ac
   const resumed=await host('/'+code)
   assert.deepEqual(new Set(resumed.data.view.explored),new Set(command.data.view.explored))
   assert.deepEqual(resumed.data.view.cities,command.data.view.cities)
+})
+
+test('managed maps are fixed by the host at creation and survive commands, lists and reconnects',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('world-builder'), guest=await client('traveler')
+  const options={civ:'japan',bots:0,mapSeed:429}
+  const old='720x360-hex-2'
+  assert.equal((await host('',options,old)).status,412)
+  for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
+    assert.equal((await host('',{...options,mapSeed})).status,400)
+  assert.deepEqual((await host('')).data.rooms,[])
+  const lobby=await host('',options)
+  const {code}=lobby.data
+  assert.equal(lobby.data.mapSeed,options.mapSeed)
+  assert.equal((await guest('/'+code)).status,404)
+  const joined=await guest('/join',{code,civ:'egypt',mapSeed:123})
+  assert.equal(joined.data.mapSeed,options.mapSeed)
+  const start={code,revision:joined.data.revision,mapSeed:123}
+  assert.equal((await guest('/start',start)).status,403)
+  const first=await host('/start',start)
+  assert.equal(first.data.view.mapSeed,options.mapSeed)
+  const settle={code,revision:first.data.revision,command:{type:'found',unit:1}}
+  assert.equal((await host('/command',settle,old)).status,412)
+  const founded=await host('/command',settle)
+  assert.equal(founded.data.view.cities[0].name,'Kyoto')
+  assert.equal((await guest('/'+code)).data.view.mapSeed,options.mapSeed)
+  const earth=await host('',{civ:'japan',bots:1})
+  const other=await host('/start',{code:earth.data.code,revision:earth.data.revision})
+  assert.equal('mapSeed' in other.data,false)
+  assert.equal('mapSeed' in other.data.view,false)
+  const reconnected=await client('world-builder')
+  const rooms=(await reconnected('')).data.rooms
+  assert.equal(rooms.find((r:{code:string})=>r.code===code).mapSeed,options.mapSeed)
+  assert.deepEqual((await reconnected('/'+code)).data,founded.data)
+  assert.deepEqual((await reconnected('/'+earth.data.code)).data,other.data)
 })

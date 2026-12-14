@@ -2,11 +2,12 @@
 // Original unit models and motion studies, CC BY-SA 4.0.
 import type { Style } from './content.ts'
 import type { Kind } from './types.ts'
+import { armJoint, posture, type Gesture } from './modelpose.ts'
 import { Mesh, add, mix, tau, type Point } from './modelmesh.ts'
 
 export type Costume = {
   kind: Kind, style: Style, era: number, heraldry: number
-  phase: number, moving: boolean, identity?:Kind
+  phase: number, moving: boolean, identity?:Kind, gesture?:Gesture
 }
 
 export const gold=0xe6ae52, bronze=0xad6e36, steel=0x9ca9aa, linen=0xffebc4
@@ -216,7 +217,7 @@ function shield(m:Mesh,coat:number,metal:number,symbol:number) {
   for(let i=0;i<16;i++) {
     const t=i*tau/16
     m.oval([sin(t)*.325,cos(t)*.339,.068],.015,.015,.013,gold,102,5)
-    if(m.detailed) {
+    if(m.textured) {
       // Alternating long and short embossed rays around the central boss.
       const tip=.267-.063*(i%2)
       const raised=(u:number,v:number):Point=>{
@@ -246,6 +247,21 @@ function fist(m:Mesh,p:Point,side:number,glove:boolean,grip:boolean) {
     m.oval(tip,.012,.011,.014,shade,11,6)
   }
   m.rod(add(p,[-side*.019,.048,-.032]),add(p,[-side*.049,.013,.054]),.031,.018,color,12)
+}
+
+// Extend the fingers above the eyes when shielding a gaze from the sun.
+function visorHand(m:Mesh,at:Point,side:number,yaw:number,glove:boolean) {
+  const tint=glove ? leather : skin
+  m.group(at,yaw,1,()=>{
+    m.oval([0,0,0],.07,.032,.058,tint,15)
+    for(let i=0;i<4;i++) {
+      const start:Point=[-side*.041,.005,(i-1.5)*.021]
+      const end:Point=[-side*(.142-.007*(i-1)**2),-.013,start[2]-.01]
+      m.rod(start,end,.014,.009,tint,14,6)
+      m.oval(end,.011,.01,.01,tint,11,6)
+    }
+    m.rod([0,-.013,.028],[-side*.049,-.045,.055],.026,.017,tint,13)
+  },-.155)
 }
 
 function fieldTool(m:Mesh,p:Point) {
@@ -336,18 +352,25 @@ export function person(m:Mesh,figure:Costume,mounted=false,standard=true) {
   const suit=sealed(c)
   const trousers=suit || ['mechanic','engineer','diplomat','leader','migrant','emissary','seed'].includes(figure.kind)
   const metal=figure.kind==='skyguard' ? 0xe9f1f0 : era>=2 || style==='timber' ? steel : 0xb27b43
-  const stride=moving && !mounted ? .351 : .014
-  const bounce=(moving ? .048 : .01)*cos(t*2)
-  const hip=.953+bounce
-  const chest=hip+.466+.017*sin(t)
+  const action=posture(t,c.gesture)
+  const {brace,sweep,rest,work,lookout}=action
+  const stride=moving && !mounted ? .351 : 0
+  const bounce=(moving ? .048 : .009)*cos(t*2)
+  const hip=.953+bounce-(mounted ? 0 : .162*brace+.069*rest+.086*work)
+  const chest=hip+.466+.017*sin(t)-.043*rest
   const fabric=guard ? metal : colours[figure.kind] ?? (scout && !mounted ? 0x504434 : 0xecd2a2)
   const breeches=guard ? dark : scout ? 0x524535 : worker ? 0x825232 : 0x814839
   for(const side of hands) {
     const swing=stride*sin(t)*side
     const lift=moving && !mounted ? .163*Math.max(0,side*cos(t)) : 0
     const upper:Point=[side*.125,hip,.004]
-    const knee:Point=mounted ? [side*.548,hip-.224,.243] : [side*.142,.508+lift*.46,.079+swing*.54+lift*.55]
-    const foot:Point=mounted ? [side*.556,hip-.641,.062] : [side*.148,.097+lift,swing+.088*side]
+    const width=.148+.085*brace+.035*work
+    const foot:Point=mounted ? [side*.556,hip-.641,.062] : [side*width,.097+lift,swing+(.088+.089*brace)*side]
+    // A wide planted stance bends the knees, keeping both soles grounded.
+    const knee:Point=mounted ? [side*.548,hip-.224,.243] : [
+      side*(width+.053*brace),.508+lift*.46+(hip-.953)*.46-.042*side*brace,
+      .079+swing*.54+lift*.55+.138*brace+.084*side*brace+.052*work+.078*rest
+    ]
     const legs=suit ? metal : guard && mounted ? steel : scout || mounted || trousers ? breeches : skin
     m.rod(upper,knee,.124,.084,legs,guard && mounted ? 61 : 11)
     m.oval(knee,.087,.095,.089,legs)
@@ -386,7 +409,7 @@ export function person(m:Mesh,figure:Costume,mounted=false,standard=true) {
       return [r*sin(a),hip+.137-length*v+.023*v*sin(5*a+v*4),.73*r*cos(a)+v*stride*sin(2*a)*sin(t)*.55]
     }
     m.surface(m.detailed ? 64 : 24,9,skirt,guard ? coat : scout ? breeches : fabric,6,true)
-    if(guard && m.detailed) for(let j=0;j<21;j++) {
+    if(guard && m.textured) for(let j=0;j<21;j++) {
       m.surface(4,5,(u,v)=>{
         const [x,y,z]=skirt((j+u*.84)/21,.088+.771*v)
         return [x*1.091,y+.017*v*Math.abs(u-.5),z*1.088]
@@ -406,15 +429,18 @@ export function person(m:Mesh,figure:Costume,mounted=false,standard=true) {
       m.oval([s*.163,chest+.112,-.201],.141,.088,.141,coat,84)
     }
   } else if(guard || scout || kind==='leader' || kind==='emissary') cape(m,c,chest,mounted,coat)
-  // The ribcage counter-rotates against the stepping legs.
-  const twist=mounted ? .022 : moving ? .129 : .027
-  const pose={mounted,standard,hip,chest,stride,coat,metal,fabric}
-  m.group([0,0,0],twist*sin(t),1,()=>upperBody(m,c,pose))
+  // Rotate about the waist. The head leads each scan and the shoulders
+  // follow it. The pelvis remains still during a watch or shift of guard.
+  const twist=moving ? .129*sin(t) : lookout ? .32*sweep :
+    .055*sin(t)+.124*brace-.143*work+(worker ? .077*sin(t*2) : 0)
+  const lean=(mounted ? .54 : 1)*(.149*brace+.16*rest+.212*work-.016*cos(t))
+  const pose={mounted,standard,hip,chest,stride,coat,metal,fabric,action}
+  m.group([0,hip,0],twist,1,()=>m.group([0,-hip,0],0,1,()=>upperBody(m,c,pose)),lean)
 }
 
 type Pose = {
   mounted:boolean,standard:boolean,hip:number,chest:number,stride:number,
-  coat:number,metal:number,fabric:number
+  coat:number,metal:number,fabric:number,action:ReturnType<typeof posture>
 }
 
 function upperBody(m:Mesh,c:Costume,pose:Pose) {
@@ -470,18 +496,41 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
       m.rod([s*.169,chest+.075,-.255],[s*.217,chest+.075,-.255],.128,.128,leather)
     }
   }
-  m.group([0,chest+.327,.029],-.19+.14*sin(t),.89,()=>face(m,c,metal,coat,mounted))
+  const {brace,sweep,shade,rest,work,lookout}=pose.action
+  const watch=lookout ? -.08+.51*sweep : -.19+(moving ? .14 : scout ? .412 : .202)*sin(t+.31)
+  const nod=lookout ? -.081+.046*cos(t*2) : .064*cos(t+.43)+.237*rest+.096*work-.072*brace
+  m.group([0,chest+.327,.029],watch,.89,()=>face(m,c,metal,coat,mounted),nod)
+  const tending=c.gesture==='work' && c.identity==='worker'
+  const satchel=kind==='seed'||kind==='diplomat'||kind==='emissary'||c.identity==='spy'
+  const visorSide=mounted || satchel || (guard && !sealed(c)) ? 1 : -1
+  const toolAngle=-.668-.805*work
+  const grip:Point=[.194,chest-.081-.201*work,.374]
+  // Hold the lower end of the field tool with the same rotation as its mesh.
+  const offset=.194*cos(toolAngle)-.077*sin(toolAngle)
+  const toolEnd=add(grip,[-offset*sin(.34),-.077*cos(toolAngle)-.194*sin(toolAngle),-offset*cos(.34)])
   for(const side of hands) {
     const shoulder:Point=[side*.246,chest+.026,0]
     const carrying=worker && side===1
-    const elbow:Point=carrying ? [.385,chest-.119,.113] : [side*.339,chest-.253,-.032-.389*stride*sin(t)*side]
     const hold=side===1 && !sealed(c) && (scout || guard || kind==='leader' || kind==='emissary')
+    const shading=side===visorSide ? shade : 0
+    const staff:Point=[.421,chest-.121+armLift+.127*brace,.256+.093*brace]
     const hand:Point=mounted ? [side*.195,chest-.228,.383] :
-      carrying ? [.346,chest+.017+armLift,.277] :
-      hold ? [.421,chest-.121+armLift,.256] :
-      side===-1 && guard ? [-.328,chest-.258+armLift,.298] :
-      kind==='settler' && standard ? [side*.363,chest-.542,.131] :
+      tending ? side===1 ? grip : toolEnd :
+      carrying ? [.346,chest+.017+.064*sin(t)-.162*rest,.277] :
+      hold ? staff :
+      side===-1 && guard ? [-.328+.21*brace,chest-.258+armLift+.29*brace-.082*shade,.298+.118*brace] :
+      brace ? [side*.21,chest-.431+.427*brace,.186+.168*brace] :
+      kind==='settler' && standard ? [side*.363,chest-.507+.039*sin(t),.131] :
       [side*.363,chest-.542+armLift,.131-stride*sin(t)*side]
+    let wrist=hand
+    if(shading) {
+      // Keep the palm over the temple while the head rotates. Swing the arm
+      // forward in transit to clear the body and the rim of the pack.
+      const z=worker ? .338 : sealed(c) ? .288 : .242
+      const brow:Point=[side*.104*cos(watch)+z*sin(watch),chest+.366,.029+z*cos(watch)-side*.104*sin(watch)]
+      wrist=add(mix(hand,brow,shading),[side*.054*sin(Math.PI*shading),0,.19*sin(Math.PI*shading)])
+    }
+    const elbow=armJoint(shoulder,wrist,side)
     m.oval(shoulder,.099,.101,.117,fabric,guard ? 105 : 9)
     if(guard) {
       m.oval(add(shoulder,[side*.027,.026,0]),.119,.099,.132,metal,78)
@@ -496,18 +545,19 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
     }
     m.oval(elbow,.074,.09,.078,guard && mounted ? steel : skin)
     const bracer=guard ? mounted || sealed(c) ? metal : bronze : scout ? leather : skin
-    const forearm=mix(elbow,hand,.31)
+    const forearm=mix(elbow,wrist,.31)
     m.rod(elbow,forearm,.069,.074,bracer,guard ? 79 : 12)
-    m.rod(forearm,hand,.074,.043,bracer,guard ? 78 : 12)
+    m.rod(forearm,wrist,.074,.043,bracer,guard ? 78 : 12)
     if(m.detailed && (guard || scout)) {
       for(let j=0;j<3;j++) {
         const f=.24+j*.162,r=.08-.008*j
-        m.rod(mix(elbow,hand,f),mix(elbow,hand,f+.036),r,r-.002,guard ? gold : wood,guard ? 81 : 18)
+        m.rod(mix(elbow,wrist,f),mix(elbow,wrist,f+.036),r,r-.002,guard ? gold : wood,guard ? 81 : 18)
       }
     }
-    m.rod(mix(elbow,hand,.697),mix(elbow,hand,.809),.061,.058,guard ? gold : leather,guard ? 87 : 14)
-    fist(m,hand,side,guard && (mounted || sealed(c)),hold || carrying || mounted)
-    if(side===-1 && guard && !mounted) m.group(add(hand,[-.026,0,.081]),-.58,1,()=>{
+    m.rod(mix(elbow,wrist,.697),mix(elbow,wrist,.809),.061,.058,guard ? gold : leather,guard ? 87 : 14)
+    if(shading>.72) visorHand(m,wrist,side,watch,sealed(c))
+    else fist(m,wrist,side,guard && (mounted || sealed(c)),hold || carrying || mounted || tending)
+    if(side===-1 && guard && !mounted) m.group(add(wrist,[-.026,0,.081]),-.58+.434*brace,1,()=>{
       if(c.identity==='legion') {
         const face=(u:number,v:number):Point=>[(u-.5)*.622,(v-.5)*.912,.144*sin(u*Math.PI)]
         m.surface(16,3,face,coat,39)
@@ -521,11 +571,12 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
       }
     })
     if(carrying) {
-      if(c.identity==='worker') fieldTool(m,hand)
-      else m.rod(add(hand,[0,-.344,0]),add(hand,[0,.349,0]),.054,.064,c.identity==='engineer' ? linen : steel,62)
+      if(tending) m.group(wrist,Math.PI+.34,1,()=>fieldTool(m,[0,0,0]),toolAngle)
+      else if(c.identity==='worker') m.group(wrist,0,1,()=>fieldTool(m,[0,0,0]),.107*sin(t-.45))
+      else m.rod(add(wrist,[0,-.344,0]),add(wrist,[0,.349,0]),.054,.064,c.identity==='engineer' ? linen : steel,62)
     }
-    if(side===-1 && !mounted && (kind==='seed'||kind==='diplomat'||kind==='emissary'||c.identity==='spy')) {
-      const at=add(hand,[0,-.171,0])
+    if(side===-1 && !mounted && satchel) {
+      const at=add(wrist,[0,-.171,0])
       m.oval(at,.129,.19,.231,kind==='seed' ? 0x3a9d77 : leather,23)
       m.oval(add(at,[-.117,.021,0]),.021,.044,.049,gold,91)
     }
@@ -537,9 +588,10 @@ function upperBody(m:Mesh,c:Costume,pose:Pose) {
         continue
       }
       if(c.identity && ['spy','marine','partisan','paratrooper','rifleman'].includes(c.identity)) {
-        m.oval(hand,.071,.074,.081,leather)
+        if(shading<=.72) m.oval(wrist,.071,.074,.081,leather)
         continue
       }
+      // Leave the staff planted while the hand shields the eyes.
       const sway=sin(t)*stride*.43
       const top:Point=[hand[0]+.047,guard || kind==='leader' || kind==='emissary' ? 2.26 : 2.166,hand[2]+sway]
       m.rod([hand[0]-.042,.026,hand[2]-sway],top,.021,.017,wood,16,9,'timber')

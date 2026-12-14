@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomBytes } from 'node:crypto'
 import { civs } from '../src/earth/content.ts'
+import { validMapSeed } from '../src/earth/geography.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { openCheckpoints } from './checkpoints.mjs'
@@ -36,6 +37,12 @@ export function openRooms(db) {
       game TEXT,
       updated INTEGER NOT NULL
     ) STRICT;
+    -- Store the immutable lobby choice even before a game exists.
+    -- Existing worlds and Earth rooms have no row and need no migration.
+    CREATE TABLE IF NOT EXISTS room_maps (
+      code TEXT PRIMARY KEY REFERENCES rooms(code) ON DELETE CASCADE,
+      mapSeed INTEGER NOT NULL CHECK (mapSeed BETWEEN 1 AND 2147483647)
+    ) STRICT;
     CREATE TABLE IF NOT EXISTS seats (
       code TEXT REFERENCES rooms(code) ON DELETE CASCADE,
       user TEXT REFERENCES players(user) ON UPDATE CASCADE,
@@ -55,10 +62,10 @@ export function openRooms(db) {
   `)
 
   const checkpoints = openCheckpoints(db)
-  const roomFields = 'rooms.code, host, bots, revision, status, turn'
-  const list = db.prepare(`SELECT ${roomFields} FROM rooms JOIN seats USING (code)
+  const summaries = 'SELECT rooms.code, host, bots, revision, status, turn, mapSeed FROM rooms LEFT JOIN room_maps USING (code)'
+  const list = db.prepare(`${summaries} JOIN seats USING (code)
     WHERE user = ? ORDER BY updated DESC, rooms.code`)
-  const find = db.prepare(`SELECT ${roomFields} FROM rooms WHERE code = ?`)
+  const find = db.prepare(`${summaries} WHERE rooms.code = ?`)
   const members = db.prepare('SELECT user, civ FROM seats WHERE code = ? ORDER BY seat')
   const findSeat = db.prepare('SELECT seat FROM seats WHERE code = ? AND user = ?')
   const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat) VALUES (?, ?, ?, ?)')
@@ -68,7 +75,7 @@ export function openRooms(db) {
     revision = revision + 1, game = ?, updated = ? WHERE code = ? AND revision = ?`)
 
   function summarize(meta) {
-    return { ...meta, players: members.all(meta.code) }
+    return { ...meta, mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
@@ -91,14 +98,18 @@ export function openRooms(db) {
     const { seat } = findSeat.get(code, user)
     return { ...summarize(find.get(code)), view: game ? project(game, seat) : null }
   }
-  function create(user, { civ, bots }) {
+  function create(user, { civ, bots, mapSeed }) {
     if (!Number.isInteger(bots) || bots < 0 || bots >= seats)
       throw new RequestError(400, 'Choose between zero and seven bots.')
+    if (mapSeed !== undefined && !validMapSeed(mapSeed))
+      throw new RequestError(400, 'Choose a map seed between 1 and 2147483647.')
     checkCapacity(user)
     let code
     do { code = randomBytes(4).toString('hex').toUpperCase() } while (find.get(code))
     db.prepare('INSERT INTO rooms (code, host, bots, format, updated) VALUES (?, ?, ?, ?, ?)')
       .run(code, user, bots, roomFormat, Date.now())
+    if (mapSeed !== undefined)
+      db.prepare('INSERT INTO room_maps (code, mapSeed) VALUES (?, ?)').run(code, mapSeed)
     addSeat.run(code, user, civilization(civ), 0)
     return response(code, user, null)
   }
@@ -169,7 +180,7 @@ export function openRooms(db) {
       const humans = members.all(code).map(p => p.civ)
       if (humans.length + room.bots < 2)
         throw new RequestError(409, 'Invite another player to start this world.')
-      game = createGame(humans, room.bots)
+      game = createGame(humans, room.bots, room.mapSeed ?? undefined)
     } else {
       if (room.status !== 'active') throw new RequestError(409, 'This world is not taking orders.')
       if (typeof body.command?.type !== 'string' || body.command.type === 'retire')

@@ -2,9 +2,10 @@
 import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
 import { civs, governments, production, religions, techs } from './content.ts'
-import { directStep, distance, neighbors, terrain } from './geography.ts'
+import { terrain } from './geography.ts'
+import { planRoute, type Route } from './route.ts'
 import { cityName, nextCityName } from './names.ts'
-import { movement, canFortify, localDefense, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, passable, productionPrice, rushCost, siteError, strength } from './rules.ts'
+import { movement, canFortify, localDefense, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, productionPrice, rushCost, siteError, strength } from './rules.ts'
 import { check, news, observe, visible } from './state.ts'
 import type { Command, Game, Improvement, Unit } from './types.ts'
 
@@ -73,55 +74,33 @@ function enter(g:Game,u:Unit,tile:number) {
   observe(g,me)
 }
 
-// A* with integer buckets. The wrapped hex distance never overestimates
-// the number of steps. Every neighbor's estimate is at least the current one,
-// so a short route does not need a queue or cost array the size of Earth.
+function routeFor(g:Game,u:Unit,to:number) {
+  return planRoute(g,g.players[u.owner],visible(g,u.owner),u,to)
+}
 export function stepToward(g:Game,u:Unit,destination:number) {
-  const p=g.players[u.owner]
-  const seen=visible(g,u.owner)
-  const blocked=new Set([...g.units,...g.cities].filter(x=>x.owner!==u.owner&&seen.has(x.tile)).map(x=>x.tile))
-  const docks=roster[u.kind].domain==='sea'?new Set(g.cities.filter(c=>c.owner===u.owner).map(c=>c.tile)):null
-  const allowed=(tile:number)=>docks?.has(tile)||passable(tile,p,u.kind)
-  if(u.tile===destination || blocked.has(destination) || !allowed(destination)) return -1
-  const queue:number[][]=[]
-  const start=distance(u.tile,destination)
-  queue[start]=[u.tile]
-  const best=new Map([[u.tile,{steps:0,first:-1}]])
-  for(let estimate=start;estimate<queue.length;estimate++) {
-    const bucket=queue[estimate]
-    while(bucket?.length) {
-      const tile=bucket.pop()!
-      const here=best.get(tile)!
-      if(tile===destination) return here.first
-      if(here.steps+distance(tile,destination)!==estimate) continue // superseded route
-      const steps=here.steps+1
-      // Prefer a straight course among equally short alternatives. Buckets
-      // pop in reverse order, so put the direct step at the end.
-      const adjacent=neighbors(tile)
-      const direct=directStep(tile,destination)
-      const index=adjacent.indexOf(direct)
-      adjacent[index]=adjacent[adjacent.length-1]
-      adjacent[adjacent.length-1]=direct
-      for(const next of adjacent) {
-        if((best.get(next)?.steps??Infinity)<=steps || blocked.has(next) || !allowed(next)) continue
-        best.set(next,{steps,first:here.steps===0?next:here.first})
-        const score=steps+distance(next,destination)
-        const candidates=queue[score]??=[]
-        candidates.push(next)
+  return routeFor(g,u,destination)?.path[1]??-1
+}
+export function march(g:Game,u:Unit,route?:Route) {
+  if(!u.moves || u.target===null) return
+  let path=(route??routeFor(g,u,u.target))?.path
+  let index=1
+  while(u.moves>0 && u.target!==null) {
+    // Following one path avoids repeating the entire search per step. A
+    // newly spotted foreign unit or city may still force a safe detour.
+    if(path) {
+      const tile=path[index]
+      if(g.units.some(x=>x.tile===tile && x.owner!==u.owner) ||
+         g.cities.some(x=>x.tile===tile && x.owner!==u.owner)) {
+        path=routeFor(g,u,u.target)?.path
+        index=1
       }
     }
-  }
-  return -1
-}
-export function march(g:Game,u:Unit,first?:number) {
-  while(u.moves>0 && u.target!==null) {
-    const step=first??stepToward(g,u,u.target)
-    first=undefined
-    if(step<0) {
+    if(!path) {
       news(g,u.owner,'Route blocked. Choose a new destination.',u.tile)
       u.target=null
       break
     }
+    const step=path[index++]
     if(moveCost(u.tile,step,g.improvements)>u.moves) break
     enter(g,u,step)
   }
@@ -288,12 +267,12 @@ export function order(g:Game,me:number,c:Command) {
         return
       }
       if(c.type==='improve') return improve(g,u,c.choice)
-      check('tile' in c && Number.isInteger(c.tile) && c.tile>=0 && c.tile<terrain.length && c.tile!==u.tile,'Choose a different tile on Earth.')
+      check('tile' in c && Number.isInteger(c.tile) && c.tile>=0 && c.tile<terrain.length && c.tile!==u.tile,'Choose a different hex on the map.')
       if(c.type==='move') return enter(g,u,c.tile)
-      const step=stepToward(g,u,c.tile)
-      check(step!==-1,'No route yet. Research sailing or choose another tile.')
+      const route=routeFor(g,u,c.tile)
+      check(route,'No route. Choose a reachable, unoccupied destination.')
       u.target=c.tile
-      march(g,u,step)
+      march(g,u,route)
       return
     }
     default: throw new Error('Unknown order.')

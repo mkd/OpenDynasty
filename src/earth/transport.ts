@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original unit models and motion studies, CC BY-SA 4.0.
+import { posture } from './modelpose.ts'
 import { Mesh, add, mix, tau, type Point } from './modelmesh.ts'
 import { bronze, dark, gold, leather, linen, pennant, person, wood, type Costume } from './people.ts'
 
@@ -59,7 +60,7 @@ export function wagon(m:Mesh,c:Costume) {
 export function ox(m:Mesh,c:Costume) {
   const t=c.phase, stride=c.moving ? .163 : 0
   const pelt=0xccae83, cream=0xe6cf9d, ankle=0x9e7856
-  const h=.713+.015*cos(t*2), head=h+.028*sin(t)
+  const h=.713+.015*cos(t*2), head=h+.028*sin(t)-.069*posture(t,c.gesture).rest
   for(const s of sides) for(const end of sides) {
     const a=t+(s*end<0 ? 3.14 : 0)
     const rest=s*.048
@@ -98,13 +99,14 @@ export function ox(m:Mesh,c:Costume) {
 
 export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean,harnessed=false) {
   const {moving,phase:t}=c
+  const {brace,rest,sweep,lookout}=posture(t,c.gesture)
   const pelt=camel ? c.kind==='nomad' ? 0xa97741 : 0xcb985e :
     c.kind==='crusader' ? 0xcbbba1 : c.kind==='cavalry' ? 0x453533 : c.kind==='dragoon' ? 0x9d6943 : 0x7d3924
   const marking=camel ? 0xe0b57d : 0x45231e
   const mane=camel ? 0x754421 : 0x2d1f20
   const offset=camel ? .146 : 0
-  const gait=moving ? .318 : .025
-  const spine=1.16+offset+gait*.197*cos(t*2)
+  const gait=moving ? .318 : 0
+  const spine=1.16+offset+(moving ? .063 : .018)*cos(t*2)-.041*brace
   for(const side of sides) for(const end of sides) {
     const rear=end<0
     const a=t+(side<0 ? Math.PI : 0)+(rear ? camel ? .398 : 2.682 : 0)
@@ -142,8 +144,10 @@ export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean,harnessed=
   }
   if(camel) m.oval([0,spine+.362,-.472],.337,.349,.383,pelt)
   const neck:Point=[0,spine+(camel ? .116 : .39),camel ? .987 : .762]
-  const poll:Point=[0,spine+.693+(.023+gait*.175)*sin(t),camel ? 1.122 : .959]
-  const nose=add(poll,[0,camel ? -.117 : -.347,.321])
+  const nod=moving ? .079*sin(t) : .064*sin(t)-.198*rest-.066*brace
+  const glance=.115*sweep
+  const poll:Point=[glance,spine+.693+nod,camel ? 1.122 : .959]
+  const nose=add(poll,[glance*.618,(camel ? -.117 : -.347)+.34*nod,.321])
   m.rod([0,spine,.449],neck,.311,camel ? .146 : .257,pelt)
   m.oval(neck,camel ? .144 : .247,camel ? .164 : .237,camel ? .162 : .262,pelt)
   m.rod(neck,poll,camel ? .142 : .226,.125,pelt,18)
@@ -177,7 +181,8 @@ export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean,harnessed=
     m.rod(add(poll,[s*.135,.074,-.028]),bit,.019,.016,leather)
     m.oval(bit,.028,.029,.028,gold,87,6)
     m.rod(bit,add(nose,[0,.103,.015]),.023,.019,leather)
-    const grip:Point=[s*.155-.051,spine+.624,.281+.026*s]
+    // A rider on watch gathers both reins into the free hand.
+    const grip:Point=[(lookout ? -.155 : s*.155)-.051,spine+.624,.281+.026*s]
     const slack=add(mix(bit,grip,.55),[s*.067,-.079+.026*sin(t),0])
     m.rod(bit,slack,.012,.012,leather)
     m.rod(slack,grip,.012,.012,leather)
@@ -228,7 +233,8 @@ export function mount(m:Mesh,c:Costume,camel:boolean,standard:boolean,harnessed=
 export function ship(m:Mesh,c:Costume,standard:boolean) {
   const {phase:t,heraldry,era}=c
   const rowing=c.kind==='trireme' || c.kind==='longboat'
-  const deck=.528+.037*sin(t)
+  const {brace,lookout,rest}=posture(t,c.gesture)
+  const deck=.528+.024*sin(t)
   const hull=(u:number,v:number):Point => {
     const z=2*u-1
     return [(.279+v*.266)*(1-z*z),.036+v*(deck+.271*z**4),z*(1.189+.3*v)]
@@ -282,8 +288,9 @@ export function ship(m:Mesh,c:Costume,standard:boolean) {
       m.oval([x+s*.043,p[1],p[2]],.032,.035,.038,gold,91)
     }
     if(rowing) for(let i=0;i<8;i++) {
-      const a=i/7-.5, pull=.29*sin(t)+(c.moving ? .163 : 0)
-      const oar:Point=[s*(.981-.32*a*a),.063+.073*cos(t),1.69*a+pull]
+      const strength=c.moving ? 1 : .16*(1-.74*brace)
+      const a=i/7-.5, pull=.29*sin(t)*strength+(c.moving ? .163 : 0)
+      const oar:Point=[s*(.981-.32*a*a),.063+.073*cos(t)*strength,1.69*a+pull]
       m.rod([s*.306,deck+.057,1.52*a],oar,.022,.018,wood,12,7,'timber')
       m.rod(oar,add(oar,[s*.164,-.054,.031]),.036,.051,wood,12,7,'timber')
     }
@@ -307,8 +314,9 @@ export function ship(m:Mesh,c:Costume,standard:boolean) {
   m.rod([-.972,deck+1.608,-.471],[.972,deck+1.608,.471],.032,.027,wood,13,9,'timber')
   function sail(u:number,v:number):Point {
     const x=(u-.5)*1.82
-    const billow=sin(v*3.141)*(.401+.047*cos(11*u+t)+.021*sin(62*u))
-    return [x*(1-.09*v),deck+1.604-v*(1.098+.121*x*x)+v*.026*sin(t*2+6*u),
+    const reef=1-.39*brace-.21*Number(lookout)-.48*rest
+    const billow=reef*sin(v*3.141)*(.401+.047*cos(11*u+t)+.021*sin(62*u))
+    return [x*(1-.09*v),deck+1.604-v*reef*(1.098+.121*x*x)+v*.026*sin(t*2+6*u),
       .484*x+billow+.042+.014*sin(u*49)*v]
   }
   const spans=[0,.234,.365,1]

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
 import { drawStatus } from './status.ts'
-import { roster } from './roster.ts'
+import { HoverCard, type HoverAction } from './hover.ts'
+import { Travel } from './travel.ts'
 import { onArt } from './atlas.ts'
 import { illustration } from './figures.ts'
 import { border, deposit, hex } from './hexpaint.ts'
@@ -11,11 +12,11 @@ import { paintAnimal, wildlifeNote, type Swimmer } from './wildlife.ts'
 import { resourceAt } from './resources.ts'
 import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
-import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, hexNeighbor, neighbors } from './geography.ts'
+import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
 import { CHUNK, Landscape, mapColor, index, ellipse } from './paint.ts'
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
-import { drawFormation } from './models.ts'
+import { closeUnit, drawFormation } from './models.ts'
 import { civs } from './content.ts'
 import type { View, Unit } from './types.ts'
 
@@ -51,6 +52,10 @@ export class EarthMap {
   private height=1
   private pointers=new Map<number,Point>()
   private press:Point|null=null
+  private card:HoverCard
+  private travel:Travel
+  private choosing=false
+  private touchTarget=-1
   private hovered=-1
   private selected=-1
   private unit:number|null=null
@@ -69,7 +74,9 @@ export class EarthMap {
   private labels:ReturnType<typeof cityLabel>[]=[]
   private facing=new Map<number,1|-1>()
 
-  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void,survey:HTMLElement) {
+  constructor(canvas:HTMLCanvasElement,mini:HTMLCanvasElement,onTile:(tile:number)=>void,survey:HTMLElement,quick:(action:HoverAction)=>void) {
+    this.card=new HoverCard(canvas,quick)
+    this.travel=new Travel(canvas)
     this.survey=survey
     this.canvas=canvas
     this.mini=mini
@@ -98,7 +105,7 @@ export class EarthMap {
     this.resize()
   }
 
-  update(view:View,selectedTile:number,selectedUnitId:number|null,legal:number[]) {
+  update(view:View,selectedTile:number,selectedUnitId:number|null,legal:number[],choosing=false) {
     const old=this.view
     if (!old && selectedTile>=0) this.pos=center(selectedTile)
     if (old && old.me===view.me && !this.reduced.matches && old.turn<=view.turn) {
@@ -112,6 +119,15 @@ export class EarthMap {
         if (Math.max(Math.abs(dx),Math.abs(dy))<=6) this.motions.set(u.id,{dx,dy,start:performance.now()})
       }
     }
+    if(this.choosing!==choosing || this.unit!==selectedUnitId || this.selected!==selectedTile) {
+      this.card.hide()
+      this.travel.clear()
+      this.hover(-1)
+      this.touchTarget=-1
+    }
+    this.choosing=choosing
+    this.canvas.style.cursor=choosing?'crosshair':'pointer'
+    this.card.update(view,selectedUnitId)
     this.view=view
     this.selected=selectedTile
     this.unit=selectedUnitId
@@ -141,20 +157,28 @@ export class EarthMap {
     if(this.hovered===tile && !force) return
     this.hovered=tile
     const id=this.sightings.get(tile)
-    const details=tile<0 || !this.view || !this.seen.has(tile)?'':
+    const details=this.choosing || tile<0 || !this.view || !this.seen.has(tile)?'':
       id?wildlifeNote(id):hexResource(this.view,tile,this.seen)
     this.survey.hidden=!details
     this.survey.innerHTML=details
   }
   focus(tile:number) {
     if (!Number.isInteger(tile) || tile<0 || tile>=WIDTH*HEIGHT) return
-    this.hover(-1)
+    this.resetPointer()
     this.pos=center(tile)
     this.invalidate()
   }
   zoom(factor:number) { this.changeZoom(factor,{x:this.width/2,y:this.height/2}) }
-  destroy() {
+  private resetPointer() {
     this.hover(-1)
+    this.touchTarget=-1
+    this.card.hide()
+    this.travel.clear()
+  }
+  destroy() {
+    this.resetPointer()
+    this.card.destroy()
+    this.travel.destroy()
     this.stop.abort()
     this.observer.disconnect()
     cancelAnimationFrame(this.frame)
@@ -168,6 +192,7 @@ export class EarthMap {
   }
   private resize() {
     if (!this.canvas.clientWidth || !this.canvas.clientHeight) return
+    this.resetPointer()
     this.width=this.canvas.clientWidth
     this.height=this.canvas.clientHeight
     this.dpr=Math.min(window.devicePixelRatio || 1,2)
@@ -181,7 +206,7 @@ export class EarthMap {
   private changeZoom(factor:number,p:Point) {
     const prev=this.tileSize
     if (!prev || !Number.isFinite(factor)) return
-    this.hover(-1)
+    this.resetPointer()
     this.tileSize=this.constrain(prev*factor)
     this.pos.x+=(p.x-this.width/2)*(1/prev-1/this.tileSize)
     this.pos.y+=(p.y-this.height/2)*(1/prev-1/this.tileSize)/squash
@@ -211,6 +236,7 @@ export class EarthMap {
       return {x:e.clientX-rect.left,y:e.clientY-rect.top}
     }
     const jump=(e:PointerEvent)=>{
+      this.resetPointer()
       const rect=mini.getBoundingClientRect()
       this.pos={x:(e.clientX-rect.left)/rect.width*WIDTH,y:(e.clientY-rect.top)/rect.height*HEIGHT}
       this.invalidate()
@@ -232,14 +258,17 @@ export class EarthMap {
       const prev=this.pointers.get(e.pointerId)
       if(!prev) {
         if (e.pointerType==='mouse') {
-          this.hover(this.tileAt(at))
+          const tile=this.tileAt(at)
+          this.touchTarget=-1
+          if(!this.choosing && this.view) this.card.point(this.view,tile,this.screen(tile),this.tileSize,this.unit)
+          this.hover(tile)
           this.request()
         }
         return
       }
       if (this.press && distance(at,this.press)<5) return
       this.press=null
-      this.hover(-1)
+      this.resetPointer()
       canvas.style.cursor='grabbing'
       const other=[...this.pointers].find(([id])=>id!==e.pointerId)?.[1]
       const a=other?midpoint(other,prev):prev, b=other?midpoint(other,at):at
@@ -249,13 +278,25 @@ export class EarthMap {
       this.pointers.set(e.pointerId,at)
       this.invalidate()
     },{signal})
-    canvas.addEventListener('pointerleave',()=>{this.hover(-1);this.request()},{signal})
+    canvas.addEventListener('pointerleave',()=>{
+      this.card.leave()
+      if(this.touchTarget===-1) this.hover(-1)
+      this.request()
+    },{signal})
     const lift=(e:PointerEvent)=>{
       const tap=e.type==='pointerup' && this.press && this.pointers.has(e.pointerId) && distance(local(e),this.press)<5
       this.pointers.delete(e.pointerId)
       this.press=null
-      if(!this.pointers.size) canvas.style.cursor='pointer'
-      if(tap) this.onTile(this.tileAt(local(e)))
+      if(!this.pointers.size) canvas.style.cursor=this.choosing?'crosshair':'pointer'
+      if(!tap) return
+      const tile=this.tileAt(local(e))
+      if(this.choosing && e.pointerType!=='mouse' && tile!==this.selected && tile!==this.touchTarget) {
+        this.touchTarget=tile
+        this.hover(tile)
+        this.request()
+        return
+      }
+      this.onTile(tile)
     }
     for (const ev of ['pointerup','pointercancel','lostpointercapture'] as const) {
       canvas.addEventListener(ev,lift,{signal})
@@ -315,17 +356,6 @@ export class EarthMap {
       c.strokeStyle='#fffae5bf';c.lineWidth=1.4;c.stroke()
     }
     const selected=view.units.find(u=>u.id===this.unit)
-    if (selected && selected.target!==null) {
-      // The line indicates an order destination, not a path through unexplored land.
-      const here=this.screen(selected.tile), dest=this.screen(selected.target)
-      dest.x=here.x+short(center(selected.target).x-center(selected.tile).x)*w
-      c.save()
-      c.setLineDash([2,8]); c.strokeStyle='#fff3c9'; c.lineWidth=2.5
-      c.beginPath(); c.moveTo(here.x,here.y); c.lineTo(dest.x,dest.y); c.stroke()
-      c.setLineDash([])
-      c.beginPath(); c.arc(dest.x,dest.y,8,0,2*Math.PI); c.stroke()
-      c.restore()
-    }
     const occupied=new Set(view.units.map(u=>u.tile))
     for(const id of this.legal) {
       const {x,y}=this.screen(id)
@@ -369,27 +399,22 @@ export class EarthMap {
       const size=w*(inTown?.61:prefs.display==='tactical'?.72:.98)
       if(inTown) p.x+=w*.275
       const facing=this.facing.get(u.id)??1
-      if(m || prefs.display==='sculpted' ||
+      if(m || prefs.display==='sculpted' || closeUnit(w,prefs.display) ||
         !illustration(c,p.x,p.y,size,u.kind,owner.era,terrain[id],prefs.formation,facing)) {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,terrain[id],
-          this.reduced.matches?0:t,!!m,facing,0,nation.style,prefs.formation)
+          this.reduced.matches?0:t,!!m,facing,0,nation.style,prefs.formation,u)
       }
       if(u.owner===view.me && (w>=50||this.unit===u.id))
         drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
-      if(!inTown && w>70 || stack.length>1) {
-        const name=w>70?roster[u.kind].name:''
+      if(stack.length>1) {
+        const x=p.x-size*.24,y=p.y-size*.16,r=clamp(w*.078,8,12)
+        ellipse(c,x,y,r+1,r+1,nation.color)
+        ellipse(c,x,y,r,r,'#0b2028')
         c.save()
-        const font=clamp(w*.108,11,15)
-        c.font=(this.unit===u.id?'bold ':'')+font+'px Georgia, serif'
-        c.textAlign='center';c.shadowColor='#080c11';c.shadowBlur=4
-        const caption=name+(stack.length>1?' ×'+stack.length:'')
-        c.lineWidth=3.5;c.lineJoin='round';c.strokeStyle='#1818119c'
-        // A city banner on the row above occupies this hex's top corner.
-        const lower=cities.has(hexNeighbor(id,0))||cities.has(hexNeighbor(id,5))
-        const base=lower?p.y+size*.284+font*.73:p.y-h*.505
-        c.strokeText(caption,p.x,base,w*.95)
-        c.fillStyle=u.owner!==view.me?nation.color:this.unit===u.id?'#ffe5a0':'#fff9e6'
-        c.fillText(caption,p.x,base,w*.95);c.restore()
+        c.font='bold 11px system-ui';c.fillStyle='#ffebc1'
+        c.textBaseline='middle';c.textAlign='center'
+        c.fillText(String(stack.length),x,y,r*1.7)
+        c.restore()
       }
     }
     this.labels=[]
@@ -398,6 +423,8 @@ export class EarthMap {
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       this.labels.push(cityLabel(c,p.x,p.y,w,city,civs[view.players[city.owner].civ].color,view))
     }
+    this.travel.draw(c,view,selected,this.choosing?this.hovered:selected?.target??null,
+      this.touchTarget>=0,tile=>this.screen(tile),w,this.width,this.height)
   }
   private ground(view:View) {
     const w=this.tileSize,h=w*squash

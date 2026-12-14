@@ -72,7 +72,7 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     const modeling=canvas===hero?orbit:prefs.display==='sculpted'
     const size=canvas===hero?h*1.32:h*(prefs.display==='tactical'?.89:1.14)
     if(!modeling && illustration(c,w*.5,h*.55,size,kind,era,ground,variant)) return
-    drawFormation(c,w*.5,h*.52,h*1.08,kind,nation.color,era,ground,time,walk,1,yaw,nation.style,variant)
+    drawFormation(c,w*.5,h*.52,h*1.08,kind,nation.color,era,ground,time,walk,1,yaw,nation.style,variant,+select.value===0?u:undefined)
   }
   function paint(time:number) {model(hero,prefs.formation,time,angle)}
   function show() {
@@ -96,14 +96,14 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     if(!sheet.open) return
     if(!panel.hidden) {
       if(!reduce.matches) guide?.animate(t)
-    } else if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:200)) {paint(t);last=t}
+    } else if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:85)) {paint(t);last=t}
     frame=requestAnimationFrame(animate)
   }
   hero.onpointerdown=e=>{hero.setPointerCapture(e.pointerId);drag=e.clientX}
   hero.onpointermove=e=>{
     if(!hero.hasPointerCapture(e.pointerId)) return
     if(!orbit) {orbit=true;show()}
-    angle+=(e.clientX-drag)*.023;drag=e.clientX;paint(performance.now())
+    angle+=(e.clientX-drag)*.023;drag=e.clientX;paint(reduce.matches && !walk?0:performance.now())
   }
   select.onchange=show
   sheet.onclick=e=>{

@@ -2,14 +2,13 @@
 // Strategic decisions read the same view as a human. Automation uses local sight.
 import { kinds, roster, canAutomate, isUnit } from './roster.ts'
 import { projects, religions } from './content.ts'
-import { distance, neighbors, land, rivers, terrain } from './geography.ts'
+import { distance, neighbors, land, riverTiles as streams, terrain } from './geography.ts'
 import { improve, march, order, stepToward } from './orders.ts'
 import { availableMoves, buildError, improveError, radius, siteError } from './rules.ts'
 import { exploredTiles, project } from './state.ts'
 import { resourceAt, resources } from './resources.ts'
 import type { Game, Improvement, Unit, View } from './types.ts'
 
-const streams=new Set(rivers)
 // Keep the economic target independent of seat order. Terrain, contacts and
 // the cost of reaching a site still determine how quickly each empire grows.
 const settlementGoal=5

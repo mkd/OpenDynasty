@@ -278,3 +278,48 @@ dialog.inspection{width:min(590px,96vw);overflow:auto}
 .unitlist small{display:flex;align-items:center}
 .unitlist button small .icon{width:15px;height:15px;color:var(--mint)}
 @media(max-width:680px){.unit-orders button{font-size:13px}}
+
+/* Map and civilization selection */
+.choose-heading,.map-picker,.find-nation,.map-picker button{display:flex;align-items:center}
+.choose-heading{justify-content:space-between;gap:8px}
+.choose-heading h2{flex:1}
+.find-nation{position:relative;width:28%;min-width:94px;max-width:158px}
+.find-nation .icon{position:absolute;left:8px;color:var(--dim);pointer-events:none;width:16px}
+.find-nation input{width:100%;padding:7px 5px 7px 29px;font-size:13px;border-radius:20px}
+.find-nation input::placeholder{color:var(--dim)}
+#no-match{grid-column:1/-1;padding:12px 0}
+#roster .flag span{min-width:0}
+#roster .flag b,#roster .flag small{line-height:1.16;overflow-wrap:anywhere}
+#roster .flag small{font-size:clamp(11px,.94vw,13px)}
+.map-picker{gap:6px}
+.map-picker button{justify-content:center;flex:1;gap:7px;padding:8px 4px;line-height:1.25;font-weight:510;color:var(--dim)}
+.map-picker button[aria-pressed=true]{color:#ffdc94;background:linear-gradient(125deg,#d9b46920,#d9b46910)}
+.map-picker [data-map="shuffle"]{flex:0 0 42px;color:var(--gold)}
+.map-picker .icon{width:19px;height:19px}
+.travel-time{position:absolute;pointer-events:none;top:0;left:0;z-index:3;white-space:nowrap;line-height:1.2;background:#0a232df5;color:#ffdfa1;
+ border:1px solid #efd096;box-shadow:0 3px 8px #0007;border-radius:20px;padding:5px 12px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.travel-time[data-valid="false"]{color:#ffb6a4;border-color:#ea9a86}
+@media (max-width:1120px) {
+  .choose-heading h2{font-size:23px!important}
+  #roster .flag{padding:7px;gap:7px}
+}
+@media (max-width:760px) {
+  .choose-heading h2{font-size:21px!important}
+  .map-picker button{font-size:14px;padding:7px 4px;gap:5px}
+  #world{min-width:0}
+  #homeland{min-width:0}
+  #homeland h1{font-size:clamp(22px,7vw,33px)}
+  .origin{font-size:12px}
+}
+@media (max-width:420px) {
+  #roster .flag{gap:6px;padding:5px}
+  #roster .flag b{font-size:15px}
+  #roster .flag i{width:20px;height:28px}
+  #roster .flag .icon{width:17px}
+}
+@media (max-height:530px) and (orientation:landscape) {
+  .find-nation{width:100%;max-width:none}
+  .find-nation input{padding-block:3px}
+  .map-picker button,#settings select{padding-block:4px}
+  #settings .hint{display:none}
+}

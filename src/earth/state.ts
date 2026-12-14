@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
-import { land, neighbors, distance, origin } from './geography.ts'
+import { land, neighbors, distance, origin, withWorld } from './geography.ts'
 import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import type { Game, Empire, Kind, Leader, Unit, View, Yield } from './types.ts'
@@ -20,7 +20,7 @@ export function addUnit(g:Game,owner:number,kind:Kind,tile:number) {
   return unit
 }
 function empire(civ:string,bot:boolean):Empire {
-  return {civ,bot,ready:false,eliminated:false,government:'clan',religion:'',era:0,progress:0,gold:15,faith:0,
+  return {civ,bot,ready:false,eliminated:false,government:'clan',religion:'',era:0,progress:0,gold:100,faith:0,
     goal:'farming',techs:[],science:0,projects:[],news:[],founded:0,explored:[],contacts:[],policyTurn:0}
 }
 export function visible(g:Game,owner:number) {
@@ -61,7 +61,10 @@ export function observe(g:Game,owner:number) {
   }
 }
 export { origin }
-export function createGame(humans:string[],bots:number):Game {
+export function createGame(humans:string[],bots:number,mapSeed?:number):Game {
+  return withWorld(mapSeed,()=>startCampaign(humans,bots,mapSeed))
+}
+function startCampaign(humans:string[],bots:number,mapSeed?:number):Game {
   const count=humans.length+bots
   check(humans.length && count>=2 && count<=8 && Number.isInteger(bots) && bots>=0,'A game needs two to eight participants.')
   check(humans.every(c=>Object.hasOwn(civs,c)) && new Set(humans).size===humans.length,'Choose different civilizations.')
@@ -69,6 +72,12 @@ export function createGame(humans:string[],bots:number):Game {
   // Place some neighbors close enough for early diplomacy, others overseas.
   const pool=Object.keys(civs).filter(c=>!names.includes(c))
   while(names.length<count) {
+    if(mapSeed!==undefined) {
+      // Geography is assigned by seat. Vary rival identities independently.
+      const pick=(Math.imul(mapSeed+names.length,0x9e3779b1)>>>0)%pool.length
+      names.push(pool.splice(pick,1)[0])
+      continue
+    }
     const gap=(c:string)=>Math.min(...names.map(other=>distance(origin(other),origin(c))))
     const aim=names.length%2===1?10:50
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
@@ -76,7 +85,8 @@ export function createGame(humans:string[],bots:number):Game {
   }
   const game:Game={version:2,hex:true,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
-  const starts=names.map(origin)
+  if(mapSeed!==undefined) game.mapSeed=mapSeed
+  const starts=names.map((name,i)=>origin(name,i))
   names.forEach((name,i)=>{
     const start=starts[i]
     addUnit(game,i,'settler',start)
@@ -88,12 +98,16 @@ export function createGame(humans:string[],bots:number):Game {
       const tile=tiles.find(free)??start
       addUnit(game,i,kind,tile)
     }
-    news(game,i,'Settle your first city to begin research. Your homeland is '+civs[name].region+'.',start)
+    news(game,i,'Settle your first city to begin research. '+(mapSeed===undefined?
+      'Your homeland is '+civs[name].region+'.':'Explore the New World.'),start)
   })
   for(let i=0;i<count;i++) observe(game,i)
   return game
 }
 export function totals(g:Game,me:number) {
+  return withWorld(g.mapSeed,()=>sumIncome(g,me))
+}
+function sumIncome(g:Game,me:number) {
   const self=g.players[me]
   const income:Yield={food:0,production:0,science:0,gold:0,faith:0}
   const yields:Record<number,Yield>={}
@@ -108,6 +122,9 @@ export function totals(g:Game,me:number) {
   return {income,yields}
 }
 export function project(g:Game,me:number):View {
+  return withWorld(g.mapSeed,()=>playerView(g,me))
+}
+function playerView(g:Game,me:number):View {
   check(g.players[me],'No such seat.')
   const sight=visible(g,me), self=g.players[me]
   const players:Leader[]=g.players.map(p=>({
@@ -118,7 +135,7 @@ export function project(g:Game,me:number):View {
     id:u.id,owner:u.owner,kind:u.kind,tile:u.tile,hp:u.hp,moves:u.moves,target:null,auto:false,asleep:false})
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
-  return {me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
+  return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}
 }
 export function researchTarget(p:Empire) {

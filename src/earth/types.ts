@@ -23,11 +23,13 @@ export type Empire = Leader & {
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Game = {
+  mapSeed?:number,
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
   improvements:Record<number,Improvement>, relations:string[][], nextId:number
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
+  mapSeed?:number,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
   visible:number[], explored:number[], relations:string[], income:Yield, yields:Record<number,Yield>
@@ -45,6 +47,7 @@ export type Command =
  | {type:'research'|'government'|'religion',choice:string}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type RoomSummary = {
+  mapSeed?:number,
   code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
   turn:number,status:'lobby'|'active'|'finished'
 }

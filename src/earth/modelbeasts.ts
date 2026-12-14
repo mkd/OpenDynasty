@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original unit models and motion studies, CC BY-SA 4.0.
+import { posture } from './modelpose.ts'
 import { Mesh, add, mix, tau, type Point } from './modelmesh.ts'
 import { bronze, dark, gold, leather, linen, pennant, person, type Costume } from './people.ts'
 import { glass, iron, medallion, panel, sides } from './modelparts.ts'
@@ -102,7 +103,8 @@ export function beast(m:Mesh,c:Costume) {
   const reptile=id==='runner'||id==='titan'||drake
   const hide=shell ? 0x717348 : hound ? 0x766c62 : id==='basalt' ? 0x353942 :
     drake ? 0x287761 : reptile ? 0x588479 : 0xad6934
-  const y=(shell ? .631 : 1.013)+.036*cos(2*t)
+  const {brace,sweep,rest,shade}=posture(t,c.gesture)
+  const y=(shell ? .631 : 1.013)+.036*cos(2*t)-.118*brace-.135*rest
   for(const s of sides) for(const d of sides) {
     const a=t+(s*d<0 ? Math.PI : 0)
     const stride=c.moving ? .224*sin(a) : .078*s
@@ -115,20 +117,24 @@ export function beast(m:Mesh,c:Costume) {
     for(let j=-1;j<2;j++) m.oval(add(foot,[j*.067,-.051,.109]),.027,.031,.072,linen)
   }
   m.oval([0,y,0],hound ? .378 : .509,.409,.924,hide,11,18,hound ? 'fur' : 'hide')
-  const h:Point=[.031*sin(t),y+(shell ? .09 : reptile ? .593 : .441)+.069*sin(t),1.094]
+  const h:Point=[.031*sin(t)+.191*sweep,y+(shell ? .09 : reptile ? .593 : .441)+.069*sin(t)+.164*shade-.184*rest,1.094]
   chain(m,[[0,y,.404],mix([0,y+.226,.293],h,.544),h],[.331,.21,.177],hide)
-  m.oval(h,.232,.207,.28,hide,12,16,'hide')
-  m.oval(add(h,[0,-.081,.213]),.172,.119,.201,reptile ? 0x436358 : 0x493729)
-  eyes(m,[.219,h[1]+.037,h[2]+.09],.051)
-  for(const s of sides) {
-    const tip=add(h,[s*.141,.11,-.086])
-    if(hound) m.rod(tip,add(tip,[s*.06,.264,-.079]),.088,.003,hide,14,9,'fur')
-    else chain(m,[tip,add(tip,[s*.091,.137,-.09]),add(tip,[s*.139,.193,-.263])],[.056,.047,.003],gold,57)
-  }
+  // Keep the muzzle, eyes and ears together when a scout turns its head.
+  m.group(h,.38*sweep,1,()=>{
+    m.oval([0,0,0],.232,.207,.28,hide,12,16,'hide')
+    m.oval([0,-.081,.213],.172,.119,.201,reptile ? 0x436358 : 0x493729)
+    if(hound) m.oval([0,-.04,.384],.105,.078,.079,dark,68)
+    eyes(m,[.219,.037,.09],.051)
+    for(const s of sides) {
+      const tip:Point=[s*.141,.11,-.086]
+      if(hound) m.rod(tip,add(tip,[s*.06,.264,-.079]),.088,.003,hide,14,9,'fur')
+      else chain(m,[tip,add(tip,[s*.091,.137,-.09]),add(tip,[s*.139,.193,-.263])],[.056,.047,.003],gold,57)
+      if(reptile && id!=='runner') m.rod([s*.173,.083,.061],[s*.216,.449,.307],.072,.005,linen,36)
+    }
+  },.213*rest-.135*shade)
   const tail:Point=[.323*sin(t),y-.13,-1.342]
   chain(m,[[0,y,-.429],[0,y,-.856],tail,add(tail,[.17*sin(t),.207,-.138])],[.287,.195,.063,.024],hide)
   if(hound) {
-    m.oval(add(h,[0,-.04,.384]),.105,.078,.079,dark,68)
     m.rod([0,y,-.823],tail,.168,.117,hide,14,12,'fur')
     m.rod(tail,add(tail,[.17*sin(t),.264,-.138]),.118,.017,linen,12,10,'fur')
     for(let i=0;i<16;i++) {
@@ -162,7 +168,6 @@ export function beast(m:Mesh,c:Costume) {
           m.oval(tip,.023,.023,.028,gold,81)
         }
       }
-      m.rod(add(h,[s*.173,.083,.061]),add(h,[s*.216,.449,.307]),.072,.005,linen,36)
     }
   } else if(reptile) {
     for(let i=-4;i<=4;i++) {

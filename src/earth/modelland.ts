@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original unit models and motion studies, CC BY-SA 4.0.
+import { posture } from './modelpose.ts'
 import { Mesh, add, tau, type Point } from './modelmesh.ts'
 import { bronze, dark, gold, leather, linen, pennant, person, wood, type Costume } from './people.ts'
 import { glass, iron, medallion, navy, panel, sides, silver, wheel } from './modelparts.ts'
@@ -47,7 +48,8 @@ function crawler(m:Mesh,c:Costume) {
 export function vehicle(m:Mesh,c:Costume,form:string) {
   const id:string=c.kind,t=c.phase,armor=form==='tank',truck=id==='freight'
   const color=truck ? 0x965132 : id==='mech' ? 0x46687a : id==='walker' ? 0x745a45 : armor ? 0x667044 : 0x748571
-  const y=(id==='walker' ? .924 : .605)+.029*sin(2*t)
+  const {sweep,brace,rest}=posture(t,c.gesture)
+  const y=(id==='walker' ? .924 : .605)+(c.moving ? .029 : .006)*sin(2*t)-.066*brace-.036*rest
   if(id==='walker') {
     for(const s of sides) for(const end of sides) {
       const a=t+(s*end<0 ? Math.PI : 0)
@@ -73,7 +75,7 @@ export function vehicle(m:Mesh,c:Costume,form:string) {
     }
   }
   if(armor) {
-    const pose=.128*sin(t)
+    const pose=(.128-.105*brace)*sin(t)+.573*sweep
     m.group([0,y+.255,-.137],pose,1,()=>{
       panel(m,[0,.237,0],1.034,.482,1.383,color,63,.629)
       panel(m,[0,.444,-.079],.774,.146,.891,navy)
@@ -93,7 +95,7 @@ export function vehicle(m:Mesh,c:Costume,form:string) {
       m.rod([s*.59,y+.846,z],[0,y+.846,z],.026,.026,leather)
     }
   }
-  const top:Point=[-.416,y+1.018,-.824]
+  const top:Point=[-.416,y+1.018+.182*sweep-.21*rest,-.824]
   m.rod([-.416,y+.29,-.824],top,.018,.009,iron)
   m.group(top,-1.47,.72,()=>pennant(m,[0,0,0],.627,.261,t,c.heraldry))
 }
@@ -102,7 +104,8 @@ export function vehicle(m:Mesh,c:Costume,form:string) {
 export function engine(m:Mesh,c:Costume) {
   const id:string=c.kind,t=c.phase,timber=id==='catapult'
   const color=timber ? wood : id==='cannon' ? bronze : id==='howitzer' ? 0x57674d : iron
-  const y=.579+.027*sin(2*t)
+  const {lookout,rest,brace}=posture(t,c.gesture)
+  const y=.579+(c.moving ? .027 : .004)*sin(2*t)-.073*brace
   for(const s of sides) {
     wheel(m,[s*.528,.498,.144],.495,c.moving ? t : 0,timber || id==='cannon')
     wheel(m,[s*.437,.229,-.833],.231,c.moving ? t : 0,timber)
@@ -126,7 +129,7 @@ export function engine(m:Mesh,c:Costume) {
     m.oval(p,.186,.181,.091,gold,71)
     m.oval(add(p,[0,.023,.047]),.119,.129,.072,dark)
   }
-  const pole:Point=[-.379,y+1.419,-.883]
+  const pole:Point=[-.379,y+1.419+(lookout ? .183+.067*sin(t) : 0)-.351*rest,-.883]
   m.rod([-.379,y,-.883],pole,.028,.023,wood)
   m.group(pole,-1.528,1,()=>pennant(m,[0,0,0],.643,.272,t,c.heraldry))
 }

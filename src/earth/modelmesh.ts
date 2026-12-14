@@ -63,6 +63,7 @@ function normal(a:Point):Point {
 
 export class Mesh {
   readonly detailed:boolean
+  readonly textured:boolean
   private up:number
   private forward:number
   private texture?:Float32Array
@@ -71,39 +72,47 @@ export class Mesh {
   private pixels:ImageData
   private scale:number
   private origin:Point
-  private c = 1
-  private s = 0
+  private axisX:Point
+  private axisY:Point
+  private axisZ:Point
 
-  constructor(image:ImageData, scale:number, ground:number,detailed=false,pitch=.37) {
+  constructor(image:ImageData, scale:number, ground:number,detailed=false,pitch=.37,textured=detailed) {
     this.up=cos(pitch)
     this.forward=sin(pitch)
     this.detailed=detailed
+    this.textured=textured
     this.size = image.width
     this.depth = new Float32Array(this.size*this.size).fill(-Infinity)
     this.pixels = image
     this.scale = scale*this.size
     this.origin = [this.size*.5,ground*this.size,0]
+    this.axisX=[this.scale,0,0]
+    this.axisY=[0,-this.up*this.scale,this.forward*this.scale]
+    this.axisZ=[0,this.forward*this.scale,this.up*this.scale]
   }
 
   private project([x,y,z]:Point):Point {
-    const {up,forward}=this
-    const d = (z*this.c-x*this.s)*this.scale
-    const h = y*this.scale
-    return [this.origin[0]+(x*this.c+z*this.s)*this.scale,
-      this.origin[1]-h*up+d*forward,this.origin[2]+d*up+h*forward]
+    const {axisX:a,axisY:b,axisZ:c,origin:o}=this
+    return [o[0]+x*a[0]+y*b[0]+z*c[0],o[1]+x*a[1]+y*b[1]+z*c[1],o[2]+x*a[2]+y*b[2]+z*c[2]]
   }
 
-  group(at:Point,yaw:number,scale:number,build:()=>void) {
-    const {origin,c,s} = this, previous = this.scale
-    this.origin = this.project(at)
-    this.scale *= scale
-    this.c = c*cos(yaw)-s*sin(yaw)
-    this.s = s*cos(yaw)+c*sin(yaw)
+  // Compose local joint rotations once per part. Pitch turns about the
+  // yawed local X axis, so nods and a ship's bow follow the orbit camera.
+  group(at:Point,yaw:number,scale:number,build:()=>void,pitch=0) {
+    const {origin,axisX,axisY,axisZ}=this, previous=this.scale
+    this.origin=this.project(at)
+    this.scale*=scale
+    const c=cos(yaw)*scale,s=sin(yaw)*scale
+    this.axisX=sub(mul(axisX,c),mul(axisZ,s))
+    const y=mul(axisY,scale),z=add(mul(axisZ,c),mul(axisX,s))
+    this.axisY=pitch ? add(mul(y,cos(pitch)),mul(z,sin(pitch))) : y
+    this.axisZ=pitch ? sub(mul(z,cos(pitch)),mul(y,sin(pitch))) : z
     build()
-    this.origin = origin
-    this.scale = previous
-    this.c = c
-    this.s = s
+    this.origin=origin
+    this.scale=previous
+    this.axisX=axisX
+    this.axisY=axisY
+    this.axisZ=axisZ
   }
 
   // The key light is warm and high on the left. Cool skylight fills the
@@ -118,7 +127,7 @@ export class Mesh {
     const shine = max(0,side*(-.37*x+.622*y+.69*z))
     const half = shine*shine*shine*shine
     let highlight = gloss*half*half*half*half + 39*edge*edge*edge
-    if(this.detailed) {
+    if(this.textured) {
       // Soft cool fill, warm sunlight and grazing light from the horizon.
       const rim=max(0,side*(.8*x+.47*y-.33*z))
       light=.44+.18*y*side+.73*sun+.3*rim*rim
@@ -175,7 +184,7 @@ export class Mesh {
       points.push(this.project(point(i/cols,j/rows)))
     }
     let texU=0,texV=0
-    if(this.detailed) {
+    if(this.textured) {
       this.texture=swatch(material ?? (gloss>=50 ? 'metal' : gloss>=11 ? 'hide' : 'woven'))
       // Measure one cross-section in each axis so weave scale stays roughly
       // constant from small cuffs to the largest sails.
@@ -256,7 +265,7 @@ export class Mesh {
           break
         }
       }
-      if(this.detailed) {
+      if(this.textured) {
         // A second, wider ring captures contact under brims, straps and
         // overlapping layers. Fade out when the blocker is far in front.
         occlusion*=.62
@@ -266,7 +275,7 @@ export class Mesh {
           if(gap>r*.82 && gap<r*8) occlusion+=.37*(1-gap/(r*8))
         }
       }
-      const f=light*(1-.133*occlusion+(this.detailed ? 0 : grain*.005))
+      const f=light*(1-.133*occlusion+(this.textured ? 0 : grain*.005))
       for(let c=0;c<3;c++) pixels[i*4+c]*=f
       const h=max(0,(ground-y)*up+d*forward)
       const sx=floor(x+h*.42),sy=floor(y+h*(up-.089))
@@ -278,7 +287,7 @@ export class Mesh {
     // A small coverage filter softens single-pixel steps on silhouettes
     // and fine embroidery. Accumulate premultiplied colours so transparent
     // pixels never introduce a black outline.
-    if(this.detailed) {
+    if(this.textured) {
       const source=pixels.slice(), row=4*size
       for(let p=row+4;p<source.length-row-4;p+=4) {
         const a=source[p+3]*6,l=source[p-1],r=source[p+7],t=source[p+3-row],b=source[p+3+row]
@@ -311,7 +320,7 @@ export class Mesh {
       }
       return
     }
-    if(this.detailed) {
+    if(this.textured) {
       // Separate horizontal and vertical passes soften the cast silhouette.
       const tmp=new Uint8Array(shadow.length)
       for(let y=0;y<size;y++) {
