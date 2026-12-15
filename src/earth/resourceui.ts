@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './resource.css'
+import { districtDates } from './cityplans.ts'
+import { tr } from './i18n.ts'
 import { shoalAt } from './shoals.ts'
 import { fishes } from './wildlife.ts'
 import { techs } from './content.ts'
@@ -64,14 +66,28 @@ export function hexResource(v:View,tile:number,seen?:ReadonlySet<number>) {
 }
 
 /** A settler previews the same assignment as the first citizen of the new city. */
-export function district(v:View,site:City|number,expanded=false) {
+export function district(v:View,site:City|number,expanded=false,controls=false) {
   const city=typeof site==='number'?{tile:site,population:1}:site
   const totals=cityResources(city,v.self)
   const {deposits}=totals
   const defense=typeof site==='number'?totals.defense:cityDefense(site,v.self)
   const walls=defense-totals.defense
   const garrison=defense?`Defending units gain ${defense} strength${walls?', including '+walls+' from walls':''}.`:''
-  if(!deposits.length) return `<small class="resource-empty">No resources on this hex or its neighbors. ${garrison}</small>`
+  const legend=v.modern&&controls?
+    '<p>'+tr('Map · Dashed gold shows reach. Turquoise marks your city border. Green rings show worked deposits.',
+      'Mapa · La línea dorada discontinua indica el alcance. La turquesa marca la frontera y los anillos verdes los recursos activos.')+'</p>':''
+  function pin(tile:number,locked:boolean,id:ResourceId) {
+    if(!controls||!v.modern||typeof site==='number'||locked||site.owner!==v.me) return ''
+    const selected=site.pin===tile
+    const action=selected?tr('Unpin','Soltar'):tr('Pin','Fijar')
+    const readonly=v.self.ready||v.self.eliminated||v.winner!==null
+    const dates=districtDates(v,site,{pin:selected?undefined:tile})
+    return `<div class="cs-pin">
+      <small>${dates}</small>
+      <button aria-label="${action} ${resources[id].name} · ${location(site.tile,tile)}" data-city-ui="pin:${selected?'auto':tile}" aria-pressed="${selected}"${readonly?' disabled':''}>
+      ${action}</button></div>`
+  }
+  if(!deposits.length) return `<small class="resource-empty">No resources on this hex or its neighbors. ${garrison}</small>`+legend
   const worked=deposits.filter(d=>d.active).length
   const first=deposits[0].id
   const effect=worked?resourceEffect(totals):status(deposits,0)
@@ -84,7 +100,10 @@ export function district(v:View,site:City|number,expanded=false) {
         <small>${worked<=1?resources[first].name+' · ':''}${effect}</small>
       </span>
     </summary>
-    ${deposits.map(({tile,id,active},i)=>row(id,location(city.tile,tile)+' · '+status(deposits,i),active)).join('')}
-    <p>Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold. ${garrison||'Defense strengthens the garrison.'}</p>
+    ${deposits.map(({tile,id,active,locked},i)=>row(id,location(city.tile,tile)+' · '+status(deposits,i),active)+pin(tile,locked,id)).join('')}
+    <p>${v.modern?tr('Each citizen works one local deposit. A pin takes priority over the governor. Dates preview the change.',
+      'Cada habitante explota un recurso local. La selección manual tiene prioridad. Las fechas muestran el resultado previsto.'):
+      'Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold.'} ${garrison||'Defense strengthens the garrison.'}</p>
+    ${legend}
   </details>`
 }

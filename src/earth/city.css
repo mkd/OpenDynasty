@@ -251,3 +251,37 @@ dialog.city-sheet {
 .cs-order[hidden]{display:none}
 @media(max-width:680px){.cs-search{padding:7px 11px}.cs-order .unit-portrait{width:36px;height:40px}}
 @media(max-height:590px) and (min-width:761px){.cs-intro{padding:6px 13px 0}.cs-intro>small,.cs-intro h3{display:none}.cs-modes{margin:4px 0}}
+
+/* Current orders stay visible while the player compares projected dates and
+   the per-city consequences of a plan in the scrolling city ledger. */
+.cs-governor,.cs-plans { padding:12px 20px; border-bottom:var(--line); overflow-wrap:anywhere; }
+.cs-governor .cs-line b,.cs-plans summary { color:var(--gold); }
+.cs-priorities,.cs-scope,.cs-plan-save { display:flex; gap:5px; margin:9px 0; }
+.cs-priorities button,.cs-scope button { flex:1; min-width:0; overflow-wrap:anywhere; font-size:13px; padding:6px; }
+.cs-governor .cs-preview { color:var(--mint); margin-top:7px; }
+.cs-plans summary { cursor:pointer; padding:3px 0; }
+.cs-plans summary span { color:var(--dim); float:right; font-size:12px; }
+.cs-plan-content { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding-top:10px; }
+.cs-plan-content select,.cs-plan-save input { width:100%; min-width:0; padding:7px; }
+.cs-plan-content select { margin-top:4px; }
+.cs-plan-save,.cs-scope { margin:0; }
+.cs-plan-save button { flex:none; }
+.cs-plan-review { max-height:190px; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+.cs-plan-review>div { background:#091e25a8; border-left:2px solid #79b5a2; padding:7px 10px; }
+.cs-plan-review>div+div { margin-top:4px; }
+.cs-plan-review small { margin-top:3px; }
+.cs-plan-review bdi { font-weight:600; }
+.cs-pin { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:0 0 8px; }
+.cs-pin button { flex:none; min-width:59px; color:var(--gold); }
+.cs-queue { display:flex; gap:5px; overflow:auto; scrollbar-width:thin; margin:6px 0; padding:1px; }
+.cs-queue button { flex:none; font-size:12px; min-height:32px; padding:6px 8px; }
+.cs-now .cs-line button { flex:none; font-size:13px; color:var(--gold); }
+.cs-clear-note { grid-column:1/-1; }
+.cs-now~.cs-modes { margin-block:8px; }
+.cs-now .cs-line { margin-bottom:5px; }
+.cs-now .cs-line h3 { font-size:21px; margin:0; }
+@media(max-width:760px) {
+  .cs-governor,.cs-plans { padding-inline:16px; }
+  .cs-plan-save input,.cs-plan-content select { font-size:16px; }
+  .cs-now .cs-line h3 { font-size:18px; }
+}

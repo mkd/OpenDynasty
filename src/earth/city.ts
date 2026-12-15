@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './city.css'
+import { governorPanel, planner, queueHeading, selectedPlan, type Planner } from './cityplans.ts'
+import { mandates, queueLimit } from './plans.ts'
+import { tr } from './i18n.ts'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs, year, YEARS_PER_TURN } from './content.ts'
 import { restoreInput } from './continuity.ts'
@@ -12,11 +15,11 @@ import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
 import { buildError, cost, currentBuild, governor, growth, productionPrice, rushCost } from './rules.ts'
 import { researchTarget } from './state.ts'
 import { awaiting, unitRow } from './unitlist.ts'
-import type { City, Command, View } from './types.ts'
+import type { City, Command, Mandate, View } from './types.ts'
 
 const filters = { all:'All', unit:'Units', city:'Buildings', project:'Space' }
 type Filter = keyof typeof filters
-type Session = {
+type Session = Planner & {
   view:View, id:number, filter:Filter, search?:string, branch?:string,
   submit:(command:Command)=>void, pickUnit:(id:number)=>void
 }
@@ -151,16 +154,17 @@ function construction(v:View,c:City,eta:Record<string,number>) {
   </section>`
 }
 
-function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
+function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queueing:boolean) {
   const choice=(key:string,label:string,detail:string,symbol:'crown'|'lore')=>
     `<button data-city-ui="choose:${key}" aria-pressed="${c.building===key}"${disabled(!unlocked(v))}>
       ${icon(symbol)}<span>${label}<small>${detail}</small></span></button>`
   const rows=Object.entries(production).filter(([,item])=>filter==='all'||item.category===filter)
-    .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)}))
+    .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)||
+      (queueing&&!isUnit(key)&&(currentBuild(c,v.self)===key||c.queue?.includes(key))?tr('Already scheduled','Ya programado'):'')}))
     .filter(({key,problem})=>filter!=='all'||!isUnit(key)||!problem||c.building===key)
     .sort((a,b)=>Number(!!a.problem)-Number(!!b.problem)||a.item.cost-b.item.cost)
     .map(({key,item,problem})=> {
-      const selected=c.building===key
+      const selected=!queueing&&c.building===key
       const unit=isUnit(key)?roster[key]:undefined
       const branch=unit?(unit.domain==='land'&&!unit.combat?'civil':unit.domain):''
       const time=eta[key]
@@ -169,16 +173,18 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>) {
         <span><b>${item.name}</b><small>${item.detail}</small>
           ${problem?`<small class="cs-lock">${problem}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+' Built':`${item.cost} ${icon('wood')}<span class="cs-unit"> production</span>`}
-          ${!problem?`<small title="${duration(time)}">${selected?'Selected · ':''}${turns(time)}</small>`:''}</span>
+          ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?'Selected · ':''}${turns(time)}</small>`:''}</span>
       </button>`
     }).join('')
   return `<div class="cs-catalogue">
     <div class="cs-intro">
-      <h3>Choose production</h3>
-      <small>${c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?'Stored production carries over. Open Units to see future recruits.':'Stored production carries over when you switch.'}</small>
-      <div class="cs-modes">
+      ${queueHeading(v,c,queueing)}
+      <small>${queueing?tr('Select a building, unit or project to add after the current order.','Elige un edificio, una unidad o un proyecto para añadir a la cola.'):
+        c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?'Stored production carries over. Open Units to see future recruits.':'Stored production carries over when you switch.'}</small>
+      <div class="cs-modes"${queueing?' hidden':''}>
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
         ${choice('research','Research','Convert ½ to science','lore')}
+        ${c.queue?.length?'<small class="cs-clear-note">'+tr('Governor or Research clears the queue.','Gobernador o Investigación vacía la cola.')+'</small>':''}
       </div>
       <div class="cs-filters" role="group" aria-label="Production categories">
         ${Object.entries(filters).map(([id,label])=>`<button data-city-ui="filter:${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}
@@ -262,10 +268,13 @@ function render(reset=false) {
   const draft=!reset && sheet.querySelector<HTMLFormElement>('#cs-rename:not([hidden])')
   const editing=draft && unlocked(v) && c.name===sheet.querySelector('#city-name')!.textContent
   const expanded=!reset && sheet.querySelector<HTMLDetailsElement>('.district')?.open
+  const plansOpen=!reset && !!sheet.querySelector<HTMLDetailsElement>('.cs-plans')?.open
+  if(reset) {session.queueing=false;session.batch=false;session.planName=''}
+  if((c.queue?.length??0)>=queueLimit||currentBuild(c,v.self)==='research') session.queueing=false
   const showGarrison=reset || (sheet.querySelector<HTMLDetailsElement>('.cs-garrison details')?.open??true)
   const positions=new Map<string,number>()
   const top=reset?0:sheet.scrollTop
-  if(!reset) for(const selector of ['.cs-body','.cs-ledger','.cs-orders','.cs-garrison .unit-rows']) {
+  if(!reset) for(const selector of ['.cs-body','.cs-ledger','.cs-orders','.cs-garrison .unit-rows','.cs-plan-review']) {
     const pane=sheet.querySelector<HTMLElement>(selector)
     if(pane) positions.set(selector,pane.scrollTop)
   }
@@ -289,12 +298,14 @@ function render(reset=false) {
     <div class="cs-body">
       <div class="cs-ledger">
         ${cityPortrait(v,c)}
-        ${district(v,c,expanded)}
+        ${governorPanel(v,c)}
+        ${planner(v,c,session,plansOpen)}
+        ${district(v,c,expanded,true)}
         ${garrison(v,c,showGarrison)}
         ${population(v,c)}
         ${c.buildings.length?`<div class="cs-built"><span class="kicker">Built</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
       </div>
-      ${catalogue(v,c,filter,eta)}
+      ${catalogue(v,c,filter,eta,!!session.queueing)}
     </div>`
   sheet.querySelector('#city-name')!.textContent=c.name
   // Keep the search caret and group selection through multiplayer updates.
@@ -311,6 +322,14 @@ function render(reset=false) {
     if(caret) caret()
     else focus.focus({preventScroll:true})
   }
+  else if(focus?.id==='cs-plan-name') {
+    const field=sheet.querySelector<HTMLInputElement>('#cs-plan-name')
+    if(field) {
+      field.focus({preventScroll:true})
+      const prior=focus as HTMLInputElement
+      field.setSelectionRange(prior.selectionStart,prior.selectionEnd)
+    }
+  } else if(focus?.id==='cs-plan') sheet.querySelector<HTMLElement>('#cs-plan')?.focus({preventScroll:true})
   else if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
     .find(button=>button.dataset.cityUi===focus.dataset.cityUi)?.focus({preventScroll:true})
   else if(focus?.dataset.pickUnit) {
@@ -318,7 +337,7 @@ function render(reset=false) {
     const target=row??sheet.querySelector<HTMLElement>('.cs-garrison summary')
     target?.focus({preventScroll:true})
   } else if(focus?.tagName==='SUMMARY') {
-    const section=focus.classList.contains('cs-post')?'.cs-garrison':'.district'
+    const section=focus.classList.contains('cs-post')?'.cs-garrison':focus.closest('.cs-plans')?'.cs-plans':'.district'
     sheet.querySelector<HTMLElement>(section+' summary')?.focus({preventScroll:true})
   }
 }
@@ -356,11 +375,45 @@ function interact(event:MouseEvent) {
     sheet.querySelector('.cs-orders')!.scrollTop=0
     return
   }
+  if(action==='scope') {
+    session.batch=value==='all'
+    return render()
+  }
   if(!unlocked(v)) return
+  if(v.modern) {
+    if(action==='mandate'&&Object.hasOwn(mandates,value))
+      return submit({type:'mandate',city:id,choice:value as Mandate})
+    if(action==='pin') return submit({type:'pin',city:id,tile:value==='auto'?null:Number(value)})
+    if(action==='remove') return submit({type:'dequeue',city:id,index:Number(value)})
+    if(action==='queue-mode') {
+      session.queueing=!session.queueing
+      return render()
+    }
+    if(action==='choose'&&session.queueing) return submit({type:'queue',city:id,choice:value})
+    if(action==='save-plan') {
+      const field=sheet.querySelector<HTMLInputElement>('#cs-plan-name')!
+      if(!field.value.trim()) {
+        field.setCustomValidity(tr('Name the plan first.','Escribe un nombre para el plan.'))
+        field.reportValidity()
+        return
+      }
+      return submit({type:'savePlan',city:id,name:field.value})
+    }
+    if(action==='apply-plan'||action==='forget-plan') {
+      const city=owned(v).find(x=>x.id===id)!
+      const {selected,ids}=selectedPlan(v,city,session)
+      if(action==='forget-plan') {
+        session.plan=0
+        return submit({type:'forgetPlan',name:selected.name})
+      }
+      session.queueing=false
+      return submit({type:'applyPlan',cities:ids,items:selected.items})
+    }
+  }
   if(action==='pick') {
     const choices=sheet.querySelector<HTMLElement>('.cs-catalogue')!
     choices.scrollIntoView({block:'start'})
-    choices.querySelector<HTMLButtonElement>('.cs-modes button:enabled')?.focus({preventScroll:true})
+    choices.querySelector<HTMLButtonElement>(session.queueing?'.cs-order:enabled':'.cs-modes button:enabled')?.focus({preventScroll:true})
     return
   }
   if(action==='rename'||action==='cancel') return toggleRename(action==='rename'&&button.getAttribute('aria-expanded')!=='true')
@@ -376,7 +429,20 @@ export function openCity(view:View,cityId:number,submit:Session['submit'],pickUn
     sheet.setAttribute('aria-labelledby','city-name')
     sheet.addEventListener('click',interact)
     sheet.addEventListener('submit',rename)
+    sheet.addEventListener('keydown',e=>{
+      if(e.key==='Enter'&&e.target instanceof HTMLInputElement&&e.target.id==='cs-plan-name') {
+        e.preventDefault()
+        sheet?.querySelector<HTMLButtonElement>('[data-city-ui="save-plan"]')?.click()
+      }
+    })
+    sheet.addEventListener('change',e=>{
+      if(session&&e.target instanceof HTMLSelectElement&&e.target.id==='cs-plan') {
+        session.plan=Number(e.target.value)
+        render()
+      }
+    })
     sheet.addEventListener('input',e=>{
+      if(session&&e.target instanceof HTMLInputElement&&e.target.id==='cs-plan-name') session.planName=e.target.value
       if(e.target instanceof Element && e.target.closest('.cs-search')) filterUnits()
       if(e.target instanceof HTMLInputElement) e.target.setCustomValidity('')
     })
@@ -403,6 +469,10 @@ export function refreshCity(view:View) {
     const name=owned(session.view).find(c=>c.id===id)?.name
     closeCity()
     return name
+  }
+  if((view.self.plans?.length??0)>(session.view.self.plans?.length??0)) {
+    session.planName=''
+    session.plan=selectedPlan(view,owned(view).find(c=>c.id===id)!,session).choices.length-1
   }
   session.view=view
   render()
