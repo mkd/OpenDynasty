@@ -387,7 +387,7 @@ export class Soundscape {
   private era = 0
   private musicVolume = .75
   private effectsVolume = .8
-  private ambienceVolume = .62
+  private ambienceVolume = .4
   readonly listener = new MapListener()
   private combatUntil = 0
   private researchUntil = 0
@@ -485,6 +485,7 @@ export class Soundscape {
       this.combatUntil=this.researchUntil=0
       this.arrangement = new CampaignScore()
       this.ensemble?.leaveWorld()
+      this.ensemble?.field.schedule(undefined)
     }
     this.listener.setLocation(view,tile)
   }
@@ -552,6 +553,7 @@ export class Soundscape {
       cue === 'turn' || cue === 'research' ? this.combatUntil : 0
     const delay = Math.max(0, after - now)
     if (cue === 'research') this.researchUntil = now + delay + .79
+    if(cue!=='select') band.field.makeRoom(delay+(cue==='victory'?7:combat?2:cue==='move'?.85:1.55))
     const position=this.listener.perspective(details?.where?.[cue])
     band.cue(cue,this.era,delay,motion,band.effects,details,position)
   }
@@ -560,7 +562,7 @@ export class Soundscape {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return
     const location=this.listener.mix()
-    if (this.ambienceVolume) band.field.schedule(location,this.listener.bearings)
+    band.field.schedule(this.ambienceVolume ? location : undefined,this.listener.bearings,this.musicVolume)
     if (this.effectsVolume && this.listener.active) void band.field.banks.request('foley')
     if (!this.musicVolume) return
     const now = band.ctx.currentTime

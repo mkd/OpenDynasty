@@ -71,7 +71,7 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
     press:modern?0:press*.079,
     wind:(bare ? .179 : wooded ? .138 : .12)*(1-.55*city),
     surf:.24*coast,
-    river:.191*stream,
+    river:.102*stream*(1-.46*city),
     birds:birds*(1-(industry?.77:.51)*city),
     gulls:.076*coast,
     leaves:sea||bare ? 0 : .107*trees*(1-.61*city),
@@ -209,7 +209,7 @@ export class MapListener {
       const dx=hexCenter(tile).x-point.x
       const pan=focus===undefined?.76*(dx-WIDTH*Math.round(dx/WIDTH))/reach:0
       for(const key of Object.keys(source) as Atmosphere[]) {
-        const detail=nearDetails.has(key)?.25+.75*zoom:1
+        const detail=zoom<.30 && sporadic[key] ? 0 : nearDetails.has(key)?.25+.75*zoom:1
         source[key]*=gain*detail
         if(source[key]) this.pans[key]=(this.pans[key]??0)+source[key]*pan
         if(out) out[key]+=source[key]
@@ -226,28 +226,37 @@ export class MapListener {
 
 type Layer={gain:GainNode,level:number,next:number,panner?:StereoPannerNode,bearing:number}
 const sporadic:Partial<Record<Atmosphere,[number,number]>>={
-  birds:[4.1,10],gulls:[9,24],leaves:[4,8],crickets:[6,14],workshop:[9,25],
+  birds:[16,33],gulls:[21,42],crickets:[18,36],workshop:[9,25],
   cart:[10,23],traffic:[3,7],aircraft:[26,51],
   iceCrack:[21,46],sand:[7,15],woodpecker:[9,25],treeFrog:[7,23],wolf:[25,61],
   rockfall:[23,51],cowbells:[12,32],drops:[5,16],grasshopper:[11,21],whale:[34,83],
   pebbles:[7,21],hens:[11,31],picks:[6,19],bridge:[8,17],temple:[27,61],
   rail:[16,37],lab:[12,33],relay:[11,19],port:[28,63],press:[12,30]
 }
-// Stagger arrivals so a city never introduces birds, crowds and vehicles
-// all on the same downbeat. The longer textures overlap after that.
-const arrival:Record<Atmosphere,number>={
-  wind:0,surf:.25,river:.32,market:.28,works:.73,
-  birds:.53,gulls:1.64,leaves:.76,crickets:2.79,hearth:0,workshop:1.86,
-  cart:3.85,traffic:.86,aircraft:6.62,
-  iceCrack:3.4,sand:1.9,woodpecker:3.2,treeFrog:2.1,wolf:6.2,rockfall:5.7,
-  cowbells:3.1,drops:1.7,grasshopper:2.9,whale:7,pebbles:2.2,hens:1.8,picks:2.4,
-  bridge:2.2,temple:7.2,rail:3.9,lab:4.7,relay:2.1,port:5.3,press:3.73
+// One continuous sound carries the landscape. Prefer a local settlement or
+// waterway to generic wind. The remaining sounds compete for a single pause.
+const backgrounds:Atmosphere[]=['surf','river','leaves','hearth','market','works','wind']
+export function background(mix:Mix) {
+  let best:Atmosphere|undefined
+  let level=0
+  for(const key of backgrounds) {
+    const score=mix[key]*(key==='wind'?.4:key==='market'||key==='works'||key==='hearth'?1.5:1)
+    if(score>level) { best=key;level=score }
+  }
+  return best
 }
+const details=Object.keys(sporadic) as Atmosphere[]
+const wildlife=new Set<Atmosphere>(['birds','gulls','crickets','grasshopper','woodpecker','wolf','treeFrog','whale'])
 
 export class FieldPlayer {
   private ctx:AudioContext
   private samples=new Map<string,AudioBuffer>()
   private layers=new Map<Atmosphere,Layer>()
+  private background?:Atmosphere
+  private detail?:{key:Atmosphere,end:number}
+  private nextDetail=0
+  private settledAt=0
+  private quietUntil=0
   private rand=variation(43217)
   private takes=new Takes(this.rand)
   readonly banks:Samples
@@ -309,42 +318,89 @@ export class FieldPlayer {
     return length
   }
 
-  // Reuse the music clock. Long overlapping recordings move independently
-  // across the stereo field. Calls and passing vehicles get intervals of quiet.
-  schedule(mix:Mix|undefined,bearings?:Bearings) {
-    const now=this.ctx.currentTime
-    if(mix) for(const key of Object.keys(mix) as Atmosphere[]) {
-      if(!mix[key] || this.layers.has(key)) continue
-      if(key==='leaves'||key==='surf') void this.banks.request(key==='leaves'?'forest':'shore')
+  // A city opening, turn report or a march should be easy to hear. Let
+  // incidental calls fall away while the action is in the foreground.
+  makeRoom(seconds:number) {
+    this.quietUntil=max(this.quietUntil,this.ctx.currentTime+seconds)
+    this.nextDetail=max(this.nextDetail,this.quietUntil+2)
+  }
+
+  private layer(key:Atmosphere,stereo:boolean) {
+    let layer=this.layers.get(key)
+    if(!layer) {
       const gain=this.ctx.createGain()
       gain.gain.value=0
-      const panner=bearings?this.ctx.createStereoPanner():undefined
+      const panner=stereo?this.ctx.createStereoPanner():undefined
       if(panner) gain.connect(panner).connect(this.volume)
       else gain.connect(this.volume)
-      this.layers.set(key,{gain,level:0,next:0,panner,bearing:0})
+      layer={gain,level:0,next:0,panner,bearing:0}
+      this.layers.set(key,layer)
     }
+    return layer
+  }
+
+  private chooseDetail(mix:Mix,now:number) {
+    // Randomize among eligible local sounds. Ignore barely audible neighbours,
+    // city wildlife and previous calls that are still cooling down.
+    const options=details.filter(key=>mix[key]>=.012 &&
+      !(mix.market>.024 && wildlife.has(key)) && (this.layers.get(key)?.next??0)<=now)
+    return options[Math.floor(this.rand()*options.length)]
+  }
+
+  // The scheduler runs at 120 ms intervals on the music clock. Layers keep
+  // independent gains so moving away silences even a long stereo recording.
+  schedule(mix:Mix|undefined,bearings?:Bearings,music=0) {
+    const now=this.ctx.currentTime
+    const candidate=mix && background(mix)
+    const quiet=now<this.quietUntil
+    if(this.background!==candidate) {
+      // Fade the old scene immediately but do not start a new one for
+      // every hex crossed by a pointer, fling or minimap drag.
+      this.settledAt=now+(this.background ? .21 : 0)
+      this.background=candidate
+      this.detail=undefined
+      this.nextDetail=max(this.nextDetail,now+3.5+this.rand()*2)
+    }
+    const base=now>=this.settledAt?candidate:undefined
+    if(this.detail && (quiet||!mix?.[this.detail.key]||now>=this.detail.end)) this.detail=undefined
+    if(base) {
+      const layer=this.layer(base,!!bearings)
+      if(layer.next<=now+.16) {
+        const recording=base==='leaves'?'forest':base==='surf'?'shore':undefined
+        const recorded=recording && this.banks.get(recording)
+        const at=max(now+.04,layer.next)
+        const length=this.play(layer.gain,base,at,.88,.94+.11*this.rand(),0)
+        layer.next=at+(recorded?length-2:length*.79)
+      }
+    }
+    if(mix && base && !quiet && !this.detail && now>=this.nextDetail) {
+      const key=this.chooseDetail(mix,now)
+      this.nextDetail=now+1
+      if(key) {
+        const layer=this.layer(key,!!bearings)
+        const passes=key==='traffic'||key==='aircraft'||key==='rail'||key==='bridge'
+        const pan=passes ? (this.rand()>.5 ? .68 : -.68) : (this.rand()-.5)*.8
+        const at=now+.06
+        const length=this.play(layer.gain,key,at,.74+.16*this.rand(),.93+.15*this.rand(),pan,passes?-pan:pan*.63)
+        const [low,high]=sporadic[key]!
+        this.detail={key,end:at+length}
+        layer.next=at+low+this.rand()*(high-low)
+        this.nextDetail=this.detail.end+5+music*4+this.rand()*6
+      }
+    }
+    const headroom=(1-.36*music)*(quiet?.32:1)
     for(const [key,layer] of this.layers) {
-      const level=mix?.[key]??0
+      const active=key===base||key===this.detail?.key
+      const level=mix&&active ? min(mix[key],key===base?.16:.105)*headroom : 0
       const bearing=bearings?.[key]??0
       if(layer.panner && bearing!==layer.bearing) {
         layer.panner.pan.setTargetAtTime(bearing,now,.18)
         layer.bearing=bearing
       }
-      if(level!==layer.level) {
-        if(!layer.level && layer.next<=now) layer.next=now+arrival[key]*(.86+.44*this.rand())
-        layer.gain.gain.setTargetAtTime(level,now,.26)
-        layer.level=level
-      }
-      if(!level || layer.next>now+.26) continue
-      const bed=key==='leaves'?'forest':key==='surf'?'shore':undefined
-      const recorded=bed && this.banks.get(bed)
-      const interval=sporadic[key]
-      const passes=key==='traffic'||key==='aircraft'||key==='rail'||key==='bridge'
-      const pan=passes ? (this.rand()>.5 ? .87 : -.87) : (this.rand()-.5)*1.32
-      const at=max(now+.063,layer.next)
-      const speed=.866+.237*this.rand()
-      const length=this.play(layer.gain,key,at,.77+.28*this.rand(),speed,pan,passes ? -pan : pan*.63)
-      layer.next=at+(recorded ? length-2 : interval ? interval[0]+this.rand()*(interval[1]-interval[0]) : length*(.64+.115*this.rand()))
+      if(level===layer.level) continue
+      // After 0.3 s an obsolete layer is below 1% of its old amplitude.
+      layer.gain.gain.setTargetAtTime(level,now,level<layer.level?.06:key===base?.22:.055)
+      layer.level=level
     }
   }
 }

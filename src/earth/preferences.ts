@@ -21,7 +21,7 @@ export const prefs={
   calendar:readPref('calendar')!=='false',
   grid:readPref('grid')!=='false',
   display:displays.find(id=>id===readPref('display'))??'cinematic',
-  ambience:Math.min(1,Math.max(0,Number(readPref('ambience')??.62))),
+  ambience:Math.min(1,Math.max(0,Number(readPref('ambience')??.4))),
   music:Math.min(1,Math.max(0,Number(readPref('music')??.75))),
   effects:Math.min(1,Math.max(0,Number(readPref('effects')??.8))),
 }

@@ -135,7 +135,7 @@ test('rapid map changes glide from current gains and never force-stop an active 
     get currentTime(){return now},
     createGain:()=>({...node,gain:{value:0,setTargetAtTime(gain:number,at:number,tau:number){
       assert.equal(at,now)
-      assert.ok(tau>=.2&&tau<1)
+      assert.ok(gain===0 ? tau>0 && tau<=.065 : tau>=.2 && tau<1)
       ramps.push(gain)
     }}})
   }
@@ -148,6 +148,6 @@ test('rapid map changes glide from current gains and never force-stop an active 
     now=i*.12
     player.schedule(i%2?undefined:mix)
   }
-  assert.ok(ramps.includes(0) && ramps.includes(mix.surf) && ramps.length>=120)
+  assert.deepEqual(ramps,Array(30).fill([.16,0]).flat())
   assert.ok(starts>=1 && starts<6)
 })

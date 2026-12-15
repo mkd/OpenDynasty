@@ -126,7 +126,9 @@ function landscape(data:Float32Array,name:'wind'|'surf'|'river',rand:()=>number)
     high+=.54*(noise-high)
     const gust=.54+.21*sin(2.1*t)+.18*sin(4.27*t+1.6)+.064*cos(9.4*t)
     if(name==='wind') data[i]=(bass-dc)*(1.3+gust*2.7)+(mid-bass)*gust+.19*(high-mid)*gust**2
-    else if(name==='river') data[i]=.53*(bass-dc)+.55*(mid-bass)+(.137+.184*gust)*(high-mid)
+    // A steady, brighter current with small ripples. Keep the low swell
+    // and rhythmic foam of breaking waves exclusive to marine water.
+    else if(name==='river') data[i]=.11*(bass-dc)+.38*(mid-bass)+(.19+.037*sin(t*16.1))*(high-mid)
     else {
       const breakAt=.355+.021*sin(4.2*t)
       const foam=exp(-abs(u-breakAt)*(u<breakAt ? 26 : 6))
