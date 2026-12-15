@@ -112,7 +112,13 @@ button.unit-row[aria-pressed=true]{background:linear-gradient(115deg,#d9af6420,#
   background:linear-gradient(100deg,#06182690,#06182630);font-variant-numeric:tabular-nums
 }
 #details .order-state b {font-weight:550}
-#details .order-state span {font-variant-numeric:tabular-nums}
+#details .order-state>span:only-of-type {width:auto;font-variant-numeric:tabular-nums}
+.unit-rating {font:650 1em/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--gold);white-space:nowrap}
+.unit-rating-line {display:flex;align-items:baseline;gap:3px 8px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+#details .order-state .unit-rating-line {color:var(--dim);width:100%;justify-content:space-between}
+#details .order-state .unit-rating {font-size:1.12em}
+#details .order-state small {flex-basis:100%}
+.unit-info .unit-rating {font-size:.9em}
 #details .unit-orders button {border-radius:6px;min-height:40px}
 #details .unit-orders button:enabled {border-color:#91bcc360;background:#e6fff40a}
 #details .unit-orders button:disabled {border-style:dashed;background:none}

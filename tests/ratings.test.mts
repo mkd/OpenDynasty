@@ -6,6 +6,10 @@ import { coord } from '../src/earth/geography.ts'
 import { addUnit,observe } from '../src/earth/state.ts'
 import { battleDamage,battleForecast } from '../src/earth/battle.ts'
 import { attackAt,fieldRatings,unitRatings } from '../src/earth/rules.ts'
+import { setLanguage } from '../src/earth/i18n.ts'
+import { hoverDetails } from '../src/earth/hover.ts'
+import { unitRow } from '../src/earth/unitlist.ts'
+import { ratingPanel,triplet } from '../src/earth/ratings.ts'
 import { kinds,roster } from '../src/earth/roster.ts'
 
 test('all unit triplets preserve historical attack, defense and full movement',()=>{
@@ -50,4 +54,30 @@ test('the preview and harvest use the same situational attack and defense as uni
   const next=applyCommand(g,0,{type:'move',unit:attacker.id,tile})
   assert.equal(next.units.find(u=>u.id===attacker.id)!.hp,100-loss.taken)
   assert.equal(next.units.find(u=>u.id===defender.id)!.hp,100-loss.dealt)
+})
+
+test('cards distinguish full moves, real defense, and public enemy designs in both languages',t=>{
+  const v=project(createGame(['egypt','finland'],0),0)
+  const u=v.units.find(x=>x.kind==='warrior')!
+  assert.equal(triplet(unitRatings('explorer')),'0/3/3')
+  assert.equal(triplet(unitRatings('worker')),'0/1/2')
+  assert.ok(ratingPanel(v,u).includes('8/8/2'))
+  u.stance='fortified'
+  u.moves=.5
+  const hover=()=>hoverDetails(v,u.tile,u.id)!.html
+  assert.ok(ratingPanel(v,u).includes('Defense includes Fortified +3'))
+  assert.ok(ratingPanel(v,{...u,kind:'catapult'}).includes('Attack vs garrison 22 (+6)'))
+  for(const card of [hover(),unitRow(v,u)]) {
+    assert.ok(card.includes('8/11/2'))
+    assert.ok(card.includes('Attack 8, defense 11, moves per turn 2'))
+    assert.ok(card.includes('0.5 / 2'))
+  }
+  t.after(()=>setLanguage('en'))
+  setLanguage('es')
+  assert.ok(hover().includes('Ataque / Defensa / Movimientos'))
+  assert.ok(unitRow(v,u).includes('Ataque 8, defensa 11, movimientos por turno 2'))
+  u.owner=1
+  assert.ok(hover().includes('Base · Ataque'))
+  assert.ok(hover().includes('8/8/2'))
+  assert.ok(!hover().includes('8/11/2'))
 })
