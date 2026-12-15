@@ -6,7 +6,7 @@ import { campaignResult, campaignStats, hallRecords, personalArchive, replayCame
 import { flightScenes, flightTitles } from './flight.ts'
 import { count, newsText, numberText, term, tr } from './i18n.ts'
 import { icon } from './icons.ts'
-import { glyph, mapName } from './lobby.ts'
+import { difficultyNames, glyph, mapName } from './lobby.ts'
 import { mediaPath } from './media.ts'
 import { escapeHtml } from './names.ts'
 import { prefs } from './preferences.ts'
@@ -238,6 +238,8 @@ export function openOutcome(v:View,api:Archive,home?:()=>void,animate=false) {
   screen.style.setProperty('--od-image',`url("${backdrop}")`)
   const cover=()=>render(hero(v,!home))
   const film=()=>{
+    // Start the full-resolution request during liftoff.
+    new Image().src=backdrop
     render(`<div class="od-flight">
       <div class="od-film-frame"></div>
       <div class="od-controls">${action('toggle',tr('Pause','Pausa'))}${action('result',tr('Skip to result','Ver resultado'))}</div>
@@ -290,10 +292,11 @@ export async function openHall(api:Archive) {
       panel.replaceChildren()
       for(const row of wins?won:records) {
         const {self,turn,victor,won,opponents}=row
+        const level=row.bots?' · '+term(difficultyNames[row.difficulty??'normal']):''
         const title=victor?(won?victory():tr('Winner','Ganador')+' · '+term(civs[victor.civ].name))+' · '+(victor.route==='mars'?tr('Mars','Marte'):term('Earth')):tr('Finished','Terminada')
         const button=document.createElement('button')
         button.innerHTML=`<span>${won?icon('crown'):glyph(self)} ${term(civs[self].name)} · ${title}</span>
-          <small>${mapName(row.mapSeed,row.frontier)} · ${count(opponents,'opponent','opponents','rival','rivales')} · ${turnDate(turn)}</small>`
+          <small>${mapName(row.mapSeed,row.frontier)} · ${count(opponents,'opponent','opponents','rival','rivales')}${level}<br>${turnDate(turn)} · ${escapeHtml(row.code)}</small>`
         button.onclick=async()=>{
           if(panel.inert) return
           panel.inert=true

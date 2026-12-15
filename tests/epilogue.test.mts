@@ -46,7 +46,10 @@ test('victory route handles legacy Mars and Earth outcomes, losses, ties and sea
   assert.equal(campaignResult(v),undefined)
   v.winner=1
   v.reason='Last independent civilization on Earth.'
-  assert.deepEqual(campaignStats(v).map(stat=>stat[1]),[0,0,0,0,v.explored.length,v.self.gold])
+  assert.deepEqual(campaignStats(v).map(stat=>stat[1]),[0,0,0,0,v.explored.length,v.self.gold,0])
+  v.self.battles=6
+  v.self.losses=2
+  assert.deepEqual(campaignStats(v).slice(-2),[['Attacks made',6],['Cities lost',2]])
   assert.equal(campaignResult(v)?.won,false)
   assert.equal(campaignResult(v)?.mars,false)
   v.winner=0

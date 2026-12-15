@@ -16,13 +16,20 @@ export function campaignResult(v:View) {
 
 export function campaignStats(v:View) {
   const towns=v.cities.filter(c=>c.owner===v.me)
+  const {founded,battles,defenses,captures,losses}=v.self
   return [
     [tr('Cities held','Ciudades bajo control'),towns.length],
     [tr('Population','Población'),towns.reduce((n,c)=>n+c.population,0)],
     [tr('Discoveries','Descubrimientos'),v.self.techs.length],
     [tr('Space projects','Proyectos espaciales'),v.self.projects.length],
     [tr('Mapped hexes','Hexágonos explorados'),v.explored.length],
-    [tr('Treasury','Tesoro'),v.self.gold]
+    [tr('Treasury','Tesoro'),v.self.gold],
+    [tr('Cities founded','Ciudades fundadas'),founded],
+    // Older versions lacked some counters. Display only recorded totals.
+    ...(battles===undefined?[]:[[tr('Attacks made','Ataques realizados'),battles] as const]),
+    ...(defenses===undefined?[]:[[tr('Attacks received','Ataques recibidos'),defenses] as const]),
+    ...(captures===undefined?[]:[[tr('Cities captured','Ciudades conquistadas'),captures] as const]),
+    ...(losses===undefined?[]:[[tr('Cities lost','Ciudades perdidas'),losses] as const])
   ] as const
 }
 
@@ -32,7 +39,7 @@ export function hallRecords(rooms:RoomSummary[],user:string|null) {
     const seat=players.find(p=>p.user===user)
     if(status!=='finished'||!seat||!Object.hasOwn(civs,seat.civ)) return []
     const victor=result&&Object.hasOwn(civs,result.civ)?result:undefined
-    return [{code,turn,difficulty,frontier,mapSeed,opponents:players.length+bots-1,
+    return [{code,turn,difficulty,frontier,mapSeed,bots,opponents:players.length+bots-1,
       self:seat.civ,victor,won:victor?.civ===seat.civ}]
   })
 }
