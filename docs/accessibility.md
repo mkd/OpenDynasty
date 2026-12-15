@@ -20,6 +20,7 @@ Use Tab and Enter to choose your civilization and begin. Press **M** to focus th
 | U and N | Review units awaiting orders or select the next one |
 | F | Found a city with the selected settler |
 | R | Open the research tree |
+| I | Open the Empire directory and private timeline |
 | E | End the turn |
 
 For a keyboard opening, found with **F**, close the city, then press **U** and select an explorer. Press **M**, then **G**. Choose a destination with the direction keys. Review the distance and estimated travel time. **Enter** sends the order through the same command path as a pointer selection. In research, use the discovery selector and **Set research goal**. Shortcuts stay inactive inside dialogs and name fields.
@@ -37,7 +38,7 @@ The command bar shows your turn and current era. **Game menu → Show calendar y
 
 The alternate-history calendar starts at 10,000 BC and advances 100 years per turn. Turn 100 is 100 BC, turn 101 is 1 AD and turn 102 is 101 AD. There is no year zero. Changing this display leaves harvests, discovery costs and victory conditions intact.
 
-The scripted comparison in `tests/calendar.test.mts` founds one Finnish city against one Normal rival, then repeatedly ends the turn. With the second ruleset and balanced harbor placement at `beb740b`, both calendar modes took 163 end-turn orders on Earth and 163 in Living Frontiers with seed 17. Each pair finished with identical game state. These are counts of orders under one opening strategy. Human play time depends on choices, setup and opponents.
+The scripted comparison in `tests/calendar.test.mts` founds one Finnish city against one Normal rival, then repeatedly ends the turn. With the revised starting positions and belief choices at `cbc5244`, both calendar modes took 163 end-turn orders on Earth and 162 in Living Frontiers on seed 17. Each pair finished with identical game state. These are counts of orders under one opening strategy. Human play time depends on choices, setup and opponents.
 
 ## Language support
 

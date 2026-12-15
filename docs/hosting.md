@@ -35,7 +35,7 @@ The host stores UTC deadlines and paused time in the room. When grace ends, the 
 
 A guest cookie lasts 14 days. Register a new account during that guest session to retain your seats and continue on another browser. Guest access cannot be recovered after cookie loss, signing out, switching to an existing account or session expiry. For a long-running game, have everyone register before the first turn. Existing accounts sign back in after expiry. There is no email recovery service.
 
-The server checks session membership, turn rules and the expected room revision on each order. It derives the player from the session and constructs a view for that seat. Other players' private campaigns and unseen units stay on the server. An accepted order, any bot moves and the resulting world snapshot commit in a single transaction. If a browser misses the reply and resends the same revision, the server returns HTTP 409. Refresh the world before submitting a fresh order. Clients cannot replace a multiplayer world with an uploaded save.
+The server checks session membership, turn rules and the expected room revision on each order. It derives the player from the session and constructs a view for that seat. Other players' private campaigns and unseen units stay on the server. An accepted order, any bot moves and the resulting world snapshot commit in a single transaction. If the browser misses a reply, retry the same order with its original identifier. A matching receipt lets the server acknowledge the order without applying it twice. A stale revision without a matching receipt returns HTTP 409. Refresh the world before submitting a fresh order. Clients cannot replace a multiplayer world with an uploaded save.
 
 ### Named saves and upgrades
 
@@ -173,13 +173,13 @@ SQLite database on loopback for each seat count. Finland plays generated
 seed 17 with one human, automated starting workers and scouts, and all
 other seats controlled by bots. The benchmark checks each reconstructed
 view against an independent full read. These results cover turns 81–120
-of the delivery branch during 1.0 development on 15 December 2026.
+of the integrated 1.0 candidate at `cbc5244` on 15 December 2026.
 
 | Seats | Samples | Mean full JSON bytes | Mean delta JSON bytes | End turn p95 |
 | ---: | ---: | ---: | ---: | ---: |
-| 2 | 40 | 44,353 | 2,009 | 3.4 ms |
-| 8 | 40 | 45,552 | 2,739 | 10.2 ms |
-| 16 | 40 | 47,243 | 4,021 | 47.6 ms |
+| 2 | 40 | 52,719 | 2,465 | 5.3 ms |
+| 8 | 40 | 54,623 | 3,145 | 19.8 ms |
+| 16 | 40 | 57,240 | 4,738 | 50.0 ms |
 
 All 120 responses used deltas. Bytes count uncompressed UTF-8 response
 bodies, excluding HTTP headers. Time includes the loopback request,
