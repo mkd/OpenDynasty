@@ -2,7 +2,8 @@
 import { techAge } from './ages.ts'
 import { tr } from './i18n.ts'
 import { isUnit, kinds, roster } from './roster.ts'
-import { buildError, movement, productionPrice, strength } from './rules.ts'
+import { ratingKey, triplet } from './ratings.ts'
+import { buildError, productionPrice, strength, unitRatings } from './rules.ts'
 import type { City, Empire, Kind, Unit, View } from './types.ts'
 
 function mismatch(from:Kind,to:Kind) {
@@ -57,8 +58,8 @@ export function alternatives(v:View,u:Unit) {
 export function comparison(v:View,u:Unit,to:Kind) {
   const before=roster[u.kind],after=roster[to]
   const change=(x:number,y:number)=>x===y?String(x):x+' → '+y
-  const power=after.combat?tr('Strength ','Fuerza ')+change(strength(u,v.self),strength({...u,kind:to},v.self))+' · ':''
+  const model=(kind:Kind)=>triplet(unitRatings(kind,v.self))
   const saved=refitSavings(u.kind,to,v.self)
   const refit=saved?tr('Same role · Save '+saved+' gold','Misma función · Ahorras '+saved+' de oro')+'<br>':''
-  return refit+power+tr('Moves ','Movimientos ')+change(movement(u.kind,v.self),movement(to,v.self))+tr(' · Sight ',' · Visión ')+change(before.sight,after.sight)
+  return refit+ratingKey()+' '+model(u.kind)+' → '+model(to)+tr(' · Sight ',' · Visión ')+change(before.sight,after.sight)
 }

@@ -2,7 +2,7 @@
 import { tr,term } from './i18n.ts'
 import { roster,skills } from './roster.ts'
 import { cityAttackBonus,fieldRatings,unitRatings } from './rules.ts'
-import type { Empire,Kind,Unit,View } from './types.ts'
+import type { Kind,Unit,View } from './types.ts'
 
 type Stats=ReturnType<typeof unitRatings>
 export const ratingKey=()=>tr('Attack / Defense / Moves','Ataque / Defensa / Movimientos')
@@ -17,9 +17,13 @@ export function ratingBadge(stats:Stats) {
   const spoken=readRatings(stats)
   return '<strong class="unit-rating" role="img" aria-label="'+spoken+'" title="'+spoken+'">'+triplet(stats)+'</strong>'
 }
-export function designDetails(kind:Kind,p?:Empire) {
+export function capabilities(kind:Kind) {
   const model=roster[kind]
-  return ratingKey()+' '+triplet(unitRatings(kind,p))+' · '+tr('Sight ','Visión ')+model.sight+' · '+term(skills[model.skill])
+  return tr('Sight ','Visión ')+model.sight+' · '+term(skills[model.skill])
+}
+export function designDetails(kind:Kind,stats?:Stats) {
+  const title=(stats?'':'Base · ')+ratingKey()
+  return title+' '+triplet(stats??unitRatings(kind))+' · '+capabilities(kind)
 }
 
 // The server redacts rival technology, orders and garrison buildings.
@@ -29,10 +33,12 @@ export function currentRatings(v:View,u:Unit):Stats|ReturnType<typeof fieldRatin
   const home=v.cities.find(c=>c.owner===v.me&&c.tile===u.tile)
   return fieldRatings(u,v.self,v.units,home)
 }
-export function ratingLine(v:View,u:Unit) {
-  const stats=currentRatings(v,u)
-  const title=(u.owner===v.me?'':tr('Base · ','Base · '))+ratingKey()
+export function summaryLine(stats:Stats,base=false) {
+  const title=(base?'Base · ':'')+ratingKey()
   return '<small class="unit-rating-line">'+title+' '+ratingBadge(stats)+'</small>'
+}
+export function ratingLine(v:View,u:Unit) {
+  return summaryLine(currentRatings(v,u),u.owner!==v.me)
 }
 export function ratingPanel(v:View,u:Unit) {
   const stats=currentRatings(v,u)

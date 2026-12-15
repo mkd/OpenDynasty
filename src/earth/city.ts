@@ -18,7 +18,8 @@ import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, cityName, escapeHtml } from './names.ts'
 import { district } from './resourceui.ts'
 import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
-import { buildError, cost, currentBuild, governor, growth, productionPrice, shipSiteError } from './rules.ts'
+import { capabilities, summaryLine } from './ratings.ts'
+import { buildError, unitRatings, cost, currentBuild, governor, growth, productionPrice, shipSiteError } from './rules.ts'
 import { successor } from './upgrades.ts'
 import { researchTarget } from './state.ts'
 import { awaiting, unitRow } from './unitlist.ts'
@@ -133,7 +134,8 @@ function construction(v:View,c:City,eta:Record<string,number>) {
     <div class="cs-job">
       <span class="cs-emblem">${isUnit(key)?portrait(key):icon(glyph)}</span>
       <div><div class="kicker">${term(c.building==='governor'?'Production · Auto':'In production')}</div>
-        <h3 aria-live="polite">${display(key)}</h3></div>
+        <h3 aria-live="polite">${display(key)}</h3>
+        ${isUnit(key)?summaryLine(unitRatings(key,v.self)):''}</div>
       <button data-city-ui="pick" aria-label="${tr('Change production','Cambiar producción')}"${disabled(!unlocked(v))}>${tr('Change','Cambiar')} ${icon('next')}</button>
     </div>
     ${progress}${action}
@@ -175,7 +177,9 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
       const time=eta[key]
       return `<button class="cs-order" data-branch="${branch}" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
         ${isUnit(key)?portrait(key):icon(symbols[key]??'city')}
-        <span><b>${term(item.name)}</b><small>${term(item.detail)}</small>
+        <span><b>${term(item.name)}</b>
+          ${isUnit(key)?summaryLine(unitRatings(key,v.self)):''}
+          <small>${isUnit(key)?capabilities(key):term(item.detail)}</small>
           ${next?`<small class="cs-successor">${tr('Newer model','Modelo más reciente')} · ${term(roster[next].name)}</small>`:''}
           ${problem?`<small class="cs-lock">${term(problem)}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+tr(' Built',' Construido'):`${item.cost} ${icon('wood')}<span class="cs-unit"> ${term('production')}</span>`}

@@ -8,6 +8,8 @@ import { ageImage } from './age-image.ts'
 import { governments, prerequisites, type Program, production, techs } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
+import { designDetails } from './ratings.ts'
+import { isUnit } from './roster.ts'
 import { cost } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { View } from './types.ts'
@@ -131,8 +133,8 @@ function details(view:View,id:string,steps:ReturnType<typeof studyPlan>) {
   const group=(title:string,keys:string[])=>keys.length?
     '<h4>'+term(title)+'</h4>'+keys.map(k=>link(k)).join(''):''
   const unlocks=[
-    ...Object.values(production).filter(p=>p.requires===id)
-      .map(p=>[term(p.name),term(p.detail),p.category==='unit'?'guard':p.category==='project'?'globe':'city'] as const),
+    ...Object.entries(production).filter(([,p])=>p.requires===id)
+      .map(([kind,p])=>[term(p.name),isUnit(kind)?designDetails(kind):term(p.detail),p.category==='unit'?'guard':p.category==='project'?'globe':'city'] as const),
     ...Object.values(governments).filter(g=>g.requires===id).map(g=>[term(g.name),term(g.effect),'crown'] as const),
     ...(Object.keys(resources) as ResourceId[]).filter(key=>resources[key].requires===id)
       .map(key=>[term(resources[key].name)+tr(' in city districts',' en distritos urbanos'),resourceEffect(key),'layers'] as const)

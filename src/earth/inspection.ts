@@ -2,6 +2,8 @@
 import { term, tr } from './i18n.ts'
 import { civs, techs } from './content.ts'
 import { terrain,type Terrain } from './geography.ts'
+import { currentRatings, designDetails } from './ratings.ts'
+import { unitRatings } from './rules.ts'
 import { kinds, roster } from './roster.ts'
 import { drawFormation } from './models.ts'
 import { illustration } from './figures.ts'
@@ -91,7 +93,8 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     const study=catalog[+select.value], entry=roster[study.kind]
     sheet.dataset.ground=study.ground
     sheet.querySelector('.unit-summary')!.textContent=term(techs[entry.requires]?.name??'Available at start')+
-      ' · '+entry.cost+' '+term('production')+' · '+term(entry.detail)
+      ' · '+entry.cost+' '+term('production')+' · '+designDetails(study.kind,
+        u&&+select.value===0?currentRatings(view,u):unitRatings(study.kind,view.self))
     paint(0)
   }
   function animate(t:number) {
