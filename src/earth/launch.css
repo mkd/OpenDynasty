@@ -49,9 +49,11 @@ body:not(.playing) header nav .plain {border:1px solid #d5dad01f}
   display:flex;align-items:center;gap:9px;padding-top:18px;border-top:1px solid #c7d7c14d;
   margin-top:clamp(20px,5vh,60px);text-align:center
 }
-#gallery span {width:13em;line-height:1.6}
+#gallery span {line-height:1.6;overflow-wrap:anywhere}
 #gallery small {font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
 #gallery button {border-radius:50%;padding:8px;display:grid;place-items:center}
+#gallery .open-art {display:flex;align-items:center;justify-content:center;gap:12px;border-radius:6px;min-width:0;flex:1}
+#gallery .open-art .icon {color:var(--gold);width:19px}
 #gallery button:first-child svg {transform:rotate(180deg)}
 #gallery button:hover {color:var(--gold)}
 #setup {
@@ -109,14 +111,16 @@ body:not(.playing) header nav .plain {border:1px solid #d5dad01f}
 }
 @media(max-width:760px) {
   #lobby {grid-template-columns:minmax(0,1fr);padding:10px;gap:9px}
-  #world {align-items:center;justify-content:flex-start;gap:19px;padding:8px;height:auto}
+  #world {align-items:center;justify-content:flex-start;gap:13px;padding:8px;height:auto}
   #world .orb {width:clamp(65px,11vh,106px)}
   #homeland {margin:0;flex:1}
   #homeland h1 {margin:4px 0;font-size:clamp(23px,7vw,41px)}
   #homeland .kicker {font-size:10px;letter-spacing:.13em}
   #homeland .origin {font-size:13px}
   #homeland .origin .icon {width:13px;height:13px}
-  #gallery,.nation-gift span {display:none}
+  #gallery {padding:0;margin:0;border:0}
+  #gallery .open-art {padding:8px;min-width:36px;background:#051a23a3}
+  #gallery button[data-step],#gallery span,.nation-gift span {display:none}
   .nation-gift {margin-top:4px;gap:6px;font-size:13px}
   #landscape::after {background:linear-gradient(90deg,#0317238a,#031620da 35%,#05192352)}
   #settings [data-do=create] {font-size:15px}
@@ -130,7 +134,8 @@ body:not(.playing) header nav .plain {border:1px solid #d5dad01f}
   #homeland h1 {font-size:26px;margin:5px 0}
   #homeland .origin,.nation-gift {justify-content:center;font-size:12px}
   .nation-gift {margin-top:6px}
-  #gallery,.nation-gift span {display:none}
+  #gallery {margin-top:8px;padding:0;border:0}
+  #gallery button[data-step],#gallery span,.nation-gift span {display:none}
   #setup .modes button {padding:3px}
   #setup {grid-template-rows:auto minmax(122px,1fr) auto}
 }
@@ -148,9 +153,23 @@ html[data-scale] #settings .row>button {flex-basis:100%}
 html[data-scale] #settings [data-do=create] {flex-wrap:wrap}
 html[data-scale] .choose-heading,.choose-heading:has(input:focus-visible) {flex-wrap:wrap}
 html[data-scale] .find-nation {width:100%;max-width:none}
-html[data-scale] #gallery {display:none}
+html[data-scale] #gallery {padding:0;margin:7px 0 0;border:0}
+html[data-scale] #gallery :is([data-step],span) {display:none}
 html[data-scale] #homeland {font-size:calc(14px * var(--read-scale))}
 html[data-scale] #homeland :is(.origin,.kicker,.nation-gift) {font-size:inherit}
 html[data-scale] .nation-gift span {display:none}
 html[data-scale] #world {overflow:auto}
 html[data-scale] #settings .map-picker button {flex-basis:120px}
+
+@media (min-width:761px) and (max-width:890px) {
+  #gallery button {padding:6px}
+  #gallery .open-art {gap:5px}
+}
+@media (max-width:370px) {
+  #world {gap:9px}
+  #world .orb {width:65px}
+  #lobby {padding:7px}
+}
+@media (max-height:390px) and (orientation:landscape) {
+  #gallery {display:none}
+}

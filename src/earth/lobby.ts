@@ -21,11 +21,14 @@ export const mapName=(seed?:number,frontier=false)=>term(frontier?'Living Fronti
 // The opt-in gallery shows what later ages can look like. It never writes
 // map choices or eagerly fetches a whole album on the launch screen.
 let page=3
+export const lobbyAge=()=>page
 function gallery() {
   const box=byId('gallery'),scene=byId('landscape')
   if(!box||!scene)return
   box.innerHTML=`<button data-step="-1" aria-label="${tr('Previous illustration','Ilustración anterior')}">${icon('next')}</button>
-    <span aria-live="polite"></span>
+    <button class="open-art" data-do="gallery" title="${tr('Open art gallery','Abrir galería de arte')}"
+      aria-label="${tr('Open art gallery','Abrir galería de arte')}">
+      <span aria-live="polite"></span>${icon('layers')}</button>
     <button data-step="1" aria-label="${tr('Next illustration','Ilustración siguiente')}">${icon('next')}</button>`
   function update(){
     scene.style.backgroundImage='url("'+mediaPath('panoramas/age-'+page+'.webp')+'")'
