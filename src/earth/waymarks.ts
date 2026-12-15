@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original survey, caravan and pier artwork. CC BY-SA 4.0.
 // These annotations use only a seat's projected public sites and contracts.
+import { tr } from './i18n.ts'
 import type { View } from './types.ts'
 import type { Brush, Landscape } from './paint.ts'
 
@@ -63,12 +64,13 @@ export function drawWaymarks(c:Brush,view:View,screen:Screen,w:number,h:number) 
     }
     c.font='bold '+Math.min(14,Math.max(11,w*.076))+'px system-ui'
     c.textAlign='center'; c.textBaseline='middle'
-    const half=c.measureText(name).width*.5+9
+    const label=tr(name,crossing?'Feria del Río':name==='Harbor'?'Puerto':'Interior')
+    const half=c.measureText(label).width*.5+9
     c.beginPath()
     c.roundRect(x-half,base-20,half*2,20,5)
     c.moveTo(x-3,base); c.lineTo(x,base+4); c.lineTo(x+3,base)
     c.fill(); c.stroke()
-    c.fillStyle=color; c.fillText(name,x,base-10)
+    c.fillStyle=color; c.fillText(label,x,base-10)
     if(crossing && route?.status==='blocked') {
       c.strokeStyle='#ffab84'; c.lineWidth=3
       c.beginPath(); c.moveTo(x-7,y-7); c.lineTo(x+7,y+7); c.moveTo(x+7,y-7); c.lineTo(x-7,y+7); c.stroke()

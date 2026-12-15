@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // A close look at the same art, fish and swimming models used on the board.
 // No world state is needed, so this never reveals unexplored hexes.
+import { term, tr } from './i18n.ts'
 import { stamp } from './atlas.ts'
 import { drawCetaceans } from './cetaceans.ts'
 import { contact } from './figures.ts'
@@ -25,19 +26,19 @@ const empty=new Set<number>()
 
 export function natureGuide(panel:HTMLElement,refresh:()=>void) {
   panel.innerHTML=`<div class="nature-scene"><canvas width="920" height="460"></canvas>
-      <button aria-label="Previous species" data-step="-1">‹</button>
-      <button aria-label="Next species" data-step="1">›</button></div>
+      <button aria-label="${tr('Previous species','Especie anterior')}" data-step="-1">‹</button>
+      <button aria-label="${tr('Next species','Especie siguiente')}" data-step="1">›</button></div>
     <div class="inspection-tools">
-      <div class="map-modes" role="group" aria-label="Nature collection">
-        ${groups.map((group,i)=>`<button data-collection="${i}">${group.name}</button>`).join('')}
+      <div class="map-modes" role="group" aria-label="${tr('Nature collection','Colección de naturaleza')}">
+        ${groups.map((group,i)=>`<button data-collection="${i}">${term(group.name)}</button>`).join('')}
       </div>
-      <div class="between"><select aria-label="Species"></select><small class="page-count"></small></div>
+      <div class="between"><select aria-label="${tr('Species','Especie')}"></select><small class="page-count"></small></div>
       <small class="nature-detail"></small>
-      <div class="kicker">Wildlife density</div>
-      <div class="map-modes" role="group" aria-label="Wildlife density">
-        ${densities.map(id=>`<button data-density="${id}">${densityTitles[id]}</button>`).join('')}
+      <div class="kicker">${tr('Wildlife density','Densidad de fauna')}</div>
+      <div class="map-modes" role="group" aria-label="${tr('Wildlife density','Densidad de fauna')}">
+        ${densities.map(id=>`<button data-density="${id}">${term(densityTitles[id])}</button>`).join('')}
       </div>
-      <small>Changes wildlife sightings on this device. Resources and city yields stay the same.</small>
+      <small>${tr('Changes wildlife sightings on this device. Resources and city yields stay the same.','Ajusta la presencia de animales en este dispositivo sin cambiar los recursos ni el rendimiento de las ciudades.')}</small>
     </div>`
   const scene=panel.querySelector('canvas')!, select=panel.querySelector('select')!
   const c=scene.getContext('2d')!,w=scene.width,h=scene.height
@@ -67,11 +68,11 @@ export function natureGuide(panel:HTMLElement,refresh:()=>void) {
   function show() {
     const items=groups[group].entries,pos=positions[group]
     panel.dataset.collection=String(group)
-    select.innerHTML=items.map(([key,name])=>`<option value="${key}">${name}</option>`).join('')
+    select.innerHTML=items.map(([key,name])=>`<option value="${key}">${term(name)}</option>`).join('')
     select.selectedIndex=pos
-    scene.setAttribute('aria-label',items[pos][1])
+    scene.setAttribute('aria-label',term(items[pos][1]))
     panel.querySelector('.page-count')!.textContent=`${pos+1} / ${items.length}`
-    panel.querySelector('.nature-detail')!.textContent=explanations[group]
+    panel.querySelector('.nature-detail')!.textContent=term(explanations[group])
     for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-collection]'))
       button.setAttribute('aria-pressed',String(Number(button.dataset.collection)===group))
     for(const button of panel.querySelectorAll<HTMLButtonElement>('[data-density]'))

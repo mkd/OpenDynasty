@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { tr } from './i18n.ts'
 import { readPref, writePref } from './preferences.ts'
 
 type Size='compact'|'half'|'full'
@@ -18,15 +19,16 @@ export function inspector(game:HTMLElement) {
     current=next
     game.dataset.size=current
     const hide=next==='compact'
-    toggle.title=hide?'Show inspector':'Hide inspector'
+    toggle.title=hide?tr('Show inspector','Mostrar panel'):tr('Hide inspector','Ocultar panel')
     toggle.setAttribute('aria-label',toggle.title)
     toggle.setAttribute('aria-expanded',String(!hide))
-    size.setAttribute('aria-label',next==='full'?'Reduce inspector':'Enlarge inspector')
+    size.setAttribute('aria-label',next==='full'?tr('Reduce inspector','Reducir panel'):tr('Enlarge inspector','Ampliar panel'))
   }
   function dock(value:boolean) {
     game.classList.toggle('floating',!value)
     pin.setAttribute('aria-pressed',String(value))
-    pin.title=value?'Float over the map':'Pin beside the map'
+    pin.setAttribute('aria-label',tr('Pin inspector','Fijar panel'))
+    pin.title=value?tr('Float over the map','Superponer al mapa'):tr('Pin beside the map','Fijar junto al mapa')
   }
   dock(readPref('dock')!=='false')
   pin.onclick=()=>{
@@ -59,7 +61,10 @@ export function inspector(game:HTMLElement) {
   return {
     describe(label:string) {
       summary.textContent=label
-      panel.setAttribute('aria-label','Inspector · '+label)
+      panel.setAttribute('aria-label',tr('Inspector · ','Panel · ')+label)
+      // Controls outlive an in-game language change.
+      setSize(current)
+      dock(!game.classList.contains('floating'))
     },
     reveal() { if(current==='compact') setSize('half') },
     reset() { setSize('half') }

@@ -7,6 +7,7 @@ import { publicAge } from './ages.ts'
 import { cityShape, districtPlots, settlement } from './settlement.ts'
 import { cityArtReady, cityHouse, stamp } from './atlas.ts'
 import { drawWard, wards } from './wards.ts'
+import { term, tr } from './i18n.ts'
 import { prefs } from './preferences.ts'
 import { hexNeighbor } from './geography.ts'
 import { currentBuild } from './rules.ts'
@@ -180,7 +181,7 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
 
 export function growthLabel(city:City,v:View) {
   if(city.owner!==v.me) return ''
-  if(city.population>=capacity(v)) return 'Full'
+  if(city.population>=capacity(v)) return tr('Full','Máx.')
   const income=v.yields[city.id]
   return income?.food>0?'↑ '+growthTime(city,income)+'t':'–'
 }
@@ -190,10 +191,10 @@ export function growthLabel(city:City,v:View) {
 export function productionLabel(city:City,v:View) {
   if(city.owner!==v.me) return
   const key=currentBuild(city,v.self), item=production[key]
-  if(key==='research') return {name:'Research',eta:'Ongoing',progress:null}
+  if(key==='research') return {name:term('Research'),eta:tr('Ongoing','En curso'),progress:null}
   if(!item||!v.yields[city.id]) return
   const turns=forecast(v,city)[key]
-  return {name:item.name,eta:Number.isFinite(turns)?turns+'t':'–',progress:Math.min(1,city.production/item.cost)}
+  return {name:term(item.name),eta:Number.isFinite(turns)?turns+'t':'–',progress:Math.min(1,city.production/item.cost)}
 }
 
 export function cityLabel(c:Brush,x:number,y:number,w:number,city:City,color:string,v:View) {

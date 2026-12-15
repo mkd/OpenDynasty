@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term, tr } from './i18n.ts'
 import { civs, techs } from './content.ts'
 import { terrain,type Terrain } from './geography.ts'
 import { kinds, roster } from './roster.ts'
@@ -35,25 +36,25 @@ const studies:Study[]=[
 export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=false) {
   const u=view.units.find(x=>x.id===id)
   const nation=civs[view.self.civ]
-  const catalog=u?[{kind:u.kind,ground:terrain[u.tile],era:view.self.era,title:'On map · '+roster[u.kind].name},...studies]:studies
+  const catalog=u?[{kind:u.kind,ground:terrain[u.tile],era:view.self.era,title:tr('On map · ','En el mapa · ')+term(roster[u.kind].name)},...studies]:studies
   const sheet=document.createElement('dialog')
   sheet.className='inspection'
-  sheet.setAttribute('aria-label','Unit formations')
-  sheet.innerHTML=`<div class="between"><div><div class="kicker">${nation.name} · Earth</div><h2>Unit formations</h2></div>
-    <div class="row"><button data-inspect="guide">Nature</button>
-    <button class="plain" aria-label="Close formations" data-inspect="close">×</button></div></div>
+  sheet.setAttribute('aria-label',term('Unit formations'))
+  sheet.innerHTML=`<div class="between"><div><div class="kicker">${term(nation.name)} · ${term('Earth')}</div><h2>${term('Unit formations')}</h2></div>
+    <div class="row"><button data-inspect="guide">${term('Nature')}</button>
+    <button class="plain" aria-label="${tr('Close formations','Cerrar formaciones')}" data-inspect="close">×</button></div></div>
     <section class="unit-studies">
-    <div class="exhibit"><canvas width="820" height="620" aria-label="Drag to rotate the model"></canvas>
-    <button aria-label="Rotate left" data-inspect="left">‹</button><button aria-label="Rotate right" data-inspect="right">›</button></div>
+    <div class="exhibit"><canvas width="820" height="620" aria-label="${tr('Drag to rotate the model','Arrastra para girar el modelo')}"></canvas>
+    <button aria-label="${tr('Rotate left','Girar a la izquierda')}" data-inspect="left">‹</button><button aria-label="${tr('Rotate right','Girar a la derecha')}" data-inspect="right">›</button></div>
     <div class="inspection-tools">
-      <div class="between"><select aria-label="Model preview">${catalog.map((s,i)=>`<option value="${i}">${s.title}</option>`).join('')}</select>
-      <button data-inspect="rotate">3D view</button><button data-inspect="march">March</button></div>
+      <div class="between"><select aria-label="${tr('Model preview','Vista previa del modelo')}">${catalog.map((s,i)=>`<option value="${i}">${term(s.title)}</option>`).join('')}</select>
+      <button data-inspect="rotate">${term('3D view')}</button><button data-inspect="march">${term('March')}</button></div>
       <small class="unit-summary"></small>
-      <div class="kicker">Map style</div>
-      <div class="map-modes">${displays.map(id=>`<button data-display="${id}">${modes[id][0]}</button>`).join('')}</div>
+      <div class="kicker">${tr('Map style','Estilo del mapa')}</div>
+      <div class="map-modes">${displays.map(id=>`<button data-display="${id}">${term(modes[id][0])}</button>`).join('')}</div>
       <small class="mode-detail"></small>
-      <div class="formations">${formations.map(id=>`<button data-formation="${id}"><canvas width="240" height="164"></canvas>${choices[id]}</button>`).join('')}</div>
-      <small>Style and formation change the appearance of your army on this device.</small>
+      <div class="formations">${formations.map(id=>`<button data-formation="${id}"><canvas width="240" height="164"></canvas>${term(choices[id])}</button>`).join('')}</div>
+      <small>${tr('Style and formation change the appearance of your army on this device.','El estilo y la formación cambian el aspecto de tus tropas en este dispositivo.')}</small>
     </div></section>
     <section class="nature-guide" hidden></section>`
   document.body.append(sheet)
@@ -84,12 +85,13 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     }
     for(const button of sheet.querySelectorAll<HTMLButtonElement>('[data-display]'))
       button.setAttribute('aria-pressed',String(button.dataset.display===prefs.display))
-    sheet.querySelector('.mode-detail')!.textContent=modes[prefs.display][1]
-    sheet.querySelector('[data-inspect="rotate"]')!.textContent=orbit?'Portrait':'3D view'
-    sheet.querySelector('[data-inspect="march"]')!.textContent=walk?'Stand still':'March'
+    sheet.querySelector('.mode-detail')!.textContent=term(modes[prefs.display][1])
+    sheet.querySelector('[data-inspect="rotate"]')!.textContent=term(orbit?'Portrait':'3D view')
+    sheet.querySelector('[data-inspect="march"]')!.textContent=term(walk?'Stand still':'March')
     const study=catalog[+select.value], entry=roster[study.kind]
     sheet.dataset.ground=study.ground
-    sheet.querySelector('.unit-summary')!.textContent=(techs[entry.requires]?.name??'Available at start')+' · '+entry.cost+' production · '+entry.detail
+    sheet.querySelector('.unit-summary')!.textContent=term(techs[entry.requires]?.name??'Available at start')+
+      ' · '+entry.cost+' '+term('production')+' · '+term(entry.detail)
     paint(0)
   }
   function animate(t:number) {
@@ -115,11 +117,11 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
       guide??=natureGuide(panel,refresh)
       panel.hidden=!panel.hidden
       units.hidden=!panel.hidden
-      const title=panel.hidden?'Unit formations':'Nature'
+      const title=term(panel.hidden?'Unit formations':'Nature')
       sheet.querySelector('h2')!.textContent=title
       sheet.setAttribute('aria-label',title)
-      button.textContent=panel.hidden?'Nature':'Units'
-      sheet.querySelector('[data-inspect="close"]')!.setAttribute('aria-label',panel.hidden?'Close formations':'Close nature')
+      button.textContent=term(panel.hidden?'Nature':'Units')
+      sheet.querySelector('[data-inspect="close"]')!.setAttribute('aria-label',panel.hidden?tr('Close formations','Cerrar formaciones'):tr('Close nature','Cerrar naturaleza'))
       sheet.scrollTop=0
       return show()
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Only the selected player's projected assignments belong on the board.
+import { tr } from './i18n.ts'
 import { hexNeighbor, radius } from './grid.ts'
 import { cityResources } from './resources.ts'
 import type { Brush } from './paint.ts'
@@ -67,9 +68,9 @@ export function paintWorkArea(c:Brush,area:NonNullable<ReturnType<typeof working
     c.strokeStyle=cropInk
     c.beginPath(); c.arc(69,0,6,0,2*Math.PI); c.stroke()
     c.fillStyle='#fff9e7'
-    c.fillText('Work radius',-134,0)
-    c.fillText('Assigned',-11,0)
-    c.fillText('In use',84,0)
+    c.fillText(tr('Work radius','Alcance'),-134,0)
+    c.fillText(tr('Assigned','Asignado'),-11,0)
+    c.fillText(tr('In use','En uso'),84,0)
     c.fillStyle=cropInk; c.fillText(String(area.crops.length),146,0)
   }
   c.restore()

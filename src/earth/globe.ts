@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term,tr } from './i18n.ts'
 import { prefs } from './preferences.ts'
 // Orthographic projection of the same tile data used by the game. The pin is
 // the center of the selected civilization's actual starting tile.
@@ -43,7 +44,7 @@ export function globe(canvas:HTMLCanvasElement) {
     const center=coordinates(harbor??origin(name,seat))
     const changed=previous!==world
     previous=world
-    canvas.setAttribute('aria-label',(harbor!==undefined?'Living Frontiers':world.seed?'New World':'Earth')+' centered on your starting location')
+    canvas.setAttribute('aria-label',term(harbor!==undefined?'Living Frontiers':world.seed?'New World':'Earth')+tr(' centered on your starting location',' · Vista centrada en tu posición inicial'))
     const x=center.lon*radians,y=center.lat*radians
     if(!changed&&!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
     const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))

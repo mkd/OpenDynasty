@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // World decoration. Neither the order engine nor a save needs animal state.
+import { term,tr } from './i18n.ts'
 import { stamp } from './atlas.ts'
 import { contact } from './figures.ts'
 import type { Animal } from './habitats.ts'
@@ -40,6 +41,6 @@ export function paintAnimal(c:CanvasRenderingContext2D,x:number,y:number,w:numbe
 }
 
 export function wildlifeNote(id:Animal) {
-  return `<div class="resource-row"><div><div class="resource-label"><b>${names[id]}</b><span>Wildlife</span></div>
-    <small>Wildlife has no effect on city yields.</small></div></div>`
+  return `<div class="resource-row"><div><div class="resource-label"><b>${term(names[id])}</b><span>${tr('Wildlife','Fauna')}</span></div>
+    <small>${tr('Wildlife has no effect on city yields.','La fauna no afecta al rendimiento de las ciudades.')}</small></div></div>`
 }

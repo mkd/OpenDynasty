@@ -3,6 +3,7 @@
 import { WIDTH, hexCenter, distance } from './grid.ts'
 import type { Brush } from './paint.ts'
 import type { News } from './types.ts'
+import { tr } from './i18n.ts'
 import { eventHighlights } from './events.ts'
 
 const short=(x:number)=>(x+WIDTH*1.5)%WIDTH-WIDTH/2
@@ -53,12 +54,14 @@ export function drawTrail(c:Brush,x:number,y:number,size:number,pose:ReturnType<
 }
 
 const results={loss:'Loss',capture:'City taken',defend:'Attacked',battle:'Clash'}
+const labels={loss:'Baja',capture:'Ciudad conquistada',defend:'Ataque rival',battle:'Combate'}
 export function impacts(events:News[],visible:ReadonlySet<number>,start:number) {
   const places=new Set<number>()
   return eventHighlights(events).flatMap(({tile,kind})=>{
     if(tile===undefined||!visible.has(tile)||places.has(tile)||!kind||!Object.hasOwn(results,kind)) return []
     places.add(tile)
-    return [{tile,start,label:results[kind as keyof typeof results]}]
+    const result=kind as keyof typeof results
+    return [{tile,start,label:tr(results[result],labels[result])}]
   })
 }
 

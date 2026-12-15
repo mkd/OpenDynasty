@@ -33,8 +33,8 @@ export function describeHex({v,s,legal}:Board,tile:number) {
   const lines=[tilePosition(tile),ground(tile)]
   if(!seen) lines.push(tr('Outside sight','Fuera de la vista'))
   if(resource) lines.push(term(resources[resource].name))
-  if(city) lines.push(city.name+' · '+civs[v.players[city.owner].civ].name)
-  for(const u of units) lines.push(term(roster[u.kind].name)+' · '+civs[v.players[u.owner].civ].name+' · '+u.hp+tr(' health',' de salud'))
+  if(city) lines.push(city.name+' · '+term(civs[v.players[city.owner].civ].name))
+  for(const u of units) lines.push(term(roster[u.kind].name)+' · '+term(civs[v.players[u.owner].civ].name)+' · '+u.hp+tr(' health',' de salud'))
   const unit=v.units.find(x=>x.id===s.unit&&x.owner===v.me)
   let action=tr('Inspect hex','Examinar hexágono'),reason=''
   if(unit&&s.route) {
