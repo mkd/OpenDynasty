@@ -61,7 +61,7 @@ export const techs:Record<string,Tech> = {
   stone:tech('Masonry',0,18,'Open mines and fortify cities.'),
   wheel:tech('The wheel',0,22,'Lay roads. Connected routes boost movement and income.','pottery'),
   writing:tech('Writing',1,32,'Build libraries.','pottery','lore'),
-  sailing:tech('Sailing',1,24,'Cross coastal water.','pottery'),
+  sailing:tech('Sailing',1,24,'Build ships in coastal cities and cross coastal water.','pottery'),
   metal:tech('Metallurgy',1,34,'Warriors gain 3 strength.','stone'),
   law:tech('Written law',1,45,'Adopt monarchy and build markets.','writing','farming'),
   geometry:tech('Geometry',1,42,'Mines yield an additional production.','writing','stone'),

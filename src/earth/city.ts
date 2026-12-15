@@ -15,16 +15,16 @@ import { civs, idleResearch, production, techs } from './content.ts'
 import { restoreInput } from './continuity.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { icon } from './icons.ts'
-import { CITY_NAME_LIMIT, cityName } from './names.ts'
+import { CITY_NAME_LIMIT, cityName, escapeHtml } from './names.ts'
 import { district } from './resourceui.ts'
 import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
-import { buildError, cost, currentBuild, governor, growth, productionPrice } from './rules.ts'
+import { buildError, cost, currentBuild, governor, growth, productionPrice, shipSiteError } from './rules.ts'
 import { successor } from './upgrades.ts'
 import { researchTarget } from './state.ts'
 import { awaiting, unitRow } from './unitlist.ts'
 import type { City, Command, Mandate, View } from './types.ts'
 
-const filters = { all:'All', unit:'Units', city:'Buildings', project:'Space' }
+const filters = { all:'All', unit:'Units', sea:'Ships', city:'Buildings', project:'Space' }
 type Filter = keyof typeof filters
 type Session = Planner & {
   view:View, id:number, filter:Filter, search?:string, branch?:string,
@@ -140,17 +140,30 @@ function construction(v:View,c:City,eta:Record<string,number>) {
   </section>`
 }
 
+function shipGuide(v:View,c:City,queueing:boolean) {
+  const site=shipSiteError(c.tile,v.self)
+  const port=site&&!queueing&&owned(v).find(city=>!shipSiteError(city.tile,v.self))
+  const note=site?term(site):v.self.techs.includes('sailing')
+    ?tr('Ships start in the garrison. Select one to sail.','Los barcos salen de la guarnición. Elige uno para zarpar.')
+    :tr('Coastal city · Research Sailing','Ciudad costera · Investiga Navegación')
+  const go=port?`<button data-city-ui="port:${port.id}">${tr('View ','Ver ')}<bdi>${escapeHtml(port.name)}</bdi> ${icon('next')}</button>`:''
+  return `<div class="cs-port">${icon('port')}<small>${note}</small>${go}</div>`
+}
 export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queueing:boolean) {
   const choice=(key:string,label:string,detail:string,symbol:'crown'|'lore')=>
     `<button data-city-ui="choose:${key}" aria-pressed="${c.building===key}"${disabled(!unlocked(v))}>
       ${icon(symbol)}<span>${term(label)}<small>${term(detail)}</small></span></button>`
   let archived=false
-  const rows=Object.entries(production).filter(([,item])=>filter==='all'||item.category===filter)
+  const rows=Object.entries(production).filter(([id,item])=>filter==='sea'?
+    isUnit(id)&&roster[id].domain==='sea':filter==='all'||item.category===filter)
     .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)||
       (queueing&&!isUnit(key)&&(currentBuild(c,v.self)===key||c.queue?.includes(key))?tr('Already scheduled','Ya programado'):'')}))
     .map(row=>({...row,next:!row.problem&&isUnit(row.key)?successor(v,c,row.key):undefined}))
     .filter(({key,problem,next})=>{
       if(filter!=='all'||!isUnit(key)||c.building===key||c.queue?.includes(key)) return true
+      // Always show the first ships. A locked entry answers why an inland
+      // city cannot launch a fleet even after Sailing has been discovered.
+      if(roster[key].domain==='sea'&&roster[key].requires==='sailing') return true
       if(next) archived=true
       return !problem&&!next
     })
@@ -189,7 +202,7 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
       <select aria-label="${tr('Unit group','Grupo de unidades')}"><option value="">${tr('All roles','Todas las funciones')}</option>
        <option value="ready">${tr('Available now','Disponibles')}</option><option value="land">${tr('Land','Tierra')}</option>
        <option value="sea">Naval</option><option value="air">${tr('Air','Aire')}</option><option value="civil">${tr('Civilian','Civil')}</option></select></div>`:''}
-    <div class="cs-orders">${rows}<small class="cs-empty" hidden>${tr('No matches. Try another name or group.','Sin resultados. Prueba otro nombre o grupo.')}</small></div>
+    <div class="cs-orders">${filter==='sea'?shipGuide(v,c,queueing):''}${rows}<small class="cs-empty" hidden>${tr('No matches. Try another name or group.','Sin resultados. Prueba otro nombre o grupo.')}</small></div>
   </div>`
 }
 
@@ -373,6 +386,15 @@ function interact(event:MouseEvent) {
     const index=cities.findIndex(c=>c.id===id)
     session.id=cities[(index+(action==='next'?1:-1)+cities.length)%cities.length].id
     return render(true)
+  }
+  if(action==='port'&&!session.queueing&&session.filter==='sea') {
+    const port=owned(v).find(city=>city.id===Number(value)&&!shipSiteError(city.tile,v.self))
+    if(!port) return
+    session.id=port.id
+    render(true)
+    const tab=sheet.querySelector<HTMLButtonElement>('[data-city-ui="filter:sea"]')!
+    tab.scrollIntoView({block:'nearest'})
+    return tab.focus({preventScroll:true})
   }
   if(action==='filter'&&Object.hasOwn(filters,value)) {
     session.filter=value as Filter

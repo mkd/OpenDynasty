@@ -13,11 +13,13 @@ export { radius }
 export function movement(kind:Kind,p:Pick<Empire,'techs'>) {
   return roster[kind].moves+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))
 }
+function navigableWater(tile:number,p:Empire) {
+  return terrain[tile]==='coast'||(terrain[tile]==='ocean' && p.techs.includes('navigation'))
+}
 export function passable(tile:number,p:Empire,kind?:Kind) {
   if(!terrain[tile]) return false
   if(kind && roster[kind].domain==='air') return true
-  if(kind && roster[kind].domain==='sea')
-    return terrain[tile]==='coast'||(terrain[tile]==='ocean' && p.techs.includes('navigation'))
+  if(kind && roster[kind].domain==='sea') return navigableWater(tile,p)
   if (land(tile)) return true
   return terrain[tile]==='coast' ? p.techs.includes('sailing') : terrain[tile]==='ocean' && p.techs.includes('navigation')
 }
@@ -44,6 +46,13 @@ export function cost(tech:string) {
   const t=techs[tech]
   return Math.round(t.cost*[1,1.5,2.8,4.7,6,9][t.era])
 }
+// A coastal city is already a port. A river, an ice sheet or a second-ring
+// water resource cannot provide a legal first step out of a city.
+export function shipSiteError(tile:number,p:Empire) {
+  const ring=neighbors(tile)
+  if(ring.some(t=>navigableWater(t,p))) return ''
+  return ring.some(t=>terrain[t]==='ocean')?'Requires Ocean navigation':'No adjacent water for a harbor'
+}
 export function buildError(city:City,id:string,p:Empire,cities:City[]) {
   if(id==='governor'||id==='research') return ''
   const item=production[id]
@@ -51,7 +60,8 @@ export function buildError(city:City,id:string,p:Empire,cities:City[]) {
   if(item.requires&&!p.techs.includes(item.requires)) return 'Requires '+techs[item.requires].name
   if(isUnit(id) && roster[id].domain==='sea') {
     if(!p.techs.includes('sailing')) return 'Requires Sailing'
-    if(!neighbors(city.tile).some(t=>passable(t,p,id))) return 'Needs a harbor on navigable water'
+    const site=shipSiteError(city.tile,p)
+    if(site) return site
   }
   if(city.buildings.includes(id)||p.projects.includes(id)) return 'Complete'
   if(item.category==='project' && cities.some(c=>c.owner===city.owner && c.id!==city.id && (c.building===id||p.modern&&c.queue?.includes(id)))) return 'Under construction elsewhere'
