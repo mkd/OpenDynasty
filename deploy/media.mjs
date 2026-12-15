@@ -6,6 +6,7 @@ import { extname, join } from 'node:path'
 import { mediaTypes } from '../server/media.mjs'
 
 const samples = {
+  'keys.mp3': 'Sam Gossner and Simon Dalzell (VSCO 2 Community Edition)',
   'tides.mp3': 'Sam Gossner and Simon Dalzell (VSCO 2 Community Edition)',
   'forest.mp3': 'TinyWorlds',
   'shore.mp3': 'jasinski via qubodup',

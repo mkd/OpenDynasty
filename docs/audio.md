@@ -8,7 +8,7 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 | Tides of Time | The original flute and harp theme returns on horn. Low strings now answer the choir. Short bows and timpani support the final climb. | [Suite and playlist](../src/earth/music.ts) |
 | Atlas of Stars | A nocturne in three for soft piano, ringing glass and strings. The pulse shifts into two groups of three under the high melody, then returns to a waltz. | [Nocturne](../src/earth/stars.ts) |
 
-The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 5.19 MB to the full distribution.
+The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 6.43 MB to the full distribution.
 
 Open **Game menu → Music and sound settings** to try Nature, March, Recruit, Shore, Battle and Trade. **Stereo samples loaded** lists each collection after the browser finishes decoding it. If you try a sound before its recording loads, try again after the name appears. Music, ambience and effects have separate volume controls.
 
@@ -18,7 +18,7 @@ With **Play all**, the frontier opens with *Tides of Time*. A specific soundtrac
 
 At a visible settlement or in its immediate surroundings, the harmony and percussion join the lead line. In open country the pulse drops away and the strings recede. Both arrangements use the same timed notes, so the change takes effect on the next unscheduled measure. The music starts with synthesis while the orchestra file loads. The same bar boundary governs the switch to samples. Parts outside the sampled pitch range and the remaining instruments stay synthesized.
 
-Starting sound requires an intentional gesture. The browser requests the local banks only as needed. Each download and decode is attempted once per audio context. Missing files, bad durations, mono data, unsupported codecs and offline loads leave the existing synthesizer in use. Turning off music leaves effects and landscapes independent. A full stereo set occupies about 117 MiB of decoded PCM at 48 kHz, in addition to the synthesizer and playback nodes. Disposing the player releases its references and aborts pending requests.
+Starting sound requires an intentional gesture. The browser requests the local banks only as needed. Each download and decode is attempted once per audio context. Missing files, bad durations, mono data, unsupported codecs and offline loads leave the existing synthesizer in use. Turning off music leaves effects and landscapes independent. A full stereo set occupies about 141 MiB of decoded PCM at 48 kHz, in addition to the synthesizer and playback nodes. Disposing the player releases its references and aborts pending requests.
 
 ## Arranging the score
 
@@ -78,11 +78,12 @@ Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements,
 
 ## Sample sources
 
-The four MP3s in [public/audio](../public/audio) are edited stereo banks at 44.1 kHz. They contain excerpts, combinations and arrangements of the following materials. The source authors retain their original terms. No author endorses the project.
+The five MP3s in [public/audio](../public/audio) are edited stereo banks at 44.1 kHz. They contain excerpts, combinations and arrangements of the following materials. The source authors retain their original terms. No author endorses the project.
 
 | Bank | Original credits and permissions | Processing |
 | --- | --- | --- |
 | tides | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), recorded by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Six flute, eight harp, thirteen bowed string and five horn notes. Trimmed attacks, filtered rumble, shaped levels and fades. Each slot spans five seconds. |
+| keys | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Ten soft Upright Nr1 notes, two tuned timpani hits, ten spiccato cello, viola and violin notes and two low French horn notes. Trimmed, filtered and faded to four, two, one and four seconds respectively. |
 | forest | [Forest Ambience](https://opengameart.org/content/forest-ambience) by TinyWorlds, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | A 64-second bed made from the supplied 44.74-second stereo ambience. A second pass starts at 40 seconds with reversed channels and a lower pitch. |
 | shore | [Alkai Beach](https://freesound.org/people/jasinski/sounds/18363/) by jasinski, four [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) excerpts supplied by qubodup, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Three independently timed series of waves at varying speed, level and stereo location, filtered and faded over 64 seconds. |
 | foley | The selected gravel, gallop, wood, metal, stone and coin recordings listed below | Nine families of four one-second cues, built from edited transients, variations of speed, layering, filtering, panning and fades. |
@@ -95,13 +96,13 @@ The effect bank uses only the following clips from the published collections.
 
 ### Rebuild the banks
 
-The [rebuild script](audio-sources.py) contains exact source paths, SHA-256 digests, slice order and mix parameters. Run from the repository root with Python 3.12, NumPy, SciPy, SoundFile, curl and FFmpeg with libmp3lame on the executable path. Builds were tested with SciPy 1.18.1, SoundFile 0.14.0 and FFmpeg 9.0. Use a private scratch directory for the original downloads. Only the four edited MP3 banks go into the distribution. No download is needed for a normal build.
+The [rebuild script](audio-sources.py) contains exact source paths, SHA-256 digests, slice order and mix parameters. Run from the repository root with Python 3.12, NumPy, SciPy, SoundFile, curl and FFmpeg with libmp3lame on the executable path. Builds were tested with SciPy 1.18.1, SoundFile 0.14.0 and FFmpeg 9.0. Use a private scratch directory for the original downloads. Only the five edited MP3 banks go into the distribution. No download is needed for a normal build.
 
 ```sh
 python3 docs/audio-sources.py "$(mktemp -d)"
 ```
 
-The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
+The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, Keys 62 seconds, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
 
 ## Credits
 

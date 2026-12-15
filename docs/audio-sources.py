@@ -81,6 +81,54 @@ sources = {
         '2866520e737f3826ee9f53693f148109a9cc2d2e54235db0b92f78b2c100b8f7'),
     '5_F4.wav': ('Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav',
         '580b2e57aa42f5fd6e4ecb65dcb79f01dfe510e98ddc2bea0a77fca1cba8d424'),
+    'key_G1.wav': ('Keys/Upright Nr1/UR1_G1_pp_RR1.wav',
+        '64182f26bf0896f0945b89d104562f9f8241cbcae448ce80f03e787cbae9c960'),
+    'key_C2.wav': ('Keys/Upright Nr1/UR1_C2_pp_RR1.wav',
+        '965d05d098e65226bfebbfff2951aa649d527c4a90545e6437e8ced9d703de08'),
+    'key_G2.wav': ('Keys/Upright Nr1/UR1_G2_pp_RR1.wav',
+        '3ac70e5610a9fd33e0b5512fdd29a29e2d4abeecea7edda53644cab5a16a6aa8'),
+    'key_C3.wav': ('Keys/Upright Nr1/UR1_C3_pp_RR1.wav',
+        '2fbe80d44b96c24980762eb805594cff6b84a5b4ed06ddfed70a8f8c692b856f'),
+    'key_G3.wav': ('Keys/Upright Nr1/UR1_G3_pp_RR1.wav',
+        '328f35968d8c52f854baae364529e41d4b1eeffc3c42de6fefe506617ddb4e88'),
+    'key_C4.wav': ('Keys/Upright Nr1/UR1_C4_pp_RR1.wav',
+        '0354bf405b644eb16b0d1223e304de93b4abef4e2191c552665563784d40f1ea'),
+    'key_G4.wav': ('Keys/Upright Nr1/UR1_G4_pp_RR1.wav',
+        '23c25a7d2757a0aaca9292b6e9a9197223fd34a946dc4fa19883fda1f7bed9a2'),
+    'key_C5.wav': ('Keys/Upright Nr1/UR1_C5_pp_RR1.wav',
+        'e0d5353f67afe55e4d6d49253651f2a8aa0c456603f538175e103769e1e1e73c'),
+    'key_G5.wav': ('Keys/Upright Nr1/UR1_G5_pp_RR1.wav',
+        '6006fc831f64d3f459825d58d5a51474ba77d59a009bd8282788abb410f7c174'),
+    'key_C6.wav': ('Keys/Upright Nr1/UR1_C6_pp_RR1.wav',
+        'd5c574169167c0a3186bda3a3c721073c4b5435d58357285182e09e18f957ea8'),
+    'timp_1.wav': ('Percussion/Timpani/Timpani1_Hit_v3_rr1_Sum.wav',
+        '8b39a785901d08dee14dd89914bdf2201e16ee418965e4d903fdb8e280a14d24'),
+    'timp_2.wav': ('Percussion/Timpani/Timpani2_Hit_v3_rr1_Sum.wav',
+        '69e5d604effd3f29c86117d22ad2335f73e43f5d47868dc57d8fa593975ee241'),
+    'cel_G1.wav': ('Strings/Cello Section/spic/spic_G1_v1_RR1.wav',
+        '62ad206529cfa2ea5630042f2d23f6442afd1f008435a2c5e79f1b8bc924d3ec'),
+    'cel_B1.wav': ('Strings/Cello Section/spic/spic_B1_v1_RR1.wav',
+        'f0c46e179f8b76c07097ff6ae1fe7582b05865cdbb6ff3bba9bec51c68fcb99f'),
+    'cel_D2.wav': ('Strings/Cello Section/spic/spic_D2_v1_RR1.wav',
+        '6fe41bb3cf9212480ce2e856b5da3971267f75d64b629e90224cc9c6deeb1cb2'),
+    'via_G2.wav': ('Strings/Viola Section/spic/Violas_spic_G2_v1_rr1.wav',
+        'd70fe8d86a36ae346e12ddaeac16027c4341f918175f9f553098a31501e67c5d'),
+    'via_B2.wav': ('Strings/Viola Section/spic/Violas_spic_B2_v1_rr1.wav',
+        '385801a97a43b54fb1421721714057542cb05db89eda126a8f296984b4fc7803'),
+    'via_D3.wav': ('Strings/Viola Section/spic/Violas_spic_D3_v1_rr1.wav',
+        'f4ac6ccac34a62b862bc57d24939771c05800a2aaa06b8222eb822c88bfd9cc2'),
+    'via_F3.wav': ('Strings/Viola Section/spic/Violas_spic_F3_v1_rr1.wav',
+        'd7af73aacb19298f6dc2ea29c9c925d1384056dc63d065c51ec2cab23fc0396b'),
+    'vln_A3.wav': ('Strings/Violin Section/Spic/VlnEns_Spic_A3_v1_rr1.wav',
+        '63ac2de6113b1f12822ea84a30a49c4a326e89027139b8a5e0369542ce6f74ad'),
+    'vln_C4.wav': ('Strings/Violin Section/Spic/VlnEns_Spic_C4_v1_rr1.wav',
+        'b734950875dff1dd7cda7c4721901516560b99f5655c3ffd40b6dc43c16e9c2f'),
+    'vln_E4.wav': ('Strings/Violin Section/Spic/VlnEns_Spic_E4_v1_rr1.wav',
+        '67314bb58fcf351654874664f253257c66d5d4e0ef5a3f36d7249c472faf85d3'),
+    'horn_G1.wav': ('Brass/F Horn/sus/MOHorn_sus_G1_v1_1.wav',
+        'f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65'),
+    'horn_F2.wav': ('Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav',
+        'd3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b'),
     'Forest_Ambience.mp3': ('Forest_Ambience.mp3',
         '9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75'),
     'wave_01_cc0-18363__jasinski__alkaibeach.flac': ('wave_01_cc0-18363__jasinski__alkaibeach.flac',
@@ -136,7 +184,7 @@ def write(name, data, bitrate):
 def orchestra():
     notes = []
     for key in sources:
-        if not key.endswith('.wav'):
+        if not key[0].isdigit() or not key.endswith('.wav'):
             continue
         a = read(asset(key))
         threshold = .06 * abs(a[:rate*2]).max()
@@ -147,6 +195,31 @@ def orchestra():
         note = shape(a, .076 if harp else .128, .002 if harp else .014, .22, 32)
         notes.append(np.pad(note, ((0, 5*rate-len(a)), (0, 0))))
     write('tides', np.concatenate(notes), 144)
+
+# Ten four-second piano notes, two two-second timpani strokes, ten
+# one-second short bows and two four-second lower horn responses.
+def keys():
+    layout = {
+        'key': (4, .078, .002, .32),
+        'timp': (2, .145, .002, .24),
+        'cel': (1, .092, .003, .095),
+        'via': (1, .092, .003, .095),
+        'vln': (1, .092, .003, .095),
+        'horn': (4, .125, .012, .29),
+    }
+    notes = []
+    for key in sources:
+        name = key.split('_')[0]
+        if name not in layout:
+            continue
+        length, rms, fade, release = layout[name]
+        data = read(asset(key))
+        threshold = .05 * abs(data[:2*rate]).max()
+        attack = np.argmax(abs(data).max(axis=1) > threshold)
+        start = max(0, attack-round(rate*fade*4))
+        note = shape(data[start:start+round(rate*(length-.06))], rms, fade, release, 30)
+        notes.append(np.pad(note, ((0, rate*length-len(note)), (0, 0))))
+    write('keys', np.concatenate(notes), 160)
 
 def layer(dest, src, when, speed=1, pan=0, amp=1):
     start = int(rate*when)
@@ -217,5 +290,6 @@ def actions():
     write('foley', np.concatenate(clips), 144)
 
 orchestra()
+keys()
 landscapes()
 actions()
