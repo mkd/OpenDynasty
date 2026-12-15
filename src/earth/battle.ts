@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term, tr } from './i18n.ts'
 import { neighbors, withWorld } from './geography.ts'
 import { roster } from './roster.ts'
 import { availableMoves, localDefense, strength } from './rules.ts'
@@ -41,14 +42,16 @@ export function battleForecast(v:View,id:number|null,tile:number) {
     const taken:Range=skill==='strike'?[u.hp,u.hp]:[Math.min(u.hp,easy.taken),Math.min(u.hp,hard.taken)]
     const health=defenders.map(x=>x.hp)
     const dealt:Range=[Math.min(...health,hard.dealt),Math.min(Math.max(...health),easy.dealt)]
-    const unknown=['orders']
-    if(defenders.some(x=>x.kind==='warrior')) unknown.push('research')
-    if(city) unknown.push('walls','worked deposits')
-    if(unclear) unknown.push('support')
-    const text=roster[u.kind].name+' · Attack '+attack+' against '+defenders.length+
-      (defenders.length===1?' defender':' defenders')+' · Defense '+range([weak,strong])+'. '+
-      'Health loss · Yours '+range(taken)+' · Theirs '+range(dealt)+'. Unknown '+unknown.join(', ')+'.'+
-      (skill==='strike'?' Your unit retires.':'')
+    const unknown=[tr('orders','órdenes')]
+    if(defenders.some(x=>x.kind==='warrior')) unknown.push(tr('research','investigación'))
+    if(city) unknown.push(tr('walls','murallas'),tr('worked deposits','recursos en uso'))
+    if(unclear) unknown.push(tr('support','apoyo'))
+    const text=term(roster[u.kind].name)+tr(' · Attack ',' · Ataque ')+attack+tr(' against ',' contra ')+defenders.length+
+      (defenders.length===1?tr(' defender',' defensor'):tr(' defenders',' defensores'))+
+      tr(' · Defense ',' · Defensa ')+range([weak,strong])+'. '+
+      tr('Health loss · Yours ','Pérdida de salud · Tu unidad ')+range(taken)+tr(' · Theirs ',' · Rival ')+range(dealt)+
+      tr('. Unknown ','. Datos desconocidos · ')+unknown.join(', ')+'.'+
+      (skill==='strike'?tr(' Your unit retires.',' Tu unidad se retira.'):'')
     return {attack,defense:[weak,strong] as Range,taken,dealt,text}
   },v.players.length)
 }

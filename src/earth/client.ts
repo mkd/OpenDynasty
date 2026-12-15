@@ -440,9 +440,9 @@ function renderGame(reset=true) {
   const queue=awaiting(v), open=queue.length
   const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated)
   el('footer').innerHTML=v.winner!==null?
-    '<button data-do="result" class="gold">View outcome</button>':p.eliminated?
-    '<button data-do="back">Civilization lost · Worlds</button>':p.ready?
-    '<div class="between"><b>Orders submitted</b><small>Waiting for '+others.length+' · '+others.map(x=>civs[x.civ].name).join(', ')+'</small></div>':
+    `<button data-do="result" class="gold">${tr('View outcome','Ver resultado')}</button>`:p.eliminated?
+    `<button data-do="back">${tr('Civilization lost · Worlds','Civilización perdida · Mundos')}</button>`:p.ready?
+    '<div class="between"><b>'+tr('Orders submitted','Órdenes enviadas')+'</b><small>'+tr('Waiting for ','Esperando a ')+others.length+' · '+others.map(x=>term(civs[x.civ].name)).join(', ')+'</small></div>':
     `<div class="order-tools">
        <button data-do="orders" aria-label="${term('Units awaiting orders')} · ${open}" title="${term('Units awaiting orders')} (U)">
          <b>${open}</b><span>${open?tr('Awaiting<br>orders','Sin<br>órdenes'):tr('All orders<br>given','Órdenes<br>dadas')}</span></button>
@@ -461,7 +461,7 @@ function renderGame(reset=true) {
   cursor.render()
   refreshCaption()
   const lostCity=refreshCity(v)
-  if(lostCity) message(lostCity+' is no longer under your control.')
+  if(lostCity) message(lostCity+tr(' is no longer under your control.',' ya no está bajo tu control.'))
   refreshResearch(v)
 }
 function pickUnit(id:number) {
@@ -485,7 +485,7 @@ function refreshRoster(v:View) {
   const group=list.dataset.group!
   if(group!=='orders' && !unitsOf(v).some(u=>u.tile===+group)) {
     dialog.close()
-    return message('You no longer have units on this hex.')
+    return message(tr('You no longer have units on this hex.','Ya no hay unidades tuyas en este hexágono.'))
   }
   const html=group==='orders'?orderList(v,s.unit):stackList(v,+group,s.unit)
   const active=(document.activeElement as HTMLElement)?.dataset
@@ -494,7 +494,7 @@ function refreshRoster(v:View) {
   list.innerHTML=html
   if(selector) {
     const target=list.querySelector<HTMLButtonElement>(selector)
-    if(!target) message('The selected item is no longer in this list.')
+    if(!target) message(tr('The selected item is no longer in this list.','La selección ya no aparece en esta lista.'))
     const fallback=list.querySelector<HTMLButtonElement>('button')??dialog.querySelector<HTMLButtonElement>('[data-do="close"]')
     ;(target??fallback)?.focus({preventScroll:true})
   }
@@ -565,7 +565,7 @@ function receive(next:Room,cmd?:Command) {
       if(headline && highlights.length>1) {
         const n=highlights.length-1
         message(newsText(headline)+' · '+count(n,'more report','more reports','informe más','informes más')+tr(' in Chronicle',' en la crónica'))
-      } else if(learned) message('Discovered '+techs[v.self.techs.at(-1)!].name)
+      } else if(learned) message(tr('Discovered ','Se descubrió ')+term(techs[v.self.techs.at(-1)!].name))
       else if(headline && headline!==fresh.at(-1)) message(newsText(headline))
     }
   }
@@ -607,7 +607,7 @@ async function send(cmd:Command) {
     if(name) cmd={...cmd,name}
   }
   if(cmd.type==='religion'&&!confirm(tr('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.','¿Fundar '+term(cmd.choice)+'? Tu fe durará toda la campaña.'))) return
-  if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm(tr('Declare war on ','¿Declarar la guerra a ')+civs[room.view.players[cmd.player].civ].name+'?')) return
+  if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm(tr('Declare war on ','¿Declarar la guerra a ')+term(civs[room.view.players[cmd.player].civ].name)+'?')) return
   return submitOrder(cmd)
 }
 function quickOrder(action:HoverAction) {
@@ -787,7 +787,7 @@ async function control(key:string) {
       return openEmpire(v,(tile,id)=>{tray.reveal();select(tile,id??null,true);renderGame()},
         cmd=>void run(()=>send(cmd)),key==='timeline')
     case 'log':return modal(tr('Chronicle','Crónica'),'<button data-do="timeline">'+tr('Campaign timeline','Cronología de la campaña')+'</button>'+v!.self.news.slice().reverse().map(e=>
-      `<div class="line"><small>${turnDate(e.turn)}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(newsText(e))}</p>
+      `<div class="line"><small>${turnDate(e.turn)}${e.kind&&e.kind!=='report'?' · '+escapeHtml(term(e.kind)):''}</small><p>${escapeHtml(newsText(e))}</p>
       ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">'+tr('Locate','Localizar')+'</button>'}</div>`).join(''))
   }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { Command, View } from './types.ts'
+import { tr,term } from './i18n.ts'
 import { roster } from './roster.ts'
 
 // Numeric action indices can point to a different unit or treaty after a poll.
@@ -55,9 +56,9 @@ export function selectionLost(previous:View,next:View,tile:number,id:number|null
   if(next.winner!==null || previous.me!==next.me) return
   const old=previous.units.find(u=>u.owner===previous.me && u.id===id)
   if(old && !next.units.some(u=>u.owner===next.me && u.id===id))
-    return 'Your '+roster[old.kind].name+' is no longer available.'
+    return tr('Your ','Tu unidad ')+term(roster[old.kind].name)+tr(' is no longer available.',' ya no está disponible.')
   if(id!==null) return
   const city=previous.cities.find(c=>c.owner===previous.me && c.tile===tile)
   if(city && !next.cities.some(c=>c.owner===next.me && c.id===city.id))
-    return city.name+' is no longer under your control.'
+    return city.name+tr(' is no longer under your control.',' ya no está bajo tu control.')
 }

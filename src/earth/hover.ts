@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term, tr, count } from './i18n.ts'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs } from './content.ts'
 import { onWatch } from './duty.ts'
@@ -20,7 +21,7 @@ type Point={x:number,y:number}
 type Size={width:number,height:number}
 type Anchor={tile:number,center:Point,width:number}
 type Card=NonNullable<ReturnType<typeof hoverDetails>>
-const turns=(n:number)=>n===1?'1 turn':n+' turns'
+const turns=(n:number)=>count(n,'turn','turns','turno','turnos')
 
 function meter(label:string,value:number,total:number,detail:string) {
   return `<div class="hc-stats"><span>${label}</span><b>${detail}</b></div>
@@ -33,25 +34,25 @@ function work(v:View,c:City) {
     const goal=researchTarget(v.self)
     if(!goal) return '<div class="hc-stats">'+idleResearch(v.self.techs)+'</div>'
     const total=cost(goal), rate=v.income.science
-    const eta=rate?turns(Math.max(1,Math.ceil((total-v.self.science)/rate))):'On hold'
-    return meter('Research · '+techs[goal].name,v.self.science,total,eta)
+    const eta=rate?turns(Math.max(1,Math.ceil((total-v.self.science)/rate))):term('On hold')
+    return meter(term('Research')+' · '+term(techs[goal].name),v.self.science,total,eta)
   }
   const item=production[key], price=rushCost(c,key)
-  const progress=meter(item.name,c.production,item.cost,turns(forecast(v,c)[key]))
-  const fee=price===null?'Space project':price?price+' gold to fund':'Fully funded'
-  return progress+`<div class="hc-stats"><span>${c.production} / ${item.cost} production</span><span>${fee}</span></div>`
+  const progress=meter(term(item.name),c.production,item.cost,turns(forecast(v,c)[key]))
+  const fee=price===null?term('Space project'):price?price+tr(' gold to fund',' de oro para financiar'):term('Fully funded')
+  return progress+`<div class="hc-stats"><span>${c.production} / ${item.cost} ${term('production')}</span><span>${fee}</span></div>`
 }
 
 function pages(city:City|undefined,units:Unit[],active:City|Unit) {
   if(!units.length || !city && units.length===1) return ''
   const i=units.findIndex(u=>u===active), n=units.length
   const tabs=city?`
-    <button data-show="${city.id}" aria-pressed="${i===-1}">City</button>
-    <button data-show="${active===city?units[0].id:active.id}" aria-pressed="${i>=0}">${n===1?'Unit':n+' units'}</button>`
-    :'<span>On this hex</span>'
-  const cycle=n>1?`<button data-show="${units[i<=0?n-1:i-1].id}" aria-label="Previous unit on this hex">‹</button>
+    <button data-show="${city.id}" aria-pressed="${i===-1}">${tr('City','Ciudad')}</button>
+    <button data-show="${active===city?units[0].id:active.id}" aria-pressed="${i>=0}">${n===1?tr('Unit','Unidad'):n+tr(' units',' unidades')}</button>`
+    :`<span>${tr('On this hex','En este hexágono')}</span>`
+  const cycle=n>1?`<button data-show="${units[i<=0?n-1:i-1].id}" aria-label="${tr('Previous unit on this hex','Unidad anterior de este hexágono')}">‹</button>
     <span>${i<0?'–':i+1} / ${n}</span>
-    <button data-show="${units[(i+1)%n].id}" aria-label="Next unit on this hex">›</button>`:''
+    <button data-show="${units[(i+1)%n].id}" aria-label="${tr('Next unit on this hex','Unidad siguiente de este hexágono')}">›</button>`:''
   return `<div class="hc-pages">${tabs}<div>${cycle}</div></div>`
 }
 
@@ -66,27 +67,27 @@ export function hoverDetails(v:View,tile:number,id:number|null,selected:number|n
   const orders=mine&&!v.self.ready&&!v.self.eliminated&&v.winner===null
   const actions:HoverAction[]=[]
   const action=(item:HoverAction,text:string,hint:string)=>
-    `<button data-quick="${actions.push(item)-1}" title="${hint}">${text}</button>`
+    `<button data-quick="${actions.push(item)-1}" title="${term(hint)}">${term(text)}</button>`
   let title:string, image:string, line:string, detail='', buttons=''
   if('population' in active) {
     const style=civs[v.players[active.founder].civ].style
     title=escapeHtml(active.name)
     image=`<span class="hc-city" style="background-position:${cityIndex(style)*25}% ${cityTier(active)*50}%"></span>`
-    line='Population '+active.population
+    line=tr('Population ','Población ')+active.population
     if(mine) {
       const income=v.yields[active.id]
-      line+=' · '+(active.population>=capacity(v)?'Full':income.food?'Grows in '+turns(growthTime(active,income)):'No growth')
+      line+=' · '+(active.population>=capacity(v)?tr('Full','Al máximo'):income.food?tr('Grows in ','Crece en ')+turns(growthTime(active,income)):tr('No growth','Sin crecimiento'))
       detail=work(v,active)
-      buttons=action({type:'city',city:active.id},'Open city '+icon('next'),'View production and growth')
+      buttons=action({type:'city',city:active.id},tr('Open city ','Abrir ciudad ')+icon('next'),'View production and growth')
     }
   } else {
     const u=active, unit=u.id
-    title=roster[u.kind].name
+    title=term(roster[u.kind].name)
     image=portrait(u.kind)
     if(mine) {
       const duty=status(u)
       const target=u.target===null?null:v.cities.find(c=>c.tile===u.target)
-      line=duty.glyph+' '+duty.label+(target?' <bdi>'+escapeHtml(target.name)+'</bdi>':'')
+      line=duty.glyph+ ' '+term(duty.label)+(target?' <bdi>'+escapeHtml(target.name)+'</bdi>':'')
       buttons=action({type:'select',unit},'Select','Show all orders')
       if(orders) {
         if(u.stance || u.asleep || u.auto || u.target!==null)
@@ -101,17 +102,17 @@ export function hoverDetails(v:View,tile:number,id:number|null,selected:number|n
       }
     } else {
       const relation=v.relations[u.owner]
-      line=atWar(relation)?'At war':relation==='allied'?'Allied':'At peace'
+      line=term(atWar(relation)?'At war':relation==='allied'?'Allied':'At peace')
     }
-    const moves=mine?u.moves+' / '+movement(u.kind,v.self)+' moves':''
-    detail=meter('Health '+u.hp,u.hp,100,moves)
+    const moves=mine?u.moves+' / '+movement(u.kind,v.self)+tr(' moves',' movimientos'):''
+    detail=meter(tr('Health ','Salud ')+u.hp,u.hp,100,moves)
   }
   const forecast=!mine&&battleForecast(v,selected,tile)
   if(forecast) detail+='<small>'+escapeHtml(forecast.text)+'</small>'
   const html=`<div class="hc-header" style="--team:${nation.color}">
     <span class="hc-portrait">${image}</span>
-    <div><small>${nation.name}</small><strong dir="auto">${title}</strong><span>${line}</span></div>
-    <button data-close aria-label="Dismiss map details">×</button></div>
+    <div><small>${term(nation.name)}</small><strong dir="auto">${title}</strong><span>${line}</span></div>
+    <button data-close aria-label="${tr('Dismiss map details','Cerrar detalles del mapa')}">×</button></div>
     <div class="hc-info ${'kind' in active?'hc-unit':''}">${detail}</div>
     ${buttons?`<div class="hc-actions">${buttons}</div>`:''}
     ${pages(city,units,active)}`
@@ -162,7 +163,6 @@ export class HoverCard {
     this.canvas=canvas
     const box=this.box, signal=this.stop.signal
     box.className='hex-card'
-    box.setAttribute('aria-label','Map details')
     box.hidden=true
     document.body.append(box)
     box.addEventListener('pointerenter',()=>this.cancel(),{signal})
@@ -225,6 +225,7 @@ export class HoverCard {
     const next=hoverDetails(this.view,tile,id,this.selected)
     // A multiplayer refresh must not redirect a click to a different unit.
     if(!next || refresh && next.id!==id) return this.hide()
+    box.setAttribute('aria-label',tr('Map details','Detalles del mapa'))
     if(next.html!==this.card?.html) box.innerHTML=next.html
     this.card=next
     box.hidden=false

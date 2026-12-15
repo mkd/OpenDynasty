@@ -58,3 +58,28 @@ test('the field guide distinguishes managed accounts from guest campaigns in eac
   setLanguage('en')
   assert.match(fieldGuide(false),/14-day guest/)
 })
+
+import { createGame, applyCommand, project } from '../src/earth/engine.ts'
+import { hoverDetails } from '../src/earth/hover.ts'
+import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
+test('map cards, orders and alerts use the current language without changing authored city names',t=>{
+  const game=applyCommand(createGame(['finland'],1,17,'normal',true,true),0,{type:'found',unit:1,name:'Library & Mine'})
+  const view=project(game,0)
+  const original=JSON.stringify(view)
+  const town=view.cities[0], unit=view.units.find(x=>x.owner===0&&x.kind==='worker')!
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  const card=hoverDetails(view,town.tile,null)!.html
+  assert.match(card,/Library &amp; Mine/)
+  assert.match(card,/Abrir ciudad/)
+  assert.match(card,/Población 1/)
+  assert.doesNotMatch(card,/Open city|gold to fund|On this hex/)
+  assert.match(hoverDetails(view,unit.tile,unit.id)!.html,/Mostrar todas las órdenes/)
+  assert.doesNotMatch(orderList(view,null),/Give orders|awaiting orders|Moves|Health/)
+  const announcement=unitReport(view,[{...unit,trained:view.turn,tile:town.tile}])
+  assert.match(announcement,/Trabajador disponible en Library &amp; Mine/)
+  assert.match(announcement,/Cerrar aviso/)
+  setLanguage('en')
+  assert.match(hoverDetails(view,town.tile,null)!.html,/Open city/)
+  assert.equal(JSON.stringify(view),original)
+})

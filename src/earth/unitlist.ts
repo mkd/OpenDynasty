@@ -48,7 +48,7 @@ export function unitRow(v:View,u:Unit,selected=false,detail='') {
   const name=term(roster[u.kind].name), duty=status(u), max=movement(u.kind,v.self)
   const task=term(active?'Awaiting orders':duty.label)
   const option=v.modern&&v.cities.some(c=>c.owner===v.me&&c.tile===u.tile)?alternatives(v,u)[0]:undefined
-  const available=option&&!option.problem?'Upgrade from '+option.price+' gold':''
+  const available=option&&!option.problem?tr('Upgrade from ','Mejora desde ')+option.price+tr(' gold',' de oro'):''
   const location=escapeHtml([detail,available].filter(Boolean).join(' · '))
   const label=[(active?tr('Give orders to ','Dar órdenes a '):tr('Review ','Revisar '))+name,task,u.moves+tr(' of ',' de ')+max+tr(' moves',' movimientos'),
     fresh?tr('New unit','Unidad nueva'):'',location,tr('Health ','Salud ')+u.hp].filter(Boolean).join(' · ')
@@ -57,7 +57,7 @@ export function unitRow(v:View,u:Unit,selected=false,detail='') {
     <span class="unit-info"><b>${name}${fresh?'<em>'+tr('New','Nueva')+'</em>':''}</b>
       <span class="unit-duty ${active?'available':''}">${duty.glyph} ${task}</span>
       ${location?'<small><bdi>'+location+'</bdi></small>':''}</span>
-    <span class="unit-moves">${u.moves} / ${max}<small>Moves</small>${u.hp<100?'<small class="injured">'+u.hp+' HP</small>':''}</span>
+    <span class="unit-moves">${u.moves} / ${max}<small>${tr('Moves','Mov.')}</small>${u.hp<100?'<small class="injured">'+u.hp+tr(' HP',' PS')+'</small>':''}</span>
     ${icon('next')}</button>`
 }
 
@@ -78,7 +78,7 @@ export function orderList(v:View,selected:number|null) {
   }).join('')
   const count=list.length
   return `<div class="order-summary"><b>${count===1?tr('1 unit ready','1 unidad lista'):count+tr(' units ready',' unidades listas')}</b> <small>${term('Turn')} ${v.turn}</small></div>
-    ${count?rows:'<p>All units have orders or have used their moves.</p>'}
+    ${count?rows:'<p>'+tr('All units have orders or have used their moves.','Todas las unidades tienen órdenes o han agotado sus movimientos.')+'</p>'}
     <small>${tr('Choose a unit to locate it on the map. You can end the turn with orders still waiting.','Selecciona una unidad para ubicarla en el mapa. Puedes terminar el turno aunque queden órdenes pendientes.')}</small>`
 }
 
@@ -86,9 +86,9 @@ export function stackList(v:View,tile:number,selected:number|null) {
   const group=v.units.filter(u=>u.tile===tile && u.owner===v.me)
   const city=v.cities.find(c=>c.tile===tile && c.owner===v.me)
   const title=city?escapeHtml(city.name):tilePosition(tile)
-  return `<div class="order-summary"><bdi>${title}</bdi> <small>${group.filter(readyForOrders).length} awaiting orders</small></div>
-    <div class="unit-rows">${group.map((u,i)=>unitRow(v,u,selected===u.id,'Unit '+(i+1)+' of '+group.length)).join('')}</div>
-    ${city?`<button data-city="${city.id}">${icon('city')} Open city</button>`:''}`
+  return `<div class="order-summary"><bdi>${title}</bdi> <small>${group.filter(readyForOrders).length} ${tr('awaiting orders','sin órdenes')}</small></div>
+    <div class="unit-rows">${group.map((u,i)=>unitRow(v,u,selected===u.id,tr('Unit ','Unidad ')+(i+1)+tr(' of ',' de ')+group.length)).join('')}</div>
+    ${city?`<button data-city="${city.id}">${icon('city')} ${tr('Open city','Abrir ciudad')}</button>`:''}`
 }
 
 // A marker lasts until the first order or the following turn. Multiple
@@ -100,14 +100,15 @@ export function report(v:View,queue:Unit[],dismissed='') {
   const key=v.turn+'-'+(recruits.length?'new':'blocked')+'-'+units.map(u=>u.id).join('-')
   if(!units.length || dismissed===key) {
     const story=v.self.news.at(-1)
-    if(dismissed===key) return `<button data-do="log">${icon('log')}<span>Chronicle</span></button>`
+    if(dismissed===key) return `<button data-do="log">${icon('log')}<span>${tr('Chronicle','Crónica')}</span></button>`
     return story?`<button data-do="log">${icon('log')}<span>${escapeHtml(newsText(story))}</span></button>`:''
   }
   const first=units[0], single=units.length===1
   const action=single?'data-pick-unit="'+first.id+'"':'data-do="orders"'
-  const text=blocked.length?(single?roster[first.kind].name+' needs a new route':blocked.length+' blocked routes'):
-    single?roster[first.kind].name+' ready in '+escapeHtml(position(v,first)):recruits.length+' new units awaiting orders'
+  const name=term(roster[first.kind].name)
+  const text=blocked.length?(single?name+tr(' needs a new route',' necesita una nueva ruta'):blocked.length+tr(' blocked routes',' rutas bloqueadas')):
+    single?name+tr(' ready in ',' disponible en ')+escapeHtml(position(v,first)):recruits.length+tr(' new units awaiting orders',' unidades nuevas sin órdenes')
   return `<div class="recruit-alert" data-alert="${key}"><button ${action}>${portrait(first.kind)}<span>${text}</span>${icon('next')}</button>
-    <button data-do="log" title="Chronicle" aria-label="Chronicle">${icon('log')}</button>
-    <button data-do="dismiss-orders" title="Dismiss alert" aria-label="Dismiss alert">×</button></div>`
+    <button data-do="log" title="${tr('Chronicle','Crónica')}" aria-label="${tr('Chronicle','Crónica')}">${icon('log')}</button>
+    <button data-do="dismiss-orders" title="${tr('Dismiss alert','Cerrar aviso')}" aria-label="${tr('Dismiss alert','Cerrar aviso')}">×</button></div>`
 }

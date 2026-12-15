@@ -130,7 +130,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       '<p>'+tr('Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.','Descubre la ingeniería planetaria y completa cuatro proyectos en tus ciudades. Gana la primera colonia permanente.')+'</p>'+
       projects.map(key=>`<div class="between line"><span>${term(production[key].name)}</span><small>${escapeHtml(term(projectStatus(key)))}</small></div>`).join('')+
       (v.milestones?'<div class="highlight"><b>'+tr('Public milestones','Hitos públicos')+'</b>'+v.milestones.map((list,i)=>
-        '<small>'+civs[v.players[i].civ].name+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>term(production[id].name)).join(' · '):'')+
+        '<small>'+term(civs[v.players[i].civ].name)+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>term(production[id].name)).join(' · '):'')+
         (list.length===3?' · <strong>'+tr('Final launch window','Última ventana de lanzamiento')+'</strong>':'')+'</small>').join('')+'</div>':'')+
       '<h3>'+tr('Diplomacy','Diplomacia')+'</h3><p>'+tr('Make contact by exploring. Allies share knowledge and earn gold.','Explora para conocer a tus vecinos. Los aliados comparten conocimientos y ganan oro.')+'</p>'+
       v.players.map((other,i)=>{
@@ -139,7 +139,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
           act({type:'diplomacy',player:i,choice},label,'',choice==='offer'&&(v.trade?.allianceAfter??0)>v.turn?
             tr('Wait until turn ','Espera al turno ')+v.trade!.allianceAfter:'')
         const detail=i===v.me?'You':other.eliminated?'Fallen':!p.contacts.includes(i)?'No contact':rel
-        return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${civs[other.civ].name}</b>
+        return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${term(civs[other.civ].name)}</b>
           <small>${other.bot?tr('AI','IA'):tr('Human','Humano')} · ${term(detail)}</small></div>
           ${bar(other.progress,100)}<small>${other.progress}% ${tr('toward Mars','hacia Marte')} · ${term(governments[other.government].name)}${other.religion? ' · '+term(other.religion):''}</small>
           ${i!==v.me&&p.contacts.includes(i)&&!other.eliminated ? '<div class="row">'+
@@ -168,9 +168,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const combat=meta.combat||defense?' · '+tr('Strength','Fuerza')+' '+strength(u,p)+(defense?' (+'+defense+tr(' defending)',' al defender)'):''):''
     const options=alternatives(v,u)
     const compare=options.length?`<details class="unit-upgrades"><summary>${term('Compare upgrades')} · ${options.filter(x=>!x.problem).length} ${tr('ready','disponibles')}</summary>
-      <small>${term('Keep health and identity. Uses all movement.')}${options[0].cancelled?' Cancels '+options[0].cancelled+'.':''}</small>
+      <small>${term('Keep health and identity. Uses all movement.')}${options[0].cancelled?tr(' Cancels ',' Cancela ')+term(options[0].cancelled)+'.':''}</small>
       ${options.map(({kind,price,problem})=>act({type:'upgrade',unit:u.id,choice:kind},
-        term(roster[kind].name)+' · '+price+tr(' gold',' de oro'),comparison(v,u,kind)+'<br>'+skills[roster[kind].skill],problem)).join('')}</details>`:''
+        term(roster[kind].name)+' · '+price+tr(' gold',' de oro'),comparison(v,u,kind)+'<br>'+term(skills[roster[kind].skill]),problem)).join('')}</details>`:''
     const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+term(deposits[deposit].name):''} · ${tilePosition(tile)}</div><div class="between"><h2>${term(meta.name)}</h2><button class="inspect" data-do="inspect">${tr('3D view','Vista 3D')}</button></div>`+
       `<div class="order-state">${duty.glyph}<b>${term(duty.label)}</b><span>${tr('Movement','Movimiento')} ${u.moves} / ${movement(u.kind,p)} · ${tr('Health','Salud')} ${u.hp}${combat}</span></div>`+compare
     if(u.stance||u.asleep||u.auto||u.target!==null) {
@@ -178,7 +178,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
         u.stance==='recover'?'Wakes at full health.':u.asleep?'Resting until recalled.':
         u.seeking?'Looking for neighbors near the River Fair.':
-        u.job?'Reserved '+u.job.choice+' at '+tilePosition(u.job.tile)+'.':u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
+        u.job?tr('Reserved ','Reserva de ')+term(u.job.choice)+tr(' at ',' en ')+tilePosition(u.job.tile)+'.':u.auto?'Acting at turn end.':tr('Heading to ','En camino a ')+tilePosition(u.target!) +'.'
       return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
     }
     let main=''
@@ -202,9 +202,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     if(canAutomate(u.kind)) main+=act({type:'auto',unit:u.id},meta.skill==='improve'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
     const job=mission(u,p,v.units,v.cities)
     if(job) main+=act({type:'mission',unit:u.id},job.label,job.help,job.error)
-    if(meta.combat) main+=`<small>${skills[meta.skill]}</small>`
+    if(meta.combat) main+=`<small>${term(skills[meta.skill])}</small>`
     function dutyButton(type:'sentry'|'fortify'|'sleep'|'wait'|'recover',label:string,hint:string,disabled=false) {
-      return `<button title="${hint}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${term(label)}</button>`
+      return `<button title="${term(hint)}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${term(label)}</button>`
     }
     const threat=onWatch(u,v.units,v.relations)
     return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?tr('Point to preview a route. Select a hex to travel.','Señala un destino y selecciona su hexágono para viajar.'):u.moves?tr('Select a highlighted hex to move.','Elige un hexágono resaltado para moverte.'):tr('This unit has finished moving.','Esta unidad ya no puede moverse.')}</p>
@@ -226,6 +226,6 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
   const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} ${tr('units here','unidades aquí')} <span>${tr('Choose unit','Elegir unidad')} ${icon('next')}</span></button>`:''
   return menu+stack+frontierGuide(v,actions,s.unit)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
-    (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
-    '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
+    (other?'<h3>'+term(civs[v.players[other.owner].civ].name)+'</h3><p>'+('name' in other?escapeHtml(other.name):term(roster[other.kind].name))+'</p>':'')+
+    '<p>'+term(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }
