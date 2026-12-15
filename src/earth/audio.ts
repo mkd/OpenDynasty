@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Score and sound designs © OpenDynasty contributors, CC BY-SA 4.0.
 import { hz, record, sampleKey, sampleRate, variation, type Voice } from './instruments.ts'
-import { bars, scoreBar, currentTrack, soundtracks, tidesLevel, type Note, type Soundtrack } from './music.ts'
-import { orchestralNote } from './samples.ts'
+import { bars, scoreBar, currentTrack, soundtracks, type Note, type Soundtrack } from './music.ts'
+import { keyboardNote, orchestralNote } from './samples.ts'
+import { campaignBar, CampaignScore } from './arrangement.ts'
 import { FieldPlayer, locationMix, type Mix } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import type { Unit, View } from './types.ts'
@@ -90,9 +91,11 @@ class Ensemble {
     this.section.gain.setTargetAtTime(1, now, .1)
   }
 
-  perform(note: Note, sampled:boolean) {
-    const bank=sampled && this.field.banks.get('tides')
-    const take=bank && orchestralNote(note.voice,note.key)
+  perform(note:Note,orchestra?:AudioBuffer,keys?:AudioBuffer) {
+    const sustained=orchestra && orchestralNote(note.voice,note.key)
+    const struck=keys && keyboardNote(note.voice,note.key)
+    const take=sustained??struck
+    const bank=sustained?orchestra:keys
     if(!bank||!take) return this.sound(this.section,note)
     const source=this.ctx.createBufferSource(), gain=this.ctx.createGain()
     const balance=this.ctx.createStereoPanner()
@@ -101,8 +104,9 @@ class Ensemble {
     balance.pan.value=note.pan*.78
     source.connect(gain).connect(balance).connect(this.section)
     const at=Math.max(this.ctx.currentTime+.004,note.at)
-    const duration=Math.min(4.85/take.speed,note.length)
-    const pluck=note.voice==='harp'
+    const slot=sustained?5:struck!.length
+    const duration=Math.min((slot-.055)/take.speed,note.length)
+    const pluck=['harp','piano','spiccato','timpani'].includes(note.voice)
     const attack=pluck?.004:Math.min(note.voice==='strings'?.29:.085,duration*.3)
     const level=note.level*(pluck?1.13:note.voice==='strings'?1.1:.95)
     gain.gain.setValueAtTime(0,at)
@@ -295,7 +299,9 @@ export class Soundscape {
   private pending?: ReturnType<typeof scoreBar>
   private soundtrack: Soundtrack = 'auto'
   private frontier = false
-  private sampledBar = false
+  private arrangement = new CampaignScore()
+  private orchestra?:AudioBuffer
+  private keys?:AudioBuffer
   private firstBar = 0
   private era = 0
   private musicVolume = .75
@@ -364,6 +370,8 @@ export class Soundscape {
     this.schedule()
   }
 
+  mood() { return this.arrangement.mood }
+
   readySamples() { return this.ensemble?.field.banks.ready() ?? [] }
 
   nowPlaying() {
@@ -389,6 +397,7 @@ export class Soundscape {
 
   setLocation(view?: View, tile?: number) {
     if (view) this.setEra(view.self.era)
+    else this.arrangement = new CampaignScore()
     this.location = view && tile !== undefined ? locationMix(view, tile) : undefined
   }
 
@@ -409,6 +418,14 @@ export class Soundscape {
   }
 
   play(cue: Cue) {
+    // Standalone previews bypass this path. Muting effects preserves the
+    // score's response to confirmed events.
+    const band=this.ensemble
+    if(band && this.enabled && !document.hidden) {
+      if(['defend','battle','loss'].includes(cue)) this.arrangement.signal(band.ctx.currentTime,'tension')
+      if(['capture','victory','era','arrival','trade','found'].includes(cue))
+        this.arrangement.signal(band.ctx.currentTime,'resolution')
+    }
     this.trigger(cue)
   }
 
@@ -439,23 +456,23 @@ export class Soundscape {
     // to preserve its rhythm without firing overdue notes in a burst.
     while (true) {
       if (!this.pending) {
-        const tides=currentTrack(this.bar,this.soundtrack)==='tides'
-        if(tides) void band.field.banks.request('tides')
+        const banks=band.field.banks
+        void banks.request('tides')
+        void banks.request('keys')
         // Only commit the instrumentation once the measure enters lookahead.
         if(this.barStart>=now+.65) return
-        this.sampledBar=tides && !!band.field.banks.get('tides')
-        this.pending=scoreBar(this.bar,this.era,this.soundtrack)
-        if(tides) {
-          const settled=(this.location?.market??0)>.02
-          for(const note of this.pending.notes) note.level*=tidesLevel(note,settled)
-        }
+        this.orchestra=banks.get('tides')
+        this.keys=banks.get('keys')
+        const settled=!this.location || this.location.market>.02
+        const change=this.arrangement.measure(Math.max(now,this.barStart),settled)
+        this.pending=campaignBar(this.bar,this.era,this.soundtrack,change)
       }
       const measure = this.pending
       const note = measure.notes[0]
       const at = this.barStart + note.at
       if (at >= now + .65) return
       if (at < now + .008) this.barStart += now + .11 - at
-      if(note.level>0) band.perform({ ...note, at: this.barStart + note.at }, this.sampledBar)
+      if(note.level>0) band.perform({ ...note, at: this.barStart + note.at }, this.orchestra, this.keys)
       measure.notes.shift()
       if (!measure.notes.length) {
         this.barStart += measure.length
@@ -489,6 +506,7 @@ export class Soundscape {
     window.clearTimeout(this.pauseTimer)
     const band = this.ensemble
     this.ensemble = undefined
+    this.orchestra=this.keys=undefined
     band.field.banks.dispose()
     band.fade(false)
     window.setTimeout(() => { void band.ctx.close().catch(() => {}) }, 100)

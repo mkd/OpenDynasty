@@ -3,7 +3,7 @@
 import { audioPath } from './media.ts'
 import type { Voice } from './instruments.ts'
 
-const durations = { tides:160, forest:64, shore:64, foley:36 }
+const durations = { tides:160, keys:74, forest:64, shore:64, foley:36 }
 type Bank = keyof typeof durations
 
 // A missing optional bank never blocks the turn, the audio clock or the
@@ -17,7 +17,7 @@ export class Samples {
 
   get(name:Bank) { return this.decoded.get(name) }
   ready() {
-    const labels={tides:'Orchestra',forest:'Forest',shore:'Shore',foley:'Actions'}
+    const labels={tides:'Orchestra',keys:'Piano & percussion',forest:'Forest',shore:'Shore',foley:'Actions'}
     return (Object.keys(labels) as Bank[]).filter(key=>this.decoded.has(key)).map(key=>labels[key])
   }
   async request(name:Bank) {
@@ -58,6 +58,26 @@ export function orchestralNote(voice:Voice,key:number) {
   const root=keys.reduce((a,b)=>Math.abs(b-key)<Math.abs(a-key)?b:a)
   if(Math.abs(root-key)>4) return
   return {offset:5*(offset+keys.indexOf(root)),speed:2**((key-root)/12)}
+}
+
+// The second bank uses shorter slots for struck notes. Pitch measurements
+// account for the original tuning of the upright bass register and drums.
+const keys:Partial<Record<Voice,[number,number,number[]]>>={
+  piano:[0,4,[30.86,35.9,42.95,47.97,54.96,59.98,67,72,79,84]],
+  timpani:[40,2,[41.53,46.86]],
+  spiccato:[44,1,[43,47,50,55,59,62,65,69,72,76]],
+  horn:[54,4,[43,53,68]],
+  harp:[66,4,[71.89]],
+  strings:[70,4,[86]]
+}
+
+export function keyboardNote(voice:Voice,key:number) {
+  const part=keys[voice]
+  if(!part) return
+  const [offset,length,roots]=part
+  const root=roots.reduce((a,b)=>Math.abs(b-key)<Math.abs(a-key)?b:a)
+  if(Math.abs(root-key)>(voice==='timpani'?9:4)) return
+  return {offset:offset+length*roots.indexOf(root),speed:2**((key-root)/12),length}
 }
 
 const effects=['steps','stone','march','ranks','hooves','clash','impact','found','trade']

@@ -129,6 +129,12 @@ sources = {
         'f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65'),
     'horn_F2.wav': ('Brass/F Horn/sus/MOHorn_sus_F2_v1_1.wav',
         'd3dcfb6c90cb76954887eb56a85041d5e758bad21234ec0ed11e476d6f05352b'),
+    'mute_G3.wav': ('Brass/F Horn/mute/MOHorn_mute_G#3_v1_1.wav',
+        'e8e953f46ca6167240bef09bcd0b4ff6d57dd73b402ab2d4c30f4a62d3fb0245'),
+    'lyre_C5.wav': ('Strings/Harp/KSHarp_C5_mf.wav',
+        '7c8b862f6fd3f1442ed87537af976d84bda8c05a5b4900e8907d570b5202a517'),
+    'high_D5.wav': ('Strings/Violin Section/susVib/VlnEns_susVib_D5_v1.wav',
+        'f8d870457826c94270b9c3ead8e8ec02cb7e6c4a3481cded055641b7fab7df62'),
     'Forest_Ambience.mp3': ('Forest_Ambience.mp3',
         '9850aa1d0d5d66bd9c5daf8bb77c6d852e01f2f4de22f283bd5621e8bed13b75'),
     'wave_01_cc0-18363__jasinski__alkaibeach.flac': ('wave_01_cc0-18363__jasinski__alkaibeach.flac',
@@ -197,7 +203,7 @@ def orchestra():
     write('tides', np.concatenate(notes), 144)
 
 # Ten four-second piano notes, two two-second timpani strokes, ten
-# one-second short bows and two four-second lower horn responses.
+# one-second short bows and five four-second upper and lower responses.
 def keys():
     layout = {
         'key': (4, .078, .002, .32),
@@ -206,6 +212,9 @@ def keys():
         'via': (1, .092, .003, .095),
         'vln': (1, .092, .003, .095),
         'horn': (4, .125, .012, .29),
+        'mute': (4, .107, .012, .28),
+        'lyre': (4, .076, .002, .22),
+        'high': (4, .127, .014, .26),
     }
     notes = []
     for key in sources:

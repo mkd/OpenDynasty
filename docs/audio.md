@@ -8,7 +8,7 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 | Tides of Time | The original flute and harp theme returns on horn. Low strings now answer the choir. Short bows and timpani support the final climb. | [Suite and playlist](../src/earth/music.ts) |
 | Atlas of Stars | A nocturne in three for soft piano, ringing glass and strings. The pulse shifts into two groups of three under the high melody, then returns to a waltz. | [Nocturne](../src/earth/stars.ts) |
 
-The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 6.43 MB to the full distribution.
+The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 6.67 MB to the full distribution.
 
 Open **Game menu → Music and sound settings** to try Nature, March, Recruit, Shore, Battle and Trade. **Stereo samples loaded** lists each collection after the browser finishes decoding it. If you try a sound before its recording loads, try again after the name appears. Music, ambience and effects have separate volume controls.
 
@@ -16,9 +16,26 @@ Open **Game menu → Music and sound settings** to try Nature, March, Recruit, S
 
 With **Play all**, the frontier opens with *Tides of Time*. A specific soundtrack selection always wins. The full 96-bar piece keeps its live tempo changes, six era variations, flute and harp melody, string responses and brass. These are original arrangements played with an edited stereo sample bank. No complete orchestral performance was recorded for the game.
 
-At a visible settlement or in its immediate surroundings, the harmony and percussion join the lead line. In open country the pulse drops away and the strings recede. Both arrangements use the same timed notes, so the change takes effect on the next unscheduled measure. The music starts with synthesis while the orchestra file loads. The same bar boundary governs the switch to samples. Parts outside the sampled pitch range and the remaining instruments stay synthesized.
+At a visible settlement or in its immediate surroundings, the harmony and percussion join the lead line. In open country the pulse drops away and the strings recede. Both arrangements use the same timed notes, so the change takes effect on the next eligible measure after the hold time. The music starts with synthesis while the orchestra file loads. The same bar boundary governs the switch to samples. Parts outside the sampled pitch range and the remaining instruments stay synthesized.
 
-Starting sound requires an intentional gesture. The browser requests the local banks only as needed. Each download and decode is attempted once per audio context. Missing files, bad durations, mono data, unsupported codecs and offline loads leave the existing synthesizer in use. Turning off music leaves effects and landscapes independent. A full stereo set occupies about 141 MiB of decoded PCM at 48 kHz, in addition to the synthesizer and playback nodes. Disposing the player releases its references and aborts pending requests.
+Starting sound requires an intentional gesture. The browser requests the local banks only as needed. Each download and decode is attempted once per audio context. Missing files, bad durations, mono data, unsupported codecs and offline loads leave the existing synthesizer in use. Turning off music leaves effects and landscapes independent. A full stereo set occupies about 146 MiB of decoded PCM at 48 kHz, in addition to the synthesizer and playback nodes. Disposing the player releases its references and aborts pending requests.
+
+## Music during the campaign
+
+The three scores share two sample banks. **Orchestra** carries the flute, strings, harp and brass. **Piano & percussion** adds a softly played upright, short bow strokes, kettle drums, lower and muted horns and upper strings and harp. The scheduler freezes the available banks for each measure. A late download cannot change tone midway through a phrase of short notes in that measure. Synthesized choir, celesta, glass, lute, brushes and drums keep their original character. Unavailable samples and notes outside their playable range also use synthesis.
+
+- **Quiet** keeps the melody, bass and an outline of the accompaniment over open land.
+- **Full** restores the written arrangement near inhabited places.
+- **Tension** adds low horn answers, tuned drums and string strokes drawn from the actual chord. They fall on the upbeats in *Crown*, the offbeats in *Tides* and groups of two in *Atlas*.
+- **Resolution** opens up space for ascending and descending figures on harp or piano, answered by the flute.
+
+The [arranger](../src/earth/arrangement.ts) holds each mood for at least 12 seconds of audio time. Battle and loss extend tension to 28 seconds after the last event. A 17-second release follows. Founding, trade, capture, a new era, arrival and victory request a 21-second resolution. New decisions happen only on bar lines. The first changed measure blends the outgoing and incoming accompaniments at half strength. Sustained notes finish their own releases. Changing mood leaves the tempo and melody in place. Previews never change the campaign mood.
+
+### 45-minute score simulation
+
+Run `node --test tests/audio-arrangement.test.mts`. The test passes through all six eras, alternates between town and open ground, schedules conflict every 143 seconds and a positive milestone every 189 seconds. The session starts Crown four times and each other score three times. It plays 896 measures, including 14 repeats by pitch, instrument, millisecond onset and level. The score starts 14,899 notes, with 11,996 sampled when the banks are ready, and reaches a maximum of 21 simultaneous written notes. All 110 mood changes use a blended transition bar and respect the hold time.
+
+At 15, 30 and 45 minutes the calculated music buffer footprint was 92.48, 92.48 and 93.95 MiB. This combines two stereo banks at 48 kHz with the measured lengths of cached synthesis buffers for the remaining voices. It excludes nature, actions, effect nodes, the hall, decoder overhead and the browser itself. This deterministic scheduling test cannot judge a listener's perception of repetition or audio dropouts. For a listening check, compare the same melody over open terrain and a visible city, then trigger a battle and listen through the following 45 seconds. Verify the low strings give way to a harp or piano response without a restart.
 
 ## Arranging the score
 
@@ -83,7 +100,7 @@ The five MP3s in [public/audio](../public/audio) are edited stereo banks at 44.1
 | Bank | Original credits and permissions | Processing |
 | --- | --- | --- |
 | tides | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), recorded by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Six flute, eight harp, thirteen bowed string and five horn notes. Trimmed attacks, filtered rumble, shaped levels and fades. Each slot spans five seconds. |
-| keys | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Ten soft Upright Nr1 notes, two tuned timpani hits, ten spiccato cello, viola and violin notes and two low French horn notes. Trimmed, filtered and faded to four, two, one and four seconds respectively. |
+| keys | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Ten soft Upright Nr1 notes, two tuned timpani hits, ten spiccato cello, viola and violin notes and five responses from the low and muted French horn, harp and upper strings. Trimmed, filtered and faded to four, two, one and four seconds respectively. |
 | forest | [Forest Ambience](https://opengameart.org/content/forest-ambience) by TinyWorlds, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | A 64-second bed made from the supplied 44.74-second stereo ambience. A second pass starts at 40 seconds with reversed channels and a lower pitch. |
 | shore | [Alkai Beach](https://freesound.org/people/jasinski/sounds/18363/) by jasinski, four [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) excerpts supplied by qubodup, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Three independently timed series of waves at varying speed, level and stereo location, filtered and faded over 64 seconds. |
 | foley | The selected gravel, gallop, wood, metal, stone and coin recordings listed below | Nine families of four one-second cues, built from edited transients, variations of speed, layering, filtering, panning and fades. |
@@ -102,7 +119,7 @@ The [rebuild script](audio-sources.py) contains exact source paths, SHA-256 dige
 python3 docs/audio-sources.py "$(mktemp -d)"
 ```
 
-The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, Keys 62 seconds, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
+The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, Keys 74 seconds, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
 
 ## Credits
 
