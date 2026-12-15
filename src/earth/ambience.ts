@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original environmental sound design, CC BY-SA 4.0.
-import { coordinates, distance, neighbors, riverTiles, terrain } from './geography.ts'
+import { coordinates, distance, hexAt, hexCenter, neighbors, radius, riverTiles, terrain, WIDTH } from './geography.ts'
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
 import { motionLengths } from './movementfx.ts'
 import { variation } from './instruments.ts'
@@ -12,10 +12,10 @@ export type Mix=Record<Atmosphere,number>
 
 // A snapshot, not a reference to a match. Only the player's map projection
 // participates. Neither hidden terrain nor unseen cities can announce themselves.
-export function locationMix(view:View,tile:number):Mix|undefined {
+export function locationMix(view:View,tile:number,isolated=false):Mix|undefined {
   const ground=terrain[tile]
   if(!ground || !view.explored.includes(tile)) return
-  const nearby=neighbors(tile).filter(n=>view.explored.includes(n))
+  const nearby=isolated?[]:neighbors(tile).filter(n=>view.explored.includes(n))
   const sea=ground==='ocean'||ground==='coast'
   const coast=sea ? 1 : nearby.some(n=>terrain[n]==='coast'||terrain[n]==='ocean') ? .51 : 0
   const stream=sea ? 0 : riverTiles.has(tile) ? 1 : nearby.some(n=>riverTiles.has(n)) ? .42 : 0
@@ -24,7 +24,7 @@ export function locationMix(view:View,tile:number):Mix|undefined {
   let city=0,market=0,works=0
   for(const town of view.cities) {
     const d=distance(tile,town.tile)
-    if(d>2 || !view.visible.includes(town.tile)) continue
+    if(d>(isolated?0:2) || !view.visible.includes(town.tile)) continue
     const weight=[1,.56,.21][d]*min(1,.52+.068*town.population)
     city=max(city,weight)
     if(town.buildings.includes('market')) market=max(market,weight)
@@ -51,6 +51,105 @@ export function locationMix(view:View,tile:number):Mix|undefined {
     works:industry ? (.087*city+.076*works)*(modern ? .43 : 1) : 0,
     traffic:city*(modern ? .193 : industry ? .071 : 0),
     aircraft:modern ? city*(era===5 ? .178 : .14) : 0
+  }
+}
+
+// Follow the camera continuously across the date line. Sample only the
+// nearest visible member of each habitat, then crossfade the closest pair.
+// A row of identical coast tiles should never drown out its neighbouring town.
+type Point={x:number,y:number,size:number}
+const nearDetails=new Set<Atmosphere>(['birds','gulls','crickets','market','hearth','workshop','cart','traffic','aircraft'])
+function habitat(tile:number,towns:Set<number>) {
+  const ground=terrain[tile]
+  if(towns.has(tile)) return 'town'
+  if(ground==='ocean'||ground==='coast') return 'shore'
+  if(ground==='forest'||ground==='jungle') return 'woodland'
+  if(riverTiles.has(tile)) return 'river'
+  return ground==='grass'||ground==='plains'||ground==='hills'?'country':'bare'
+}
+
+export class MapListener {
+  private view?:View
+  private visible=new Set<number>()
+  private towns=new Set<number>()
+  private selected?:number
+  private camera?:Point
+  private anchor?:number
+  private changed=false
+  private result?:Mix
+
+  get active() { return !!this.view }
+  get pinned() { return this.anchor }
+  get canPin() { return this.selected!==undefined && this.visible.has(this.selected) }
+
+  setLocation(view?:View,tile?:number) {
+    if(!view) this.camera=this.anchor=undefined
+    if(view!==this.view) {
+      this.view=view
+      this.visible=new Set(view?.visible)
+      this.towns=new Set(view?.cities.map(c=>c.tile).filter(t=>this.visible.has(t)))
+      this.changed=true
+    }
+    if(this.selected!==tile) this.changed=true
+    this.selected=tile
+  }
+  pin(on:boolean) {
+    if(on && !this.canPin) return
+    this.anchor=on?this.selected:undefined
+    this.changed=true
+  }
+  setCamera(x:number,y:number,size:number) {
+    if(!Number.isFinite(x+y+size)||size<=0) return
+    this.camera={x,y,size}
+    // During a fling the sound scheduler reads the latest pose once per
+    // audio tick. Intermediate pointer locations allocate no audio nodes.
+    this.changed=true
+  }
+  mix() {
+    if(this.changed) {
+      this.result=this.blend()
+      this.changed=false
+    }
+    return this.result
+  }
+  private blend():Mix|undefined {
+    const view=this.view
+    if(!view) return
+    if(this.anchor!==undefined && !this.visible.has(this.anchor)) return
+    const focus=this.anchor??(!this.camera?this.selected:undefined)
+    const point=focus===undefined?this.camera:hexCenter(focus)
+    if(!point) return
+    const zoom=min(1,max(0,((this.camera?.size??180)-30)/150))
+    const reach=2.3-.85*zoom
+    const center=hexAt(point.x,point.y)
+    const choices=new Map<string,{tile:number,weight:number}>()
+    for(const tile of this.anchor===undefined?radius(center,2):[this.anchor]) {
+      if(!this.visible.has(tile)) continue
+      const p=hexCenter(tile)
+      const dx=Math.abs(p.x-point.x)%WIDTH
+      const d=Math.hypot(min(dx,WIDTH-dx),.87*(p.y-point.y))
+      if(d>=reach) continue
+      const id=habitat(tile,this.towns)
+      const weight=(1-d/reach)**2
+      if(weight>(choices.get(id)?.weight??0)) choices.set(id,{tile,weight})
+    }
+    const pair=[...choices.values()].sort((a,b)=>b.weight-a.weight).slice(0,2)
+    if(!pair.length) return
+    const sum=pair.reduce((acc,c)=>acc+c.weight,0)
+    const strength=min(1,sum/.34)
+    let out:Mix|undefined
+    for(const {tile,weight} of pair) {
+      const source=locationMix(view,tile,true)
+      if(!source) continue
+      const gain=strength*weight/sum
+      for(const key of Object.keys(source) as Atmosphere[]) {
+        const detail=nearDetails.has(key)?.21+.79*zoom:1
+        source[key]*=gain*detail
+        if(out) out[key]+=source[key]
+      }
+      out??=source
+    }
+    return out
   }
 }
 

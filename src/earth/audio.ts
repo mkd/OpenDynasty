@@ -4,7 +4,7 @@ import { hz, record, sampleKey, sampleRate, variation, type Voice } from './inst
 import { bars, scoreBar, currentTrack, soundtracks, type Note, type Soundtrack } from './music.ts'
 import { keyboardNote, orchestralNote } from './samples.ts'
 import { campaignBar, CampaignScore } from './arrangement.ts'
-import { FieldPlayer, locationMix, type Mix } from './ambience.ts'
+import { FieldPlayer, MapListener } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import type { Unit, View } from './types.ts'
 
@@ -307,7 +307,7 @@ export class Soundscape {
   private musicVolume = .75
   private effectsVolume = .8
   private ambienceVolume = .62
-  private location?: Mix
+  readonly listener = new MapListener()
   private combatUntil = 0
   private researchUntil = 0
   private lastCue = new Map<Cue, number>()
@@ -398,7 +398,7 @@ export class Soundscape {
   setLocation(view?: View, tile?: number) {
     if (view) this.setEra(view.self.era)
     else this.arrangement = new CampaignScore()
-    this.location = view && tile !== undefined ? locationMix(view, tile) : undefined
+    this.listener.setLocation(view,tile)
   }
 
   setEra(era: number) {
@@ -448,8 +448,9 @@ export class Soundscape {
   private schedule = () => {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return
-    if (this.ambienceVolume) band.field.schedule(this.location)
-    if (this.effectsVolume && this.location) void band.field.banks.request('foley')
+    const location=this.listener.mix()
+    if (this.ambienceVolume) band.field.schedule(location)
+    if (this.effectsVolume && this.listener.active) void band.field.banks.request('foley')
     if (!this.musicVolume) return
     const now = band.ctx.currentTime
     // Keep a short lookahead. On stalls, shift the rest of the bar as a unit
@@ -463,7 +464,7 @@ export class Soundscape {
         if(this.barStart>=now+.65) return
         this.orchestra=banks.get('tides')
         this.keys=banks.get('keys')
-        const settled=!this.location || this.location.market>.02
+        const settled=!this.listener.active || (location?.market??0)>.02
         const change=this.arrangement.measure(Math.max(now,this.barStart),settled)
         this.pending=campaignBar(this.bar,this.era,this.soundtrack,change)
       }

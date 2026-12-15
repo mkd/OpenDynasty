@@ -17,6 +17,7 @@ import { roster } from './roster.ts'
 import { eventHighlights, freshEvents } from './events.ts'
 import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
+import { listeningControls, playingLabel, updateListener } from './sound-panel.ts'
 import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { frontierSites } from './frontier.ts'
@@ -224,7 +225,8 @@ function parseInvite(value:string) {
 function showPlaying() {
   const box=document.getElementById('playing-track')
   if(!box) return
-  const label=!enabled?'Audio muted':prefs.music?'Now playing · '+score.nowPlaying():'Music volume is zero'
+  const label=playingLabel(score,enabled,prefs.music)
+  updateListener(dialog,score)
   if(box.textContent!==label) box.textContent=label
   const ready=score.readySamples()
   const banks=el('ready-samples')
@@ -241,6 +243,7 @@ function soundPanel() {
     <small id="playing-track"></small>
     <label>Music<input id="music" type="range" min="0" max="100" value="${Math.round(prefs.music*100)}"></label>
     <label>Ambient sounds<input id="ambience" type="range" min="0" max="100" value="${Math.round(prefs.ambience*100)}"></label>
+    ${listeningControls()}
     <label>Sound effects<input id="effects" type="range" min="0" max="100" value="${Math.round(prefs.effects*100)}"></label>
     <div class="kicker">Preview sounds</div>
     <div class="row sound-tests"><button data-preview="nature">${icon('wood')} Nature</button>
@@ -250,7 +253,7 @@ function soundPanel() {
       <button data-preview="battle">${icon('treaty')} Battle</button>
       <button data-preview="trade">${icon('coin')} Trade</button></div>
     <small id="ready-samples" hidden></small>
-    <small>Select a hex to hear its surroundings. Towns and music change with the era. Sound settings are saved on this device.</small>`)
+    <small>Towns and music change with the era. Sound settings are saved on this device.</small>`)
   showPlaying()
 }
 function manageCity(id:number) {
@@ -324,6 +327,7 @@ function renderLobby() {
 }
 function clearWorld() {
   cursor.stop()
+  score.setLocation()
   tray.reset()
   closeCity()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
@@ -342,7 +346,6 @@ async function home(keepInvite=false) {
     history.replaceState(null,'',location.pathname)
   }
   score.setFrontier(false)
-  score.setLocation()
   score.setEra(0)
   rooms=[]
   mode='solo';bots=3;frontier=false;clockMinutes=0
@@ -478,6 +481,7 @@ function receive(next:Room,cmd?:Command) {
     el('earth').setAttribute('aria-label',mapName(v.mapSeed,!!v.frontier)+' map, drag to pan, click a highlighted hex to move')
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
       (tile,label)=>void run(()=>onTile(tile,label)),el('survey'),action=>void run(()=>quickOrder(action)))
+    map.onCamera=(x,y,size)=>score.listener.setCamera(x,y,size)
   }
   const u=unitsOf(v).find(x=>x.id===s.unit)
   if(changed) {
@@ -676,6 +680,8 @@ async function control(key:string) {
       return
     }
     case 'mix':return soundPanel()
+    case 'pin-sound':score.listener.pin(true);return showPlaying()
+    case 'follow-sound':score.listener.pin(false);return showPlaying()
     case 'toggle':sound(!enabled);return soundPanel()
     case 'create':return create()
     case 'start':return enter(await api.start(room!))

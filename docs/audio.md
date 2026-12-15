@@ -56,7 +56,9 @@ For example, Tides changes as follows.
 
 ## Listening to the map
 
-The selected hex sets the listening position. Call `setLocation(view, tile)` after a selection or game update, and `setLocation()` when leaving the map. This also updates the score's era. The [environment mixer](../src/earth/ambience.ts) checks explored terrain and visible cities up to two hexes away. Unexplored terrain and hidden settlements add no sound.
+**Follow map** listens around the center of the camera. Pan from a shore to a settlement, then zoom in. Nearby workshop sounds, voices and wildlife come forward. Choose a visible coastal hex, open **Music and sound** and choose **Pin selected hex**. The sound stays at that hex even if you pan inland or select a different unit. Choose **Follow map** to release it. A pin goes silent under fog and clears when leaving the world.
+
+The [environment mixer](../src/earth/ambience.ts) blends the two nearest distinct visible habitats within two rings of the camera, using the wrapped horizontal distance. It scales detail by zoom and city population. Unseen cities contribute nothing. A fast drag uses only the last position on each audio tick. Gain adjustments use a 260 ms time constant, so a change of focus has a soft onset and tail. The camera calls `listener.setCamera(x,y,size)` on a dirty frame. `setLocation(view,tile)` updates the visible area, selection and era. `setLocation()` clears them.
 
 | Setting | What to listen for |
 | --- | --- |

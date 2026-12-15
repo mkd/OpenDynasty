@@ -67,3 +67,87 @@ test('environment and battle recordings have finite levels, silent endpoints and
   assert.deepEqual(fieldRecording('birds',2),fieldRecording('birds',2))
   assert.notDeepEqual(fieldRecording('birds',2),fieldRecording('birds',3))
 })
+
+test('shore and town blend across the seam, a pinned shore survives panning and hides in fog', async ()=>{
+  const {MapListener}=await import('../src/earth/ambience.ts')
+  const {WIDTH,hexCenter}=await import('../src/earth/grid.ts')
+  const shore=100*WIDTH
+  const town=shore+WIDTH-1
+  const view=site(shore)
+  view.visible=view.explored=[shore,town]
+  view.cities=[{tile:town,population:5,buildings:[]} as View['cities'][number]]
+  const listener=new MapListener()
+  listener.setLocation(view,shore)
+  const {x,y}=hexCenter(shore)
+  listener.setCamera(x,y,180)
+  const a=listener.mix()!
+  assert.ok(a.surf>0)
+  listener.setCamera(0,y,180)
+  const b=listener.mix()!
+  assert.ok(b.market>a.market && b.surf>0)
+  listener.pin(true)
+  listener.setCamera(WIDTH-.5,y,180)
+  listener.setLocation(view,town)
+  const c=listener.mix()!
+  assert.equal(listener.pinned,shore)
+  assert.equal(c.market,0)
+  assert.ok(c.surf>0)
+  listener.pin(false)
+  const d=listener.mix()!
+  assert.ok(d.market>b.market)
+  listener.setCamera(WIDTH-.5,y,28)
+  assert.ok(listener.mix()!.market<d.market)
+  listener.setLocation({...view,visible:[shore]},town)
+  assert.equal(listener.canPin,false)
+  assert.equal(listener.mix()?.market??0,0)
+  listener.setLocation(view,shore)
+  listener.pin(true)
+  listener.setLocation({...view,visible:[town]},town)
+  assert.equal(listener.mix(),undefined)
+  listener.setLocation()
+  assert.equal(listener.pinned,undefined)
+  assert.equal(listener.mix(),undefined)
+})
+
+test('camera attenuation favours larger cities and mixing stays bounded while panning',async ()=>{
+  const {MapListener}=await import('../src/earth/ambience.ts')
+  const {hexCenter}=await import('../src/earth/grid.ts')
+  const tile=terrain.indexOf('grass'),view=site(tile,2,['market'])
+  const {x,y}=hexCenter(tile)
+  const listener=new MapListener()
+  listener.setLocation(view,tile)
+  listener.setCamera(x,y,200)
+  const market=listener.mix()!.market
+  listener.setLocation({...view,cities:[{...view.cities[0],population:1}]},tile)
+  assert.ok(market>listener.mix()!.market)
+  for(let n=0;n<200;n++) {
+    listener.setCamera(x+(n%10)*.18,y-.1,30+(n%200))
+    const mix=listener.mix()
+    if(mix) assert.ok(Object.values(mix).every(v=>v>=0 && v<=.25))
+  }
+})
+
+test('rapid map changes glide from current gains and never force-stop an active source',async()=>{
+  const {FieldPlayer}=await import('../src/earth/ambience.ts')
+  const node={connect:(to:object)=>to},ramps:number[]=[]
+  let now=0
+  const ctx={
+    get currentTime(){return now},
+    createGain:()=>({...node,gain:{value:0,setTargetAtTime(gain:number,at:number,tau:number){
+      assert.equal(at,now)
+      assert.ok(tau>=.2&&tau<1)
+      ramps.push(gain)
+    }}})
+  }
+  const player=new FieldPlayer(ctx as unknown as AudioContext,node as unknown as AudioNode)
+  let starts=0
+  player.play=()=>{starts++;return 60}
+  const tile=terrain.indexOf('ocean')
+  const mix=locationMix(site(tile),tile)!
+  for(let i=0;i<60;i++) {
+    now=i*.12
+    player.schedule(i%2?undefined:mix)
+  }
+  assert.ok(ramps.includes(0) && ramps.includes(mix.surf) && ramps.length>=120)
+  assert.ok(starts>=1 && starts<6)
+})
