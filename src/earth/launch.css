@@ -1,0 +1,156 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Leave the setting visible, with controls on an independent reading surface. */
+body:not(.playing) header {
+  background:#081d25; border-color:#c5b07a61;
+  padding-inline:clamp(16px,3vw,60px)
+}
+body:not(.playing) .brand {color:#f4d497; letter-spacing:-.03em}
+body:not(.playing) header nav .plain {border:1px solid #d5dad01f}
+#lobby {
+  position:relative; isolation:isolate;
+  grid-template-columns:minmax(0,1fr) clamp(440px,40vw,660px);
+  padding:clamp(15px,3.8vh,64px) clamp(16px,3vw,60px);
+  background:linear-gradient(170deg,#174654,#092432 62%,#091e26)
+}
+#landscape {
+  inset:0; position:absolute; z-index:-1;
+  background-position:35% 50%;background-size:cover;pointer-events:none
+}
+#landscape::after {
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent 33%,#071d23aa 74%,#081923cc),
+    linear-gradient(0deg,#031620fb 1%,#051923a1 36%,#0715230d 72%),
+    radial-gradient(ellipse at 2% 74%,#03141edb,transparent 58%)
+}
+#world {
+  justify-content:flex-start;align-items:flex-start;gap:0;max-height:850px;align-self:center;
+  height:100%;padding:clamp(8px,2vh,38px) clamp(12px,1vw,28px) 0
+}
+#world .orb {
+  width:min(15vw,24vh,240px);flex:none;
+  box-shadow:0 12px 40px #0414189c,0 0 0 2px #c4be8b82,0 0 0 6px #05171e66,0 0 0 7px #f4cd8799
+}
+#world .orb::before {border:1px solid #fff4bc9e;outline:0}
+#homeland {margin-top:auto;text-align:left;overflow-wrap:anywhere;max-width:100%;text-shadow:0 2px 6px #000b}
+#homeland h1 {
+  margin:7px 0 11px;font-size:clamp(44px,min(6vw,10vh),108px);line-height:1;
+  color:#fff8e6;letter-spacing:-.045em;text-wrap:balance
+}
+#homeland .kicker {letter-spacing:.22em;color:#ffdea4;font-weight:660}
+#homeland .origin {justify-content:flex-start;font-size:clamp(15px,1.35vw,22px);color:#fff7e2}
+#homeland .origin .icon {width:1em;height:1em;color:var(--gold)}
+.nation-gift {
+  display:flex;align-items:center;gap:6px 9px;margin:17px 0 0;flex-wrap:wrap;
+  font-size:clamp(15px,1.1vw,18px);color:#fff3dc
+}
+.nation-gift .icon {color:var(--gold)}
+.nation-gift b {color:#ffdc95}
+#gallery {
+  display:flex;align-items:center;gap:9px;padding-top:18px;border-top:1px solid #c7d7c14d;
+  margin-top:clamp(20px,5vh,60px);text-align:center
+}
+#gallery span {width:13em;line-height:1.6}
+#gallery small {font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#gallery button {border-radius:50%;padding:8px;display:grid;place-items:center}
+#gallery button:first-child svg {transform:rotate(180deg)}
+#gallery button:hover {color:var(--gold)}
+#setup {
+  border-radius:14px;box-shadow:0 16px 76px #03191eb0,inset 0 0 0 4px #07181b30;
+  border-color:#e1c28769;background:linear-gradient(151deg,#133741fa,#091e28fc 74%);
+  grid-template-rows:auto minmax(128px,1fr) auto;overflow:auto;scrollbar-width:thin
+}
+#setup .modes {border:0;gap:5px}
+#setup .modes button {font-weight:550;border-radius:4px;border:1px solid transparent}
+#setup .modes [aria-pressed=true] {
+  background:#f6cb8314;color:#ffdb9a;border-color:#deb57757
+}
+#setup .modes button:enabled:hover {background:#fff1}
+#setup h2 {font-size:clamp(23px,1.85vw,33px);letter-spacing:-.02em}
+#setup .find-nation input {background-color:#071d27ab}
+#setup #roster {scroll-padding:5px 0}
+#roster .flag {
+  background:#102f3799;border-color:#dbe4c61c;
+  position:relative;line-height:1.15;border-radius:8px
+}
+#roster .flag:enabled:hover,#roster .flag:focus-visible {border-color:#b9daca73;background:#26434a}
+#roster .flag[aria-pressed=true] {
+  background:linear-gradient(100deg,#504737,#393930);
+  border-color:#efc277;box-shadow:inset 3px 0 #efc277
+}
+#roster .flag[aria-pressed=true] b {color:#ffdf9a}
+#roster .flag[aria-pressed=true] small {color:#fff4d8}
+#roster .flag i {background:color-mix(in srgb,var(--flag) 19%,#071f27)}
+#roster .flag b {font-weight:500;letter-spacing:-.012em}
+#roster.grid {align-items:stretch}
+#settings {background:#081f27c4}
+#settings .row {flex-wrap:wrap}
+#settings .row>button {min-width:100px}
+#settings .pace {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#settings #clock-minutes {max-width:100%}
+#settings [data-do=create] {font:600 16px/1.26 system-ui,sans-serif;gap:10px}
+#selected-nation {padding-left:12px;border-left:1px solid #43361c5e;font-weight:480}
+#settings .gold .icon {width:20px}
+#settings .map-picker [aria-pressed=true] {border-color:#ffdc9491}
+#roster .choice {border-radius:8px;padding:15px 16px;gap:7px;overflow-wrap:anywhere}
+#roster .choice b {font:20px var(--serif);color:var(--gold)}
+#roster .choice:hover {background:#96c1ca13}
+#roster .choice small {color:var(--dim)}
+#settings .gold:hover {box-shadow:0 2px 19px #e7bd6329}
+@media(min-width:761px) and (max-width:999px) {
+  #lobby {padding:16px;gap:12px;grid-template-columns:minmax(0,1fr) 420px}
+  .nation-gift span {display:none}
+  #gallery {font-size:13px}
+}
+@media(max-height:680px) and (min-width:761px){
+  #gallery {margin-top:16px;padding-top:12px}
+  .nation-gift {margin-top:10px}
+  #world .orb {width:min(16vw,20vh)}
+  #homeland h1 {font-size:clamp(34px,4.7vw,68px)}
+}
+@media(max-width:760px) {
+  #lobby {grid-template-columns:minmax(0,1fr);padding:10px;gap:9px}
+  #world {align-items:center;justify-content:flex-start;gap:19px;padding:8px;height:auto}
+  #world .orb {width:clamp(65px,11vh,106px)}
+  #homeland {margin:0;flex:1}
+  #homeland h1 {margin:4px 0;font-size:clamp(23px,7vw,41px)}
+  #homeland .kicker {font-size:10px;letter-spacing:.13em}
+  #homeland .origin {font-size:13px}
+  #homeland .origin .icon {width:13px;height:13px}
+  #gallery,.nation-gift span {display:none}
+  .nation-gift {margin-top:4px;gap:6px;font-size:13px}
+  #landscape::after {background:linear-gradient(90deg,#0317238a,#031620da 35%,#05192352)}
+  #settings [data-do=create] {font-size:15px}
+  #setup .modes button {font-size:13px;padding:8px 2px}
+  #setup .modes button:last-child {flex:1.4}
+}
+@media(max-height:520px) and (orientation:landscape) {
+  #lobby {grid-template-columns:minmax(0,1fr) minmax(330px,55%);padding:6px 12px;gap:8px}
+  #world {gap:0;padding:4px;justify-content:center;align-items:center}
+  #homeland {margin-top:13px;flex:0;text-align:center}
+  #homeland h1 {font-size:26px;margin:5px 0}
+  #homeland .origin,.nation-gift {justify-content:center;font-size:12px}
+  .nation-gift {margin-top:6px}
+  #gallery,.nation-gift span {display:none}
+  #setup .modes button {padding:3px}
+  #setup {grid-template-rows:auto minmax(122px,1fr) auto}
+}
+@media(max-width:610px) and (max-height:580px) {
+  #lobby {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  #world {display:none}
+}
+@media(max-width:395px) {
+  #settings [data-do=create] {font-size:14px;gap:5px}
+  #selected-nation {padding-left:6px;max-width:44%}
+}
+html[data-contrast] #landscape::after {background:#061a21c5}
+html[data-contrast] #setup {background:#051820}
+html[data-scale] #settings .row>button {flex-basis:100%}
+html[data-scale] #settings [data-do=create] {flex-wrap:wrap}
+html[data-scale] .choose-heading,.choose-heading:has(input:focus-visible) {flex-wrap:wrap}
+html[data-scale] .find-nation {width:100%;max-width:none}
+html[data-scale] #gallery {display:none}
+html[data-scale] #homeland {font-size:calc(14px * var(--read-scale))}
+html[data-scale] #homeland :is(.origin,.kicker,.nation-gift) {font-size:inherit}
+html[data-scale] .nation-gift span {display:none}
+html[data-scale] #world {overflow:auto}
+html[data-scale] #settings .map-picker button {flex-basis:120px}

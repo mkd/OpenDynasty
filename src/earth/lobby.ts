@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './fullscreen.ts'
+import { ageLabel } from './ages.ts'
+import { mediaPath } from './media.ts'
 import { displayDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
 import { civs } from './content.ts'
@@ -16,12 +18,50 @@ const modes={solo:'Solo',host:'Host',join:'Join',resume:'My games'}
 
 export const mapName=(seed?:number,frontier=false)=>term(frontier?'Living Frontiers':seed?'New World':'Earth')
 
+// The opt-in gallery shows what later ages can look like. It never writes
+// map choices or eagerly fetches a whole album on the launch screen.
+let page=3
+function gallery() {
+  const box=byId('gallery'),scene=byId('landscape')
+  if(!box||!scene)return
+  box.innerHTML=`<button data-step="-1" aria-label="${tr('Previous illustration','Ilustración anterior')}">${icon('next')}</button>
+    <span aria-live="polite"></span>
+    <button data-step="1" aria-label="${tr('Next illustration','Ilustración siguiente')}">${icon('next')}</button>`
+  function update(){
+    scene.style.backgroundImage='url("'+mediaPath('panoramas/age-'+page+'.webp')+'")'
+    box.querySelector('span')!.innerHTML='<small>'+tr('Art gallery','Galería')+' · '+(page+1)+' / 8</small>'+ageLabel(page)
+  }
+  box.onclick=event=>{
+    const button=(event.target as Element).closest<HTMLButtonElement>('[data-step]')
+    if(!button)return
+    event.stopPropagation()
+    page=(page+Number(button.dataset.step)+8)%8
+    update()
+  }
+  update()
+}
+
+const giftIcon={food:'grain',gold:'coin',faith:'sun',production:'wood',science:'lore'} as const
+function trait(gift:keyof typeof giftIcon){
+  return {
+    food:tr('Grow your cities faster.','Acelera el crecimiento de tus ciudades.'),
+    science:tr('Reach discoveries sooner.','Adelanta tus descubrimientos.'),
+    production:tr('Finish buildings and train units sooner.','Termina edificios y forma unidades antes.'),
+    gold:tr('Fund construction and improvements to your units.','Financia la construcción y la mejora de tus unidades.'),
+    faith:tr('Establish a religion earlier.','Funda una religión antes.')
+  }[gift]
+}
+
 export function describe(id:string,seed?:number,joining=false,frontier=false) {
   const c=civs[id]
   const location=seed?tr('Seed ','Semilla ')+seed:joining?tr('Host chooses the map','El anfitrión elige el mapa'):term(c.region)
   const label=joining&&!seed?tr('Multiplayer','Multijugador'):mapName(seed,frontier)
   byId('homeland').innerHTML=`<div class="kicker">${label} &nbsp; / &nbsp; ${displayDate(1)}</div><h1>${term(c.name)}</h1>
-   <div class="origin">${location} <span>·</span> +1${tr(' ',' de ')}${term(c.gift)} ${tr('per city','por ciudad')}</div>`
+   <div class="origin">${location} <span>·</span> ${icon('city')} ${c.cities[0]}</div>
+   <div class="nation-gift">${icon(giftIcon[c.gift])}<b>+1${tr(' ',' de ')}${term(c.gift)} ${tr('per city','por ciudad')}</b>
+     <span>${trait(c.gift)}</span></div>`
+  const selected=byId('selected-nation')
+  if(selected) selected.textContent=term(c.name)
 }
 
 function mapPicker(mode:Mode,frontier:boolean,seed?:number) {
@@ -76,10 +116,11 @@ function botSetup(mode:Mode,bots:number,level:Difficulty,frontier:boolean) {
 }
 
 export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite:string,managed:boolean,taken:string[],seed?:number,level:Difficulty='normal',frontier=false,minutes=0) {
+  gallery()
   byId('setup-heading').innerHTML=`<nav class="modes">${(Object.keys(modes) as Mode[]).map(k=>
     `<button data-mode="${k}" aria-pressed="${mode===k}">${term(modes[k])}${k==='resume'&&rooms.length?' ('+rooms.length+')':''}</button>`).join('')}</nav>
     ${mode==='resume'?'<h2>'+tr('Your worlds','Tus mundos')+'</h2>':`<div class="choose-heading"><h2>${tr('Choose a civilization','Elige una civilización')}</h2>
-      <label class="find-nation">${icon('search')}<input type="search" id="find-nation" placeholder="${tr('Search','Buscar')}" aria-label="${tr('Find a civilization','Buscar civilización')}" autocomplete="off"></label></div>`}`
+      <label class="find-nation" title="${tr('Search by name, city or bonus','Buscar por nombre, ciudad o bonificación')}">${icon('search')}<input type="search" id="find-nation" placeholder="${tr('Search','Buscar')}" aria-label="${tr('Find a civilization','Buscar civilización')}" autocomplete="off"></label></div>`}`
   if(mode==='resume') byId('homeland').innerHTML=tr('<div class="kicker">Campaigns</div><h1>Your worlds</h1><div class="origin">Every order saves automatically</div>','<div class="kicker">Campañas</div><h1>Tus mundos</h1><div class="origin">Cada orden se guarda automáticamente</div>')
   else describe(id,seed,mode==='join',frontier)
   const roster=byId('roster')
@@ -90,7 +131,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
       '<p>'+tr('No saved worlds in this session. Sign in to resume on another device.',
         'No hay mundos guardados en esta sesión. Inicia sesión para continuar en otro dispositivo.')+'</p>'
   } else {
-    roster.innerHTML=Object.entries(civs).map(([key,c])=>`<button class="flag" style="--flag:${c.color}" data-civ="${key}" ${taken.includes(key)?'disabled':''} aria-pressed="${key===id}">
+    roster.innerHTML=Object.entries(civs).map(([key,c])=>`<button class="flag" style="--flag:${c.color}" data-civ="${key}" title="${term(c.region)} · ${c.cities[0]} · ${trait(c.gift)}" ${taken.includes(key)?'disabled':''} aria-pressed="${key===id}">
       <i>${glyph(key)}</i><span><b>${term(c.name)}</b><small>${taken.includes(key)?tr('Already chosen','Ya elegida'):(c.modern?term(c.modern)+' · ':'')+tr('+1 ','+1 de ')+term(c.gift)}</small></span></button>`).join('')+
       '<small id="no-match" hidden>'+tr('No matches. Try a nation, place or bonus.','Sin resultados. Prueba con un país, lugar o bonificación.')+'</small>'
   }
@@ -104,9 +145,12 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
       mapPicker(mode,frontier,seed)+botSetup(mode,frontier?1:bots,level,frontier))+
     (mode==='host'?`<label class="pace">${tr('Turn clock','Reloj de turnos')}<select id="clock-minutes">${[0,5,60,1440].map((n,i)=>
       `<option value="${n}" ${n===minutes?'selected':''}>${n?[null,'5 min','1 h','24 h'][i]+' + '+(n===5?1:5)+tr(' min grace',' min de margen'):tr('Unlimited','Sin límite')}</option>`).join('')}</select></label>`:'')+
-    `<button data-do="create" class="gold">${term(mode==='solo'?'Begin civilization':mode==='host'?'Create multiplayer room':'Join world')} ${icon('next')}</button>`
+    `<button data-do="create" class="gold" aria-describedby="selected-nation">
+      ${term(mode==='solo'?'Begin civilization':mode==='host'?'Create multiplayer room':'Join world')}
+      <span id="selected-nation" aria-hidden="true">${term(civs[id].name)}</span>${icon('next')}</button>`
 }
 export function waiting(room:Room,user:string) {
+  gallery()
   const current=room.players.find(p=>p.user===user)
   if(current) describe(current.civ,room.mapSeed)
   const isHost=user===room.host

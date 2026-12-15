@@ -3,7 +3,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden}
-body:before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 29% 42%,#2666775e,transparent 58%),linear-gradient(115deg,#05151ee6,#0b2132be 47%,#06131cfa 78%),url('/concepts/living-antiquity.png') center / cover}
+body:before{content:'';position:fixed;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 29% 42%,#2666775e,transparent 58%),linear-gradient(115deg,#05151ee6,#0b2132be 47%,#06131cfa 78%)}
 h1,h2,h3,p{margin:0}
 h1,h2,h3,.brand{font-family:var(--serif);font-weight:normal;line-height:1.13}
 h1{font-size:clamp(42px,5vw,81px);letter-spacing:-.05em}

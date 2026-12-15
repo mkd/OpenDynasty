@@ -9,6 +9,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/earth/earth.css">
   <link rel="stylesheet" href="./src/earth/command.css">
+  <link rel="stylesheet" href="./src/earth/launch.css">
 </head>
 <body>
   <header>
@@ -38,9 +39,11 @@
     </nav>
   </header>
   <main id="lobby">
+    <div id="landscape" aria-hidden="true"></div>
     <section id="world">
       <div class="orb"><canvas id="planet" width="720" height="720" aria-label="Earth centered on your starting location"></canvas></div>
-      <div id="homeland"></div>
+      <div id="homeland" aria-live="polite" aria-atomic="true"></div>
+      <div id="gallery"></div>
     </section>
     <section id="setup">
       <div id="setup-heading"></div>
