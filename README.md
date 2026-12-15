@@ -2,7 +2,7 @@
 
 An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
-## 1.0 release candidate
+## 1.0 Final
 
 This build includes the 0.10 campaign changes. Start a **new world** to try them. Existing rooms and saves keep their original rules, starting sites and research requirements. Read the [release notes and playtest guide](docs/release-1.0.md) for a five-turn opening and the remaining checks.
 

@@ -1,6 +1,10 @@
-# OpenDynasty 1.0 RC 1
+# OpenDynasty 1.0 Final
 
-This release candidate combines the 0.10 campaign work with the 1.0 accessibility, multiplayer and release work. It includes both generations of campaign rules. Start a **new world** to try all the additions. Existing rooms and named saves retain their original rules, starting sites and research requirements. Refresh open browser tabs after a server upgrade.
+This release combines the 0.10 campaign work with the 1.0 accessibility, multiplayer and release work. It includes both generations of campaign rules. Start a **new world** to try all the additions. Existing rooms and named saves retain their original rules, starting sites and research requirements. Refresh open browser tabs after a server upgrade.
+
+## Changes since RC 1
+
+The governor and production panel now date a winning colony to the final harvest. A match ends before the calendar advances. Setup waits for both the player identity and the list of worlds before accepting a civilization choice. Existing worlds, preview storage and multiplayer orders retain their formats.
 
 ## Play the opening
 
@@ -49,11 +53,11 @@ Orbital flight requires Modern physics plus either Global transport or Constitut
 
 An expired multiplayer clock resolves at most one round on the next authenticated room request after grace. Orders without instructions wait. Previously assigned routes and automation continue. An unattended server does not run a background turn scheduler.
 
-## What to check before a public release
+## Validation and known limitations
 
 - In the [opening trials](opening-trials.md), the scripted player won 24 of 144 games from the first position and 126 of 144 from the second in the original validation comparison. After matching coastal districts more closely and removing a seat-dependent belief choice, the counts were 70 and 67. Each count covers a separate set of games against a rival. All 288 final validation games reached Mars. None included a war.
 - In [30 deliberate disputes](conflict-trials.md), Hard rivals declared war in four of ten games. All 60 replays matched their original outcomes. The tests cover diplomacy and trade continuity. Battle balance needs further playtesting.
 - Invite new players to try the opening without coaching. Compare voluntary replay, trade clarity and time to the first meaningful decision. The trials measure bot behavior. Only human testers can assess enjoyment.
-- High-density rendering uses the existing illustrated sheets and new vector detail. A 1920 × 1080 layout check does not establish native resolution for every illustrated asset. Cold zoom transitions can still stall. Test a lower-memory phone and sustained audio on headphones before promoting this candidate.
+- High-density rendering uses the existing illustrated sheets and new vector detail. A 1920 × 1080 layout check does not establish native resolution for every illustrated asset. Cold zoom transitions can still stall. Test a lower-memory phone and sustained audio on headphones before a public rollout.
 - Spanish covers the main play loop and common reports. Some advanced explanations, account screens and help remain in English. Legacy reports keep their original text.
 - The managed-host restore test uses a local D1-compatible SQLite adapter. The live provider backup, live server upgrade and production rollback are separate operations.
