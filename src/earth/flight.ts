@@ -121,8 +121,19 @@ function assembly(accent:string) {
   return svg(`${gradients('film')}<rect width="1280" height="720" fill="#051427"/>${stars()}
     <circle cx="568" cy="1548" r="1166" fill="none" stroke="#3078ba" opacity=".15" stroke-width="46"/>
     <circle cx="568" cy="1548" r="1166" fill="url(#filmglacier)" stroke="#a8e7ff" stroke-width="8"/>
-    <g transform="rotate(-7 590 550)" fill="none" stroke-linecap="round">
-      ${copies(44,i=>`<path d="M${i*169%1173} ${656-i*47%149}q${33+i%12} -9 ${78+i*17%160} 5" stroke="#c6edf5" stroke-width="${i%7+1}" opacity=".21"/>`)}
+    <defs><clipPath id="filmlimb"><circle cx="568" cy="1548" r="1159"/></clipPath></defs>
+    <g clip-path="url(#filmlimb)">
+      <g fill="#417e84" opacity=".66">
+        <path d="M-20 440L204 513L294 525L333 573L411 626L381 682L333 656L299 681L308 746H-30Z"/>
+        <path d="M820 724L862 655L910 621L970 642L1060 537L1300 584V724Z"/>
+      </g>
+      <g fill="none" stroke="#dcfeff" stroke-linecap="round">
+        ${copies(12,i=>`<path opacity=".${14+i%5}" stroke-width="${i%7+1}" d="M-24 ${634+i*6}Q493 ${210+i*13} 1320 ${744+i*6}"/>`)}
+        ${copies(99,i=>`<path opacity=".${20+i%14}" stroke-width="${i%5+1}" d="M${i*113%1125} ${501+i*31%180}q${16+i%11} -5 ${31+i*7%83} 1"/>`)}
+      </g>
+      <g transform="rotate(-7 590 550)" fill="none" stroke-linecap="round">
+        ${copies(44,i=>`<path d="M${i*169%1173} ${656-i*47%149}q${33+i%12} -9 ${78+i*17%160} 5" stroke="#c6edf5" stroke-width="${i%7+1}" opacity=".21"/>`)}
+      </g>
     </g>
     <circle cx="910" cy="434" r="166" fill="url(#filmstar)"/>
     <g transform="translate(640 309) rotate(-17) scale(1.64)">${station('film',projects,accent)}</g>`)
@@ -137,7 +148,7 @@ function descent(accent:string) {
     <g fill="#4a2026" opacity=".76">
       ${copies(36,i=>`<path transform="translate(${(i*619)%1280} ${(i*59)%161+518}) scale(${(.32+i%8*.14).toFixed(2)})" d="M-23 0L-3-7L5-6L12 0Z"/>`)}
     </g>
-    <ellipse cx="671" cy="588" rx="155" ry="12" fill="#45282b"/>
+    <ellipse class="od-shadow" cx="671" cy="588" rx="155" ry="12" fill="#45282b"/>
     <g class="od-descend">
       <g class="od-brake">
         <path d="M600 494L614 630L626 494Z M654 494L666 630L680 494Z" fill="url(#filmjet)"/>

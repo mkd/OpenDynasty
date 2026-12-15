@@ -25,6 +25,7 @@
 @keyframes od-habitat { from { transform:translateY(130px) } to { transform:none } }
 @keyframes od-dock { from { transform:translateX(280px) } to { transform:none } }
 @keyframes od-touchdown { from { transform:translateY(-620px) } to { transform:translateY(0) } }
+@keyframes od-shadow { from { opacity:.12; transform:translateX(203px) scale(1.65) } to { opacity:.95; transform:none } }
 @keyframes od-braking { 55% { opacity:1 } 80%,100% { opacity:0 } }
 @keyframes od-scene { 0%,100% { opacity:0 } 8%,94% { opacity:1 } }
 /* The artwork remains legible at rest. The film controls never animate. */
@@ -38,6 +39,7 @@
   .od-flight.moving .od-reactor { animation:od-reactor 1.5s ease-in-out both }
   .od-flight.moving .od-dock { animation:od-dock 2s .95s ease-in-out both }
   .od-flight.moving .od-descend { animation:od-touchdown 2.68s cubic-bezier(.18,.61,.7,1) both }
+  .od-flight.moving .od-shadow { animation:od-shadow 2.68s cubic-bezier(.18,.61,.7,1) both; transform-origin:center; transform-box:fill-box }
   .od-flight.moving .od-brake { animation:od-braking 3.2s both }
   .od-flight.moving .od-dust { opacity:0; animation:od-ignition .3s 1.3s both }
   .od-flight.moving .od-dust .od-exhaust { animation:od-exhaust 2s 1.2s both; --dx:0px; --dy:-15px }
