@@ -188,7 +188,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='',members
       return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
     }
     let main=''
-    if(meta.domain==='sea'&&home&&u.moves>0&&!s.route) {
+    if(meta.domain==='sea'&&u.moves>0&&!s.route&&mine.some(c=>c.tile===tile)) {
       // Map taps on friendly stacks select those units instead. Offer a
       // direct move even there, but leave attacks to the map.
       const legal=availableMoves(u,p,v.units,v.cities,v.relations,v.improvements)
