@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { roadLinks } from './infrastructure.ts'
 import { distance, neighbors, radius } from './geography.ts'
 import { cityIncome, improveError, moveCost, movement, passable } from './rules.ts'
 import type { City, Improvement, Unit, View, Yield } from './types.ts'
@@ -54,11 +55,18 @@ export function chooseJob(v:View,u:Unit):Job|undefined {
     for(const choice of ['farm','mine','road'] as const) {
       // Isolated and connected roads can have different yields. For
       // uniform improvements the cheapest reachable site is sufficient.
-      const linked=choice==='road'&&v.self.living&&v.self.techs.includes('steam')
+      const network=choice==='road'&&v.self.living&&v.self.techs.includes('wheel')
+      const links=network?roadLinks(city,planned,v.claims):2
+      const linked=links<2
       for(const tile of sites) {
         if(improveError(tile,choice,v.cities,v.me,v.self,planned,v.claims)) continue
         planned[tile]=choice
-        const gain=benefit(city,before,cityIncome(city,v.self,planned,v.claims),cap)
+        let gain=benefit(city,before,cityIncome(city,v.self,planned,v.claims),cap)
+        // Keep room for rail freight before every plot becomes a mine.
+        // Price an early link at half its future industrial value for
+        // a growing city. Count actual service income once Steam arrives.
+        if(linked&&city.population>=3&&!v.self.techs.includes('steam')&&roadLinks(city,planned,v.claims)>links)
+          gain+=benefit(city,before,{...before,production:before.production+1},cap)
         delete planned[tile]
         const step=reachable.get(tile)!
         const score=gain/(1+step.cost/allowance)

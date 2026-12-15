@@ -94,3 +94,27 @@ test('each district remembers its own disclosure and lists only unmet service re
   assert.doesNotMatch(panel,/road link|Still needed · Electricity/)
   assert.equal(infrastructurePanel(v,{...c,owner:1}),'')
 })
+
+test('crews reserve room for services as a city grows and stop planning after two links',()=>{
+  function crew(rules:true|'living') {
+    const g=junction(rules)
+    const c=g.cities[0],p=g.players[0]
+    p.techs=['stone','wheel']
+    c.buildings=[]
+    c.building='walls'
+    const u=addUnit(g,0,'worker',tile)
+    const job=()=>chooseJob(project(g,0),u)
+    return {g,c,job}
+  }
+  const {g,c,job}=crew('living')
+  assert.equal(crew(true).job()?.choice,'mine')
+  c.population=2
+  assert.equal(job()?.choice,'mine')
+  c.population=3
+  assert.equal(job()?.choice,'road')
+  g.improvements[tile]='road'
+  assert.equal(job()?.choice,'road')
+  g.improvements[tile+1]='road'
+  assert.equal(job()?.choice,'mine')
+  assert.deepEqual(g.improvements,{[tile]:'road',[tile+1]:'road'})
+})

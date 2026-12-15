@@ -10,7 +10,7 @@ type Borders=Record<number,number>
 // A link reaches the city itself or one of its neighbors. The next may
 // extend into ring two. Two links meet every service's capacity, so no
 // foreign tiles or changes outside the working district can affect income.
-function connections(c:City,works:Works,claims?:Borders) {
+export function roadLinks(c:City,works:Works,claims?:Borders) {
   function road(tile:number) {
     return works[tile]==='road'&&(!claims||claims[tile]===c.id)
   }
@@ -27,7 +27,7 @@ function connections(c:City,works:Works,claims?:Borders) {
 // Roads retain their basic gold and travel effects. The connected network
 // adds production, market receipts and visiting researchers before reforms.
 export function infrastructure(c:City,p:Empire,works:Works,claims?:Borders) {
-  const links=p.living&&p.techs.includes('steam')?Math.min(c.population,connections(c,works,claims)):0
+  const links=p.living&&p.techs.includes('steam')?Math.min(c.population,roadLinks(c,works,claims)):0
   const production=links&&c.buildings.includes('factory')?2*links:0
   const gold=links&&p.techs.includes('electricity')&&c.buildings.includes('market')?2:0
   const science=links===2&&p.techs.includes('transport')&&p.techs.includes('physics')&&c.buildings.includes('institute')?4:0
@@ -51,7 +51,7 @@ export function infrastructurePanel(v:View,c:City) {
   const p=v.self
   if(c.owner!==v.me||!p.living||!p.techs.includes('steam')) return ''
   const {links,production,gold,science}=infrastructure(c,p,v.improvements,v.claims)
-  const roads=connections(c,v.improvements,v.claims)
+  const roads=roadLinks(c,v.improvements,v.claims)
   function service(title:string,benefit:string,active:number,building:string,research:string[],capacity:number) {
     const missing=research.filter(id=>!p.techs.includes(id)).map(id=>term(techs[id].name))
     if(!c.buildings.includes(building)) missing.push(term(catalog[building].name))
