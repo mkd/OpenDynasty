@@ -11,7 +11,9 @@ export default defineConfig({
   use: { baseURL, reducedMotion: 'reduce', screenshot: 'only-on-failure' },
   projects: [
     { name: 'chromium', use: { browserName: 'chromium' } },
-    { name: 'webkit', use: { browserName: 'webkit' } },
+    // On cold software WebKit runners, first room creation, sound decoding
+    // and painting a new map can together exceed the default five seconds.
+    { name: 'webkit', expect:{timeout:15_000}, use: { browserName: 'webkit' } },
   ],
   webServer: {
     command: 'npm run build && OD_DATA_DIR="$(mktemp -d)" node server/index.mjs',

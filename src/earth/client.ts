@@ -743,7 +743,23 @@ async function control(key:string) {
     case 'pin-sound':score.listener.pin(true);return showPlaying()
     case 'follow-sound':score.listener.pin(false);return showPlaying()
     case 'toggle':sound(!enabled);return soundPanel()
-    case 'create':return create()
+    case 'create': {
+      const start=document.querySelector<HTMLButtonElement>('#lobby [data-do="create"]')
+      const previous=start?.textContent??''
+      if(start){
+        start.disabled=true
+        start.setAttribute('aria-busy','true')
+        start.textContent=tr('Opening world…','Abriendo mundo…')
+      }
+      try { return await create() }
+      finally {
+        if(start){
+          start.textContent=previous
+          start.removeAttribute('aria-busy')
+          start.disabled=false
+        }
+      }
+    }
     case 'start':return enter(await api.start(room!))
     case 'close':return dialog.close()
     case 'menu':return menu()
