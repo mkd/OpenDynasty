@@ -202,8 +202,8 @@ export function cityLabel(c:Brush,x:number,y:number,w:number,city:City,color:str
   const indent=seat?Math.ceil(c.measureText(seat).width+6):0
   const eta=strategic?undefined:growthLabel(city,v), gap=eta?c.measureText(eta).width+11:0
   const width=Math.min(w*2.7,Math.max(100,w*1.27),Math.max(orderWidth,c.measureText(city.name).width+32+gap+indent))
-  const head=font+(order?5:10), h=order?head+sub+6:head
-  const left=x-width/2,top=y+w*.22
+  const head=font+(order?5:w<40?4:10), h=order?head+sub+6:head
+  const left=x-width/2,top=y+w*(w<40?.29:.22)
   c.translate(left,top)
   c.strokeStyle=color; c.lineWidth=1; c.fillStyle='#10232af5'
   c.beginPath(); c.roundRect(0,0,width,h,4); c.fill(); c.stroke()

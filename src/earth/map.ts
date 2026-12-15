@@ -449,10 +449,13 @@ export class EarthMap {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,surface,
           this.quiet||strategic&&!m?0:t,!!m,facing,0,nation.style,prefs.formation,u,this.dpr)
       }
-      drawCrest(c,p.x-size*.292,p.y+size*(inTown?.034:.146),clamp(w*.124,13,22),
+      // On the narrowest phones the label below a city overlaps a full-size
+      // shield on its eastern neighbour. Keep both marks above the nameplate.
+      const compact=w<40
+      drawCrest(c,p.x-(compact?w*.247:size*.292),p.y+(compact?-2:size*(inTown?.034:.146)),clamp(w*.124,compact?12:13,22),
         nation.color,u.owner,view.me,view.relations[u.owner],u.hp,prefs.contrast||this.contrast.matches||prefs.display==='tactical')
       if(u.owner===view.me)
-        drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
+        drawStatus(c,p.x+(compact?w*.24:size*(inTown?.2:.264)),p.y-size*.16,clamp(w*.146,compact?12:14,22),u)
       if(stack.length>1) {
         const {x,y}=this.screen(id)
         stackBadge(c,x-w*(inTown?.2:.215),y-w*.173,w,stack.length)
