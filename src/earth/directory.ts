@@ -7,6 +7,7 @@ import { readyForOrders } from './duty.ts'
 import { roster,usesCitizen,type Skill } from './roster.ts'
 import { status } from './status.ts'
 import { tilePosition,withWorld } from './geography.ts'
+import { currentRatings } from './ratings.ts'
 import { alternatives } from './upgrades.ts'
 import { mandates } from './plans.ts'
 import { newsText,term,tr } from './i18n.ts'
@@ -69,7 +70,7 @@ export function forces(v:View,q:string,filter:Filter) {
     const own=u.owner===v.me, meta=roster[u.kind]
     const destination=own&&u.target!==null?tilePosition(u.target):''
     const order=own?term(status(u).label):tr('In sight','A la vista')
-    return {id:u.id,tile:u.tile,own,name:term(meta.name),kind:u.kind,order,
+    return {id:u.id,tile:u.tile,own,name:term(meta.name),kind:u.kind,order,ratings:currentRatings(v,u),
       role:tr(...roles[meta.skill]),owner:term(civs[v.players[u.owner].civ].name),hp:u.hp,destination,
       awaiting:own&&pending(v)&&readyForOrders(u),glyph:own?status(u).glyph:''}
   }).filter(r=>search([r.name,r.role,r.order,r.owner,tilePosition(r.tile),r.destination].join(' '),q))

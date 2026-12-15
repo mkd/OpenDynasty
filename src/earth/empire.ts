@@ -11,6 +11,7 @@ import { WIDTH } from './grid.ts'
 import { escapeHtml as esc } from './names.ts'
 import { plans, planPreview } from './plans.ts'
 import { production, civs } from './content.ts'
+import { summaryLine } from './ratings.ts'
 import { portrait } from './atlas.ts'
 import { ageIndex, ageName } from './ages.ts'
 import { ageImage } from './age-image.ts'
@@ -156,6 +157,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
         <span class="ed-ident"><b>${esc(u.name)}</b>
           <span class="ed-status" data-ready="${u.awaiting}">${u.glyph}${esc(u.order)}</span>
           <small>${esc(u.owner)} · ${esc(u.role)}</small>
+          ${summaryLine(u.ratings,!u.own)}
         </span>
         <span class="ed-vitals" data-wounded="${u.hp<100}">
           <span>${tr('Health','Salud')} · ${u.hp}%</span>
