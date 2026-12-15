@@ -4,6 +4,7 @@ import { type Brush, type Landscape, polygon, ellipse } from './paint.ts'
 import { random } from './relief.ts'
 import { cityShape, districtPlots, settlement } from './settlement.ts'
 import { cityArtReady, cityHouse, stamp } from './atlas.ts'
+import { drawWard, wards } from './wards.ts'
 import { prefs } from './preferences.ts'
 import { hexNeighbor } from './geography.ts'
 import { currentBuild } from './rules.ts'
@@ -89,6 +90,29 @@ export function improvement(c:Brush,x:number,y:number,w:number,tile:number,impro
   c.restore()
 }
 
+// The pole belongs to the city. Both cloth and number follow the latest
+// owner while the masonry and founder’s original tower remain unchanged.
+function cityStandard(c:Brush,w:number,owner:number,color:string,base:number) {
+  const size=Math.max(14,Math.min(w*.114,21))
+  const left=-w*.15, y=base*w/100
+  c.save()
+  c.translate(left,y)
+  c.lineCap=c.lineJoin='round'
+  c.beginPath(); c.moveTo(0,0); c.lineTo(0,-size*1.52)
+  c.strokeStyle='#302016'; c.lineWidth=3.6; c.stroke()
+  c.strokeStyle='#ffdea2'; c.lineWidth=1.5; c.stroke()
+  c.scale(size/18,size/18)
+  c.beginPath(); c.moveTo(-1,-25); c.lineTo(-22,-25); c.lineTo(-18,-16)
+  c.lineTo(-22,-7); c.lineTo(-1,-7); c.closePath()
+  c.fillStyle='#061d27'; c.fill()
+  c.strokeStyle='#14201d'; c.lineWidth=4; c.stroke()
+  c.strokeStyle=color; c.lineWidth=2; c.stroke()
+  c.font='bold 11px system-ui'; c.fillStyle='#fffced'
+  c.textBaseline='middle'; c.textAlign='center'
+  c.fillText(String(owner+1),-10,-16,14)
+  c.restore()
+}
+
 export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style,color:string,era:number,
   shore?:Pick<Landscape,'hasWater'>) {
   c.save(); c.translate(x,y); c.scale(w/100,w/100)
@@ -97,8 +121,19 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
   shadow.addColorStop(0,'#2c2219df');shadow.addColorStop(.68,'#50331a80');shadow.addColorStop(1,'#29170c00')
   c.save(); c.scale(1.16*scale,.5*scale);c.fillStyle=shadow;c.fillRect(-40,-36,94,92);c.restore()
   c.imageSmoothingEnabled=true
+  c.imageSmoothingQuality='high'
+  const additions=w>=76?wards(city,era,shore):[]
+  const flags=()=>{
+    for(const lot of additions) drawWard(c,lot.id,lot.x,lot.y,lot.width)
+    c.restore()
+    if(w>=76) {
+      c.save(); c.translate(x,y)
+      cityStandard(c,w,city.owner,color,shape.base-shape.core*.58)
+      c.restore()
+    }
+  }
   if(prefs.display!=='sculpted' && cityArtReady()) {
-    const plots=districtPlots(city.tile,shape,shore)
+    const plots=w<76?[]:districtPlots(city.tile,shape,shore)
     c.lineCap='round'
     for(const lot of plots) {
       // Short lanes tie each new quarter into the central square.
@@ -115,14 +150,15 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
       if(lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
     }
     if(stamp(c,'cities',style,0,shape.base,shape.core,shape.core,shape.tier)) {
+      if(shape.tier && w>=76) cityHouse(c,style,'landmark',4,shape.base-shape.core*.48,style==='step'?23:17)
       for(const lot of plots) {
         if(!lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
       }
-      c.restore()
+      flags()
       return
     }
   }
-  c.scale(scale,scale)
+  c.save(); c.scale(scale,scale)
   for(let i=0;i<32;i++){
     const a=city.id+i*2.39, r=8+Math.sqrt(i)*6
     ellipse(c,Math.cos(a)*r,5+Math.sin(a)*r*.38,6,3,i%3?'#dca76e67':'#927645a5')
@@ -131,6 +167,7 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
   const size=Math.min(105,shape.footprint+13)/scale
   c.drawImage(settlement(city,style,color,era),-size/2,-size/2,size,size)
   c.restore()
+  flags()
 }
 
 export function growthLabel(city:City,v:View) {

@@ -80,17 +80,25 @@ export function drawWaymarks(c:Brush,view:View,screen:Screen,w:number,h:number) 
 // Find a navigable shoreline from the existing projected water mask. Draw
 // the timber decks behind the settlement, anchored to the same city center.
 export function drawQuay(c:Brush,view:View,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
-  if(tile!==view.frontier?.harbor) return
+  if(w<76) return
+  const waterfront=view.cities.find(city=>city.tile===tile)
+  const market=!!waterfront?.buildings.includes('market')
+  if(tile!==view.frontier?.harbor && !market) return
   for(let i=0;i<12;i++){
     const angle=Math.PI*i/6, dx=Math.cos(angle), dy=Math.sin(angle)
     if(![.61,.71,.79].every(r=>shore.hasWater(tile,dx*r,dy*r))) continue
     c.save(); c.translate(x,y); c.scale(w/100,h/100); c.rotate(angle)
     for(const lane of [-7,7]) {
-      const end=lane<0?71:78
+      const end=(lane<0?71:78)-(market?0:4)
       c.fillStyle='#10242e8c'; c.fillRect(17,lane-2,end-14,10)
       c.fillStyle='#432719'; c.fillRect(15,lane-5,end-15,10)
       for(let j=16;j<end;j+=3) {
         c.fillStyle=j%2?'#be8857':'#d6a86f'; c.fillRect(j,lane-4,2.52,8)
+      }
+      if(market) {
+        c.fillStyle='#72462d'; c.fillRect(end-23,lane-2,9,7)
+        c.fillStyle='#f8c46d'; c.fillRect(end-23,lane-4,9,5)
+        c.fillStyle='#a54b2b'; c.fillRect(end-21,lane-4,1.8,5); c.fillRect(end-17,lane-4,1.8,5)
       }
       for(const post of [end-13,end-1]) for(const side of [-4,4]){
         c.fillStyle='#341b10'; c.fillRect(post-1,lane+side-1,2.4,2.6)

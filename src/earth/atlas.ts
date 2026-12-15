@@ -89,10 +89,19 @@ const houses=[
     house(1491,239,1511,224,1510,194,1502,191,1534,159,1613,191,1610,274,1528,291,1492,268)],
 ]
 
-export function cityHouse(c:CanvasRenderingContext2D,style:string,side:0|1,x:number,y:number,width:number) {
+// Source pixels in the founding row. Preserve that skyline when the larger
+// settlement and ramparts replace the original streets at later tiers.
+const landmarks=[
+  house(137,53,187,6,212,7,253,56,233,69,234,160,197,196,157,175,155,67),
+  house(443,68,470,9,499,6,571,61,535,92,544,115,525,118,525,194,494,208,470,147,468,94),
+  house(742,66,748,32,866,14,882,119,855,148,805,169,747,136),
+  house(1103,54,1120,7,1193,7,1212,59,1193,80,1194,156,1165,186,1127,133,1127,76),
+  house(1390,132,1420,111,1428,52,1460,31,1513,46,1536,149,1502,178,1425,173)
+]
+export function cityHouse(c:CanvasRenderingContext2D,style:string,side:0|1|'landmark',x:number,y:number,width:number) {
   const img=sheets.get('cities')
   if(!img?.complete || !img.naturalWidth) return
-  const {outline,l,t,w,h}=houses[cityIndex(style)][side]
+  const {outline,l,t,w,h}=side==='landmark'?landmarks[cityIndex(style)]:houses[cityIndex(style)][side]
   c.save()
   c.translate(x-width/2,y)
   c.scale(width/w,width/w)
