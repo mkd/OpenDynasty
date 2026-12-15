@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Score and sound designs © OpenDynasty contributors, CC BY-SA 4.0.
 import { hz, record, sampleKey, sampleRate, variation, type Voice } from './instruments.ts'
-import { scoreBar, currentTrack, soundtracks, type Note, type Soundtrack } from './music.ts'
+import { bars, scoreBar, currentTrack, soundtracks, tidesLevel, type Note, type Soundtrack } from './music.ts'
+import { orchestralNote } from './samples.ts'
 import { FieldPlayer, locationMix, type Mix } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import type { Unit, View } from './types.ts'
 
 export type Preview = 'nature' | 'march' | 'recruit'
 export type Cue = 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
-  'battle' | 'defend' | 'capture' | 'join' | 'recruit'
+  'battle' | 'defend' | 'capture' | 'join' | 'recruit' | 'trade'
 
 // The convolver runs at the output device's rate. Its first reflections arrive
 // separately at each ear. High frequencies decay faster than the hall's body.
@@ -37,6 +38,7 @@ class Ensemble {
   readonly ctx: AudioContext
   readonly music: GainNode
   private section: GainNode
+  private readonly headroom: GainNode
   readonly effects: GainNode
   readonly field: FieldPlayer
   private lastPreview?: { at: number, bus: GainNode }
@@ -67,7 +69,8 @@ class Ensemble {
     this.section = ctx.createGain()
     this.section.connect(this.music)
     this.effects = ctx.createGain()
-    this.music.connect(mix)
+    this.headroom = ctx.createGain()
+    this.music.connect(this.headroom).connect(mix)
     this.effects.connect(mix)
     this.field = new FieldPlayer(ctx, compressor)
   }
@@ -87,8 +90,27 @@ class Ensemble {
     this.section.gain.setTargetAtTime(1, now, .1)
   }
 
-  perform(note: Note) {
-    this.sound(this.section, note)
+  perform(note: Note, sampled:boolean) {
+    const bank=sampled && this.field.banks.get('tides')
+    const take=bank && orchestralNote(note.voice,note.key)
+    if(!bank||!take) return this.sound(this.section,note)
+    const source=this.ctx.createBufferSource(), gain=this.ctx.createGain()
+    const balance=this.ctx.createStereoPanner()
+    source.buffer=bank
+    source.playbackRate.value=take.speed
+    balance.pan.value=note.pan*.78
+    source.connect(gain).connect(balance).connect(this.section)
+    const at=Math.max(this.ctx.currentTime+.004,note.at)
+    const duration=Math.min(4.85/take.speed,note.length)
+    const pluck=note.voice==='harp'
+    const attack=pluck?.004:Math.min(note.voice==='strings'?.29:.085,duration*.3)
+    const level=note.level*(pluck?1.13:note.voice==='strings'?1.1:.95)
+    gain.gain.setValueAtTime(0,at)
+    gain.gain.linearRampToValueAtTime(level,at+attack)
+    gain.gain.setValueAtTime(level,at+duration-Math.min(.28,duration*.25))
+    gain.gain.linearRampToValueAtTime(0,at+duration)
+    source.start(at,take.offset)
+    source.stop(at+duration)
   }
 
   private instrument(voice: Voice, key: number) {
@@ -169,7 +191,7 @@ class Ensemble {
     this.lastPreview = {at: now, bus}
     if (which === 'nature') {
       bus.connect(this.field.volume)
-      this.field.play(bus, 'leaves', now + .01, .12, 1.13, -.42, .15)
+      this.field.play(bus, 'leaves', now + .01, .12, 1.13, -.42, .15, false, true)
       this.field.play(bus, 'birds', now + .09, .146, 1, .32, .21)
       bus.gain.setTargetAtTime(0, now + 1.75, .12)
     } else {
@@ -183,6 +205,13 @@ class Ensemble {
 
   cue(cue: Cue, era: number, wait: number, motion?: MovementSound, bus = this.effects) {
     const now = this.ctx.currentTime + .024 + wait
+    if(cue==='defend'||cue==='battle'||cue==='capture') {
+      // Lower music by 4 dB without changing the saved music fader.
+      const level=this.headroom.gain
+      level.cancelScheduledValues(now)
+      level.setTargetAtTime(.631,now,.018)
+      level.setTargetAtTime(1,now+.84,.24)
+    }
     const note = (voice: Voice, key: number, delay: number, length: number, level: number, pan = 0) =>
       this.sound(bus, {voice, key, at: now + delay, length, level, pan})
     const cascade = (pitches: number[], interval: number, duration: number) =>
@@ -191,7 +220,7 @@ class Ensemble {
       case 'select': note('lute', 74, 0, .23, .16); break
       case 'move': {
         const { name, level, speed, pan } = motion ?? { name:'steps', level:.36, speed:1, pan:.22 }
-        this.field.play(bus, name, now, level, speed * (.953 + this.rand() * .094), -pan, pan)
+        this.field.play(bus, name, now, level, speed * (.953 + this.rand() * .094), -pan, pan, motion?.stone)
         break
       }
       case 'recruit':
@@ -204,7 +233,14 @@ class Ensemble {
         break
       case 'turn': cascade([57, 64, 69], .095, .94); break
       case 'join': cascade([62, 69, 76], .124, 1.45); break
+      case 'trade':
+        this.field.play(bus,'trade',now,.32,1,.21)
+        note('lute',62,.015,.47,.23,-.15)
+        note('harp',69,.128,.81,.19,.16)
+        note('harp',76,.243,1.14,.18,.3)
+        break
       case 'found':
+        this.field.play(bus,'found',now,.41,1,-.16)
         note('drum', 62, 0, 1.2, .28)
         note('horn', 50, 0, 1.75, .24, .33)
         cascade([50, 57, 62, 65, 69], .105, 2)
@@ -258,6 +294,9 @@ export class Soundscape {
   private barStart = 0
   private pending?: ReturnType<typeof scoreBar>
   private soundtrack: Soundtrack = 'auto'
+  private frontier = false
+  private sampledBar = false
+  private firstBar = 0
   private era = 0
   private musicVolume = .75
   private effectsVolume = .8
@@ -307,8 +346,19 @@ export class Soundscape {
   setSoundtrack(value: Soundtrack) {
     if (this.soundtrack === value) return
     this.soundtrack = value
-    this.bar = 0
+    this.restartTrack()
+  }
+
+  setFrontier(on:boolean) {
+    if(on===this.frontier) return
+    this.frontier=on
+    if(this.soundtrack==='auto') this.restartTrack()
+  }
+
+  private restartTrack() {
+    this.bar = this.frontier && this.soundtrack==='auto' ? bars : 0
     this.pending = undefined
+    this.firstBar = this.bar
     this.ensemble?.changeTrack()
     this.barStart = (this.ensemble?.ctx.currentTime ?? 0) + .08
     this.schedule()
@@ -317,7 +367,7 @@ export class Soundscape {
   nowPlaying() {
     // The scheduler can finish queuing a measure before its final chord dies.
     const now = this.ensemble?.ctx.currentTime ?? 0
-    const audible = this.bar && now < this.barStart ? this.bar - 1 : this.bar
+    const audible = this.bar > this.firstBar && now < this.barStart ? this.bar - 1 : this.bar
     return soundtracks[currentTrack(audible, this.soundtrack)]
   }
 
@@ -380,17 +430,30 @@ export class Soundscape {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return
     if (this.ambienceVolume) band.field.schedule(this.location)
+    if (this.effectsVolume && this.location) void band.field.banks.request('foley')
     if (!this.musicVolume) return
     const now = band.ctx.currentTime
     // Keep a short lookahead. On stalls, shift the rest of the bar as a unit
     // to preserve its rhythm without firing overdue notes in a burst.
     while (true) {
-      const measure = this.pending ??= scoreBar(this.bar, this.era, this.soundtrack)
+      if (!this.pending) {
+        const tides=currentTrack(this.bar,this.soundtrack)==='tides'
+        if(tides) void band.field.banks.request('tides')
+        // Only commit the instrumentation once the measure enters lookahead.
+        if(this.barStart>=now+.65) return
+        this.sampledBar=tides && !!band.field.banks.get('tides')
+        this.pending=scoreBar(this.bar,this.era,this.soundtrack)
+        if(tides) {
+          const settled=(this.location?.market??0)>.02
+          for(const note of this.pending.notes) note.level*=tidesLevel(note,settled)
+        }
+      }
+      const measure = this.pending
       const note = measure.notes[0]
       const at = this.barStart + note.at
       if (at >= now + .65) return
       if (at < now + .008) this.barStart += now + .11 - at
-      band.perform({ ...note, at: this.barStart + note.at })
+      if(note.level>0) band.perform({ ...note, at: this.barStart + note.at }, this.sampledBar)
       measure.notes.shift()
       if (!measure.notes.length) {
         this.barStart += measure.length
@@ -424,6 +487,7 @@ export class Soundscape {
     window.clearTimeout(this.pauseTimer)
     const band = this.ensemble
     this.ensemble = undefined
+    band.field.banks.dispose()
     band.fade(false)
     window.setTimeout(() => { void band.ctx.close().catch(() => {}) }, 100)
   }

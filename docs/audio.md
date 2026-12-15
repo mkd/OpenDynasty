@@ -10,6 +10,14 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 
 The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 5.19 MB to the full distribution.
 
+## Living Frontiers playback
+
+With **Play all**, the frontier opens with *Tides of Time*. A specific soundtrack selection always wins. The full 96-bar piece keeps its live tempo changes, six era variations, flute and harp melody, string responses and brass. These are original arrangements played with an edited stereo sample bank. No complete orchestral performance was recorded for the game.
+
+At a visible settlement or in its immediate surroundings, the harmony and percussion join the lead line. In open country the pulse drops away and the strings recede. Both arrangements use the same timed notes, so the change takes effect on the next unscheduled measure. The music starts with synthesis while the orchestra file loads. The same bar boundary governs the switch to samples. Parts outside the sampled pitch range and the remaining instruments stay synthesized.
+
+Starting sound requires an intentional gesture. The browser requests the local banks only as needed. Each download and decode is attempted once per audio context. Missing files, bad durations, mono data, unsupported codecs and offline loads leave the existing synthesizer in use. Turning off music leaves effects and landscapes independent. A full stereo set occupies about 117 MiB of decoded PCM at 48 kHz, in addition to the synthesizer and playback nodes. Disposing the player releases its references and aborts pending requests.
+
 ## Arranging the score
 
 Edit shared chord voicings in [orchestra.ts](../src/earth/orchestra.ts). Each measure starts with a chord name, followed by alternating MIDI pitches and lengths in eighth notes. Zero means a rest. Each bar contains twelve eighth notes for Crown, eight for Tides and six for Stars. Repeated phrases vary by soloist, tempo and dynamics. The scheduler uses the audio clock to place notes. Changes to the game era affect the next unscheduled measure.
@@ -40,17 +48,19 @@ The selected hex sets the listening position. Call `setLocation(view, tile)` aft
 | Industrial cities | Rhythmic machinery, louder at factories, and passing traffic |
 | Information and interplanetary cities | Traffic moving across the stereo field and occasional distant aircraft |
 
-Each layer fades independently as the listener moves. The [sound generator](../src/earth/fieldrecordings.ts) builds 24 kHz samples on demand. Overlapping wind, crowd and water recordings sustain the scene. The scheduler leaves gaps between individual calls and passing vehicles. The mixer uses the same audio clock as the score and keeps running with the music fader at zero.
+Each layer fades independently as the listener moves. The [sound generator](../src/earth/fieldrecordings.ts) builds 24 kHz samples on demand. Overlapping wind, crowd and water textures sustain the scene. The stereo forest and shore replace the procedural leaves and surf after loading, overlapping by two seconds. Birds and wildlife remain independent. The scheduler leaves gaps between individual calls and passing vehicles. The mixer uses the same audio clock as the score and keeps running with the music fader at zero.
 
 ## Units and movement
 
-The [movement sounds](../src/earth/movementfx.ts) include footsteps, marching ranks, hoofbeats, carts, engines, water wakes and flybys. Marching combines staggered boot strikes, shifting gravel, clothing and rattling gear. The stereo pan follows travel direction, including across the map seam. Each group alternates between three variations and changes playback speed slightly on each move.
+The [movement sounds](../src/earth/movementfx.ts) include footsteps, marching ranks, hoofbeats, carts, engines, water wakes and flybys. Marching combines staggered boot strikes, shifting gravel, clothing and rattling gear. The stereo pan follows travel direction, including across the map seam. Each group shuffles four takes without immediately repeating one, even across a shuffle. Grass and softer surfaces use a different footfall mix from hills, exposed mountains or ice. Hoofbeats have their own gallop takes. Wheels, engines, wakes and aircraft stay procedural.
 
 Call `move(previousUnit, destinationTile)` after a confirmed move. The [movement check](../src/earth/duty.ts) picks a single unit if several complete orders together. Stationary orders, new recruits and rival movement produce no footsteps. A short two-part horn call announces new recruits once per batch. If a discovery arrives at the same time its chime sounds first.
 
+Trade confirmations combine coin sounds with a lute and harp response. Founding a settlement adds three hammer strokes under the fanfare. Call `setFrontier(true)` on entry and `setFrontier(false)` when leaving the scenario. Call `play('trade')` for a confirmed deal.
+
 ## Combat feedback
 
-Call `play('battle')` for an outgoing engagement, `play('defend')` when a rival attacks the player, or `play('capture')` for a city taken by the player. A clash and low impact mark an engagement. A double alarm bell announces an incoming attack, and rising horns mark a capture. Play the combat cue before `turn` or `research` when events arrive together. The scheduler leaves a short gap so an attack during a rival's turn remains audible.
+Call `play('battle')` for an outgoing engagement, `play('defend')` when a rival attacks the player, or `play('capture')` for a city taken by the player. Four metal clashes and four low impacts rotate independently. Urgent cues lower music by 4 dB, then release the reduction after 840 ms without changing the user’s fader. A double alarm bell announces an incoming attack, and rising horns mark a capture. Play the combat cue before `turn` or `research` when events arrive together. The scheduler leaves a short gap so an attack during a rival's turn remains audible.
 
 ## Playback and checks
 

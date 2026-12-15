@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // "Tides of Time" © OpenDynasty contributors, CC BY-SA 4.0.
 import { type Voice } from './instruments.ts'
-import { conduct, voicings, type Measure } from './orchestra.ts'
+import { conduct, voicings, type Measure, type Note } from './orchestra.ts'
 import { crownsBar } from './crowns.ts'
 import { starsBar } from './stars.ts'
 export type { Note } from './orchestra.ts'
@@ -160,4 +160,15 @@ function tidesBar(index: number, era: number) {
     }
   }
   return finish()
+}
+
+// The lead, harp and low strings share the same beat grid with the optional
+// harmony and pulse. Decide once per measure, including while a bank loads.
+export function tidesLevel(note:Note,settled:boolean) {
+  if(settled) return 1
+  // The recurring solo line sits at +0.1 throughout the written suite.
+  if(['drum','brush','timpani','spiccato','cymbal'].includes(note.voice)) return 0
+  if(note.voice==='strings' && note.pan!==.1) return note.key<48?.76:.29
+  if((note.voice==='choir'||note.voice==='horn') && note.pan!==.1) return .58
+  return 1
 }

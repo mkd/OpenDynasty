@@ -89,6 +89,7 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
   const doc = Object.assign(new EventTarget(), { hidden: false })
   class Parameter {
     value = 0
+    cancelScheduledValues(at: number) { assert.ok(at >= now) }
     setValueAtTime(value: number) { assert.ok(Number.isFinite(value)) }
     linearRampToValueAtTime(value: number) { assert.ok(Number.isFinite(value)) }
     setTargetAtTime(value: number) { faders.set(value, this) }
@@ -168,7 +169,7 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
   starts.length = 0
   schedule()
   assert.ok(starts.length > 0 && starts.length < 15 && starts.every(at => at >= now))
-  const cues: Cue[] = ['join','select','found','move','build','turn','research','victory','battle','capture']
+  const cues: Cue[] = ['join','trade','select','found','move','build','turn','research','victory','battle','capture']
   for (const cue of cues) {
     const count = starts.length
     sound.play(cue)
@@ -179,6 +180,8 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
   now++
   starts.length = 0
   sound.play('defend')
+  assert.ok(faders.has(.631),'combat lowers the music by 4 dB')
+  assert.notEqual(faders.get(.631),faders.get(.45),'combat does not overwrite the user fader')
   const defense=starts.length
   assert.ok(defense>=3 && starts[0]<now+.1)
   sound.play('defend')

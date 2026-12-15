@@ -4,6 +4,7 @@ import { coordinates, distance, neighbors, riverTiles, terrain } from './geograp
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
 import { motionLengths } from './movementfx.ts'
 import { variation } from './instruments.ts'
+import { effectSlot, Samples, Takes } from './samples.ts'
 import type { View } from './types.ts'
 
 const {min,max}=Math
@@ -71,27 +72,45 @@ export class FieldPlayer {
   private samples=new Map<string,AudioBuffer>()
   private layers=new Map<Atmosphere,Layer>()
   private rand=variation(43217)
+  private takes=new Takes(this.rand)
+  readonly banks:Samples
   readonly volume:GainNode
 
   constructor(ctx:AudioContext,output:AudioNode) {
     this.ctx=ctx
+    this.banks=new Samples(ctx)
     this.volume=ctx.createGain()
     // Outdoors is dry. The long concert-hall tail belongs to the score.
     this.volume.connect(output)
   }
 
-  play(bus:GainNode,name:Recording,at:number,level:number,speed:number,pan:number,endPan=pan) {
+  play(bus:GainNode,name:Recording|'found'|'trade',at:number,level:number,speed:number,pan:number,endPan=pan,stone=false,preview=false) {
     const ctx=this.ctx
-    const variants=name==='birds'||name==='gulls' ? 4 :
-      name in motionLengths||name==='crickets'||name==='workshop' ? 3 : 1
-    const take=variants>1 ? Math.floor(this.rand()*variants) : 0
-    const key=name+take
-    let sample=this.samples.get(key)
+    const varied=name in motionLengths || effectSlot(name,0)!==undefined || name==='alarm'
+    const variants=varied||name==='birds'||name==='gulls' ? 4 :
+      name==='crickets'||name==='workshop' ? 3 : 1
+    const take=this.takes.next(name,variants)
+    const slot=effectSlot(name,take,stone)
+    const bed=name==='leaves'?'forest':name==='surf'?'shore':undefined
+    const bank=bed??(slot!==undefined?'foley':undefined)
+    if(bank) void this.banks.request(bank)
+    const decoded=bank&&this.banks.get(bank)
+    let sample=decoded
     if(!sample) {
-      const data=fieldRecording(name,take)
-      sample=ctx.createBuffer(1,data.length,fieldRate)
-      sample.getChannelData(0).set(data)
-      this.samples.set(key,sample)
+      // The founding fanfare and trade melody stand on their own offline.
+      if(name==='found'||name==='trade') return 0
+      const key=name+take
+      sample=this.samples.get(key)
+      if(!sample) {
+        const data=fieldRecording(name,take)
+        sample=ctx.createBuffer(1,data.length,fieldRate)
+        sample.getChannelData(0).set(data)
+        this.samples.set(key,sample)
+      }
+    } else if(bed) {
+      // Preserve the original stereo field and pitch of both landscapes.
+      speed=1
+      pan=endPan=0
     }
     const source=ctx.createBufferSource(),gain=ctx.createGain(),balance=ctx.createStereoPanner()
     source.buffer=sample
@@ -99,14 +118,17 @@ export class FieldPlayer {
     gain.gain.value=level
     source.connect(gain).connect(balance).connect(bus)
     at=max(ctx.currentTime+.004,at)
-    const length=sample.duration/speed
+    const clip=decoded && slot!==undefined
+    const length=(clip?1:sample.duration)/speed
     balance.pan.value=pan
     if(pan!==endPan) {
       balance.pan.setValueAtTime(pan,at)
       balance.pan.linearRampToValueAtTime(endPan,at+length)
     }
-    source.start(at)
-    source.stop(at+length+.01)
+    if(clip) source.start(at,slot,1)
+    else if(preview && decoded) source.start(at,6,2.8)
+    else source.start(at)
+    source.stop(at+(preview?min(2.8,length):length)+.01)
     return length
   }
 
@@ -116,6 +138,7 @@ export class FieldPlayer {
     const now=this.ctx.currentTime
     if(mix) for(const key of Object.keys(mix) as Atmosphere[]) {
       if(!mix[key] || this.layers.has(key)) continue
+      if(key==='leaves'||key==='surf') void this.banks.request(key==='leaves'?'forest':'shore')
       const gain=this.ctx.createGain()
       gain.gain.value=0
       gain.connect(this.volume)
@@ -129,13 +152,15 @@ export class FieldPlayer {
         layer.level=level
       }
       if(!level || layer.next>now+.26) continue
+      const bed=key==='leaves'?'forest':key==='surf'?'shore':undefined
+      const recorded=bed && this.banks.get(bed)
       const interval=sporadic[key]
       const passes=key==='traffic'||key==='aircraft'
       const pan=passes ? (this.rand()>.5 ? .87 : -.87) : (this.rand()-.5)*1.32
       const at=max(now+.063,layer.next)
       const speed=.866+.237*this.rand()
       const length=this.play(layer.gain,key,at,.77+.28*this.rand(),speed,pan,passes ? -pan : pan*.63)
-      layer.next=at+(interval ? interval[0]+this.rand()*(interval[1]-interval[0]) : length*(.64+.115*this.rand()))
+      layer.next=at+(recorded ? length-2 : interval ? interval[0]+this.rand()*(interval[1]-interval[0]) : length*(.64+.115*this.rand()))
     }
   }
 }

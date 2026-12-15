@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Original environmental and battle audio, CC BY-SA 4.0. These recordings
+// Original environmental and battle fallback audio, CC BY-SA 4.0. These sounds
 // are synthesized once per audio context. No downloads or game RNG required.
 import { variation } from './instruments.ts'
 import { motionLengths, renderMotion } from './movementfx.ts'
@@ -209,9 +209,10 @@ function machinery(data:Float32Array,name:'works'|'traffic'|'aircraft',rand:()=>
 function transients(data:Float32Array,name:'clash'|'impact'|'alarm'|'cart',rand:()=>number) {
   if(name==='alarm') {
     // Inharmonic alarm bell. The small second tap dies before the main ring.
-    for(const [at,gain] of [[.013,.61],[.233,1]]) {
+    const bell=.99+.02*rand()
+    for(const [at,gain] of [[.013,.61],[.218+rand()*.028,1]]) {
       for(const [frequency,weight,decay] of [[391,.52,3],[779,1,3.8],[909,.52,5],[1587,.24,7],[2332,.21,11]]) {
-        phrase(data,at,1.22,(_,t)=>gain*weight*exp(-decay*t)*sin(frequency*tau*t))
+        phrase(data,at,1.22,(_,t)=>gain*weight*exp(-decay*t)*sin(frequency*bell*tau*t))
       }
     }
     return

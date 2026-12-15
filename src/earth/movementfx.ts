@@ -9,7 +9,7 @@ export const motionLengths={
   steps:.71, march:.83, hooves:.8, wheels:.86, engine:1.04, wake:.98, flyby:1.2
 }
 type Sound=keyof typeof motionLengths
-export type MovementSound={name:Sound, level:number, speed:number, pan:number}
+export type MovementSound={name:Sound, level:number, speed:number, pan:number, stone?:boolean}
 
 export function movementSound(unit:Pick<Unit,'kind'|'tile'>, to:number):MovementSound {
   const {domain,form}=roster[unit.kind]
@@ -17,7 +17,9 @@ export function movementSound(unit:Pick<Unit,'kind'|'tile'>, to:number):Movement
   // Use the short direction across the date line, just like map animation.
   const dx=hexCenter(to).x-hexCenter(unit.tile).x
   const side=Math.sign(dx>WIDTH/2?dx-WIDTH:dx< -WIDTH/2?dx+WIDTH:dx)
-  const cue=(name:Sound,level:number,speed=1,width=.29)=>({name,level,speed,pan:side*width})
+  const cue=(name:Sound,level:number,speed=1,width=.29)=>({
+    name,level,speed,pan:side*width,stone:ground==='hills'||ground==='mountains'||ground==='ice'
+  })
   if(domain==='air') return cue('flyby',.36,form==='rotor'?.83:1,.68)
   if(domain==='sea'||ground==='ocean'||ground==='coast')
     return cue('wake',.41,form==='sail'||domain==='land'?1:.86,.38)
