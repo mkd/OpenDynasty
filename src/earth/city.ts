@@ -50,7 +50,7 @@ function cityPortrait(v:View,c:City) {
   const coastal=neighbors(c.tile).some(tile=>terrain[tile]==='coast')
   return `<div class="cs-portrait cs-${founder.style}${coastal?' cs-coast':''}">
       <div class="cs-skyline" aria-hidden="true" style="background-position:${cityIndex(founder.style)*25}% ${cityTier(c)*50}%"></div>
-      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${displayDate(c.founded)}</span><strong>${founder.name}</strong></div>
+      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${displayDate(c.founded)}</span><strong>${term(founder.name)}</strong></div>
     </div>
     <div class="cs-yields" aria-label="${tr('City income per turn','Ingresos por turno')}">
       ${resources.map(([key,glyph,label])=>`<div title="${term(label)} ${tr('per turn','por turno')}">
@@ -82,35 +82,35 @@ function garrison(v:View,c:City,expanded:boolean) {
 function population(v:View,c:City) {
   const capped=c.population>=capacity(v)
   const n=growthTime(c,v.yields[c.id])
-  const problem=capped?(c.population===12?'Discover Biology to grow beyond 12.':'Maximum population reached.')
-    :c.food>=growth(c)?'Food stores are full.'
+  const problem=capped?(c.population===12?tr('Discover Genetics to grow beyond 12.','Descubre Genética para superar los 12 habitantes.'):tr('Maximum population reached.','Población máxima alcanzada.'))
+    :c.food>=growth(c)?tr('Food stores are full.','Los graneros están llenos.')
     :!v.self.religion?tr('Establish a religion to hold a festival.','Funda una religión para celebrar fiestas.')
     :v.self.faith<40?tr('Save 40 faith to fill the food stores.','Reúne 40 de fe para llenar los graneros.'):''
   return `<div class="cs-panel cs-population">
     <div class="cs-line"><h3>${tr('Population ','Población ')}${c.population}</h3>
-      <span class="cs-time">${capped?'At capacity':duration(n)}</span></div>
+      <span class="cs-time">${capped?tr('At capacity','Al máximo'):duration(n)}</span></div>
     <small>${capped?problem:`${tr('Grows to','Crece a')} ${c.population+1} ${tr('in','en')} ${displayDate(v.turn+n)}`}</small>
     ${meter('food',c.food,growth(c))}
     <div class="cs-line cs-control">
-      <button data-city-ui="festival"${disabled(!!problem||!unlocked(v))}>Festival · 40 ${icon('sun')}<span class="cs-unit"> faith</span></button>
-      <span><b>${v.self.faith} faith</b><small>${capped?'':problem||'Fill the food stores for next turn.'}</small></span>
+      <button data-city-ui="festival"${disabled(!!problem||!unlocked(v))}>Festival · 40 ${icon('sun')}<span class="cs-unit"> ${term('faith')}</span></button>
+      <span><b>${v.self.faith} ${tr('faith','de fe')}</b><small>${capped?'':problem||tr('Fill the food stores for next turn.','Llena los graneros para el próximo turno.')}</small></span>
     </div>
   </div>`
 }
 function timeline(v:View,c:City,amount:number,total:number,rate:number,n:number,label:string,science=false) {
   const units=science?'science':'production'
   return `<div class="cs-timeline">
-    <div class="cs-line"><span class="cs-time">${n?turns(n):'Paused'}</span>
+    <div class="cs-line"><span class="cs-time">${n?turns(n):tr('Paused','En pausa')}</span>
       <small>${term(label)}${n?' · '+displayDate(completionTurn(v.turn,n,science?'research':currentBuild(c,v.self))):''}</small></div>
     <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?tr('Empire research','Investigación del imperio'):tr('Production progress','Progreso de producción')}"></progress>
     <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${term(units)}</span>
-      <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+tr(' per turn',' por turno')}</span></div>
+      <span>${amount>total?'+'+(amount-total)+tr(' stored',' en reserva'):'+'+rate+tr(' per turn',' por turno')}</span></div>
   </div>`
 }
 
 function funding(v:View,c:City,key:string,n:number) {
   const price=rushCost(c,key)
-  if(price===null) return '<div class="cs-funded">Space project<small>Only city production can finish this project.</small></div>'
+  if(price===null) return `<div class="cs-funded">${term('Space project')}<small>${tr('Only city production can finish this project.','Solo la producción de la ciudad puede terminar este proyecto.')}</small></div>`
   const shortfall=price-v.self.gold
   const waiting=usesCitizen(key)&&c.population===1
   const soonest=waiting?growthTime(c,v.yields[c.id]):1
@@ -123,7 +123,7 @@ function funding(v:View,c:City,key:string,n:number) {
     </button>
     <div id="cs-budget">
       <small>${v.self.gold}${tr(' gold available',' de oro disponible')}${shortfall>0?' · <b>'+tr('Need ','Faltan ')+shortfall+tr(' more gold',' de oro')+'</b>':''}</small>
-      <small>${n>soonest?tr('If funded, ready ','Con financiación, listo '):tr('Ready ','Listo ')}${arrival}${waiting?' at size 2':''}${n===soonest?' either way':''}.</small>
+      <small>${n>soonest?tr('If funded, ready ','Con financiación, listo '):tr('Ready ','Listo ')}${arrival}${waiting?tr(' at size 2',' con 2 habitantes'):''}${n===soonest?tr(' either way',' en cualquier caso'):''}.</small>
     </div>
   </div>`
 }
@@ -178,10 +178,10 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
       const time=eta[key]
       return `<button class="cs-order" data-branch="${branch}" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
         ${isUnit(key)?portrait(key):icon(symbols[key]??'city')}
-        <span><b>${term(item.name)}</b><small>${item.detail}</small>
+        <span><b>${term(item.name)}</b><small>${term(item.detail)}</small>
           ${next?`<small class="cs-successor">${tr('Newer model','Modelo más reciente')} · ${term(roster[next].name)}</small>`:''}
           ${problem?`<small class="cs-lock">${term(problem)}</small>`:''}</span>
-        <span class="cs-cost">${problem==='Complete'?icon('check')+' Built':`${item.cost} ${icon('wood')}<span class="cs-unit"> production</span>`}
+        <span class="cs-cost">${problem==='Complete'?icon('check')+tr(' Built',' Construido'):`${item.cost} ${icon('wood')}<span class="cs-unit"> ${term('production')}</span>`}
           ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?tr('Selected · ','Selección · '):''}${turns(time)}</small>`:''}</span>
       </button>`
     }).join('')
@@ -189,7 +189,7 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
     <div class="cs-intro">
       ${queueHeading(v,c,queueing)}
       <small>${queueing?tr('Select a building, unit or project to add after the current order.','Elige un edificio, una unidad o un proyecto para añadir a la cola.'):
-        c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?tr('Stored production carries over. Open Units to see future recruits.','La producción se conserva. Abre Unidades para ver futuros reclutas.'):tr('Stored production carries over when you switch.','La producción se conserva al cambiar.')}</small>
+        c.purchased?tr('Changing orders refunds ','Si cambias de orden, recuperarás ')+c.purchased*productionPrice+tr(' gold. Earned production carries over.',' de oro. La producción se conserva.'):filter==='all'?tr('Stored production carries over. Open Units to see future recruits.','La producción se conserva. Abre Unidades para ver futuros reclutas.'):tr('Stored production carries over when you switch.','La producción se conserva al cambiar.')}</small>
       ${archived?'<small>'+tr('Earlier models remain available under Units.','Los modelos anteriores siguen disponibles en Unidades.')+'</small>':''}
       <div class="cs-modes"${queueing?' hidden':''}>
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
@@ -233,7 +233,7 @@ function rename(event:SubmitEvent) {
   let name:string
   try { name=cityName(field.value,owned(view),id) }
   catch(error) {
-    field.setCustomValidity((error as Error).message)
+    field.setCustomValidity(term((error as Error).message))
     field.reportValidity()
     return
   }
@@ -303,7 +303,7 @@ function render(reset=false) {
       <button type="submit" class="gold">${tr('Save name','Guardar nombre')}</button>
       <button type="button" data-city-ui="cancel">${tr('Cancel','Cancelar')}</button>
     </form>
-    ${!unlocked(v)?'<div class="cs-readonly">City orders are closed for this turn.</div>':''}
+    ${!unlocked(v)?`<div class="cs-readonly">${tr('City orders are closed for this turn.','Ya no se admiten órdenes en este turno.')}</div>`:''}
     ${construction(v,c,eta)}
     <div class="cs-body">
       <div class="cs-ledger">
@@ -313,7 +313,7 @@ function render(reset=false) {
         ${district(v,c,expanded,true)}
         ${garrison(v,c,showGarrison)}
         ${population(v,c)}
-        ${c.buildings.length?`<div class="cs-built"><span class="kicker">Built</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
+        ${c.buildings.length?`<div class="cs-built"><span class="kicker">${tr('Built','Construcciones')}</span> ${c.buildings.map(display).join(' · ')}</div>`:''}
       </div>
       ${catalogue(v,c,filter,eta,!!session.queueing)}
     </div>`

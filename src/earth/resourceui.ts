@@ -16,7 +16,7 @@ type Deposits = ReturnType<typeof cityResources>['deposits']
 const directions = ['Northeast','East','Southeast','Southwest','West','Northwest']
 
 function location(center:number,tile:number) {
-  return tile===center?'City hex':directions.find((_,i)=>hexNeighbor(center,i)===tile)
+  return term(tile===center?'City hex':directions.find((_,i)=>hexNeighbor(center,i)===tile)??'')
 }
 
 function status(deposits:Deposits,index:number) {
@@ -35,18 +35,18 @@ function hexResourceInfo(v:View,tile:number,seen?:ReadonlySet<number>) {
   if(!id) return
   const city=v.cities.find(c=>distance(c.tile,tile)<=1)
   if(city) {
-    if(city.owner!==v.me) return {id,active:false,detail:'Near '+city.name}
+    if(city.owner!==v.me) return {id,active:false,detail:tr('Near ','Cerca de ')+city.name}
     const {deposits}=cityResources(city,v.self)
     const index=deposits.findIndex(d=>d.tile===tile)
     const active=deposits[index].active
-    return {id,active,detail:active?'Worked by '+city.name:city.name+' · '+status(deposits,index)}
+    return {id,active,detail:active?tr('Worked by ','En uso por ')+city.name:city.name+' · '+status(deposits,index)}
   }
   // Deep ocean and isolated peaks can be too far from any settlement.
   if([tile,...neighbors(tile)].every(t=>siteError(t,v.cities) && known(t))) {
-    return {id,active:false,detail:'No city site within one hex'}
+    return {id,active:false,detail:tr('No city site within one hex','No hay sitio para una ciudad a un hexágono')}
   }
   const tech=resources[id].requires
-  const detail='Needs a city within one hex'+(tech && !v.self.techs.includes(tech)?' and '+techs[tech].name:'')
+  const detail=tr('Needs a city within one hex','Requiere una ciudad a un hexágono o menos')+(tech && !v.self.techs.includes(tech)?tr(' and ',' y ')+term(techs[tech].name):'')
   return {id,active:false,detail}
 }
 
@@ -72,7 +72,8 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
   const {deposits}=totals
   const defense=typeof site==='number'?totals.defense:cityDefense(site,v.self)
   const walls=defense-totals.defense
-  const garrison=defense?`Defending units gain ${defense} strength${walls?', including '+walls+' from walls':''}.`:''
+  const garrison=defense?tr('Defending units gain ','Las unidades defensoras ganan ')+defense+tr(' strength',' de fuerza')+
+    (walls?tr(', including ',', incluidos ')+walls+tr(' from walls',' de las murallas'):'')+'.':''
   const legend=v.modern&&controls?
     '<p>'+tr('Map · Dashed gold shows reach. Turquoise marks your city border. Green rings show worked deposits.',
       'Mapa · La línea dorada discontinua indica el alcance. La turquesa marca la frontera y los anillos verdes los recursos activos.')+'</p>':''
@@ -87,7 +88,7 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
       <button aria-label="${action} ${term(resources[id].name)} · ${location(site.tile,tile)}" data-city-ui="pin:${selected?'auto':tile}" aria-pressed="${selected}"${readonly?' disabled':''}>
       ${action}</button></div>`
   }
-  if(!deposits.length) return `<small class="resource-empty">No resources on this hex or its neighbors. ${garrison}</small>`+legend
+  if(!deposits.length) return `<small class="resource-empty">${tr('No resources on this hex or its neighbors.','No hay recursos en este hexágono ni en sus vecinos.')} ${garrison}</small>`+legend
   const worked=deposits.filter(d=>d.active).length
   const first=deposits[0].id
   const effect=worked?resourceEffect(totals):status(deposits,0)
@@ -103,7 +104,8 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
     ${deposits.map(({tile,id,active,locked},i)=>row(id,location(city.tile,tile)+' · '+status(deposits,i),active)+pin(tile,locked,id)).join('')}
     <p>${v.modern?tr('Each citizen works one local deposit. A pin takes priority over the governor. Dates preview the change.',
       'Cada habitante explota un recurso local. La selección manual tiene prioridad. Las fechas muestran el resultado previsto.'):
-      'Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold.'} ${garrison||tr('Defense strengthens the garrison.','La defensa refuerza la guarnición.')}</p>
+      tr('Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold.',
+      'Cada habitante explota un recurso de la ciudad o de un hexágono vecino. Tiene prioridad el alimento, seguido de la producción, la defensa y el oro.')} ${garrison||tr('Defense strengthens the garrison.','La defensa refuerza la guarnición.')}</p>
     ${legend}
   </details>`
 }
