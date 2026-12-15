@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Index original transparent artwork once. Anchors are ground contacts, not
 // centers, so a change of costume or a taller tree never moves its footing.
+import { mediaPath } from './media.ts'
 import type { Kind, City } from './types.ts'
 
 // These six pages are original unit studies in row order.
@@ -18,13 +19,14 @@ const portraits={
   expedition:['drake','basalt','hound','storm','icbm','skyguard']
 } satisfies Record<string,Kind[]>
 const names:Record<'fauna'|'trees'|'nature'|'cities'|'units'|'resources'|keyof typeof portraits,string[]>={
-  ...portraits,
   fauna:['elephant','zebra','tiger','kangaroo','bison','bear','fox','boar','ibex','llama','polar','yak'],
   trees:['birch','maple','fir','willow','acacia','baobab','cedar','mangrove','blossom'],
   nature:['oak','pine','yellow','cypress','palm','rocks','snow','peak','mesa'],
   cities:['stone','tile','adobe','timber','step'],
   units:['settler','warrior','explorer','worker','knight','camel','boat','ship','caravan'],
-  resources:['fish','fruit','cattle','deer','stone','iron','copper','gold','horses']
+  resources:['fish','fruit','cattle','deer','stone','iron','copper','gold','horses'],
+  // Queue the six starting sheets before the low-priority portrait studies.
+  ...portraits
 }
 type Sheet=keyof typeof names
 type Crop=[number,number,number,number]
@@ -60,7 +62,7 @@ const bounds:Partial<Record<Sheet,Crop[]>>={
   ]
 }
 const sheets=new Map<Sheet,HTMLImageElement>()
-export const artPath=(sheet:Sheet)=>'./art/'+sheet+'.webp'
+export const artPath=(sheet:Sheet)=>mediaPath('art/'+sheet+'.webp')
 export const cityIndex=(id:string)=>names.cities.indexOf(id)
 export const cityArtReady=()=>!!sheets.get('cities')?.naturalWidth
 export const cityTier=(city:Pick<City,'population'|'buildings'>)=>city.buildings.includes('walls')?2:city.population>=4||city.buildings.length>=3?1:0

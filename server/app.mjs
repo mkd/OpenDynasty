@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { createReadStream, readdirSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { lifetime, openStore, RequestError } from './store.mjs'
 import { MAP_VERSION } from '../src/earth/geography.ts'
 import { openRooms } from './rooms.mjs'
+import { mediaResponse, mediaTypes } from './media.mjs'
 
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
-  '.png': 'image/png', '.svg': 'image/svg+xml', '.webp': 'image/webp',
+  ...mediaTypes, '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.zip': 'application/zip',
 }
 
@@ -19,7 +20,7 @@ function publicFiles(root, prefix = '', files = new Map()) {
     const url = prefix + '/' + entry.name
     const path = join(root, entry.name)
     if (entry.isDirectory()) publicFiles(path, url, files)
-    const type = types[extname(path)]
+    const type = url === '/media.json' ? 'application/json; charset=utf-8' : types[extname(path)]
     if (entry.isFile() && type) files.set(url, { path, type })
   }
   return files
@@ -46,6 +47,14 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
   if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(cookiePath))
     throw new Error('OD_COOKIE_PATH must be a path such as / or /opendynasty/.')
   const files = publicFiles(dist)
+  const manifest = files.get('/media.json')
+  const media = manifest ? JSON.parse(readFileSync(manifest.path, 'utf8')).assets : {}
+  for (const [url, file] of files) {
+    if (!mediaTypes[extname(file.path)] && url !== '/source.zip') continue
+    const bytes = statSync(file.path).size
+    const entry = media[url.slice(1)]
+    file.media = {type:file.type, bytes, sha256:entry?.bytes === bytes ? entry.sha256 : undefined}
+  }
   const store = openStore(database)
   const rooms = openRooms(store.db)
   // The __Host- prefix requires Path=/. Use a separate cookie on shared hosts.
@@ -137,6 +146,18 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
       }
       const file = files.get(path === '/' ? '/index.html' : path)
       if (!file || !['GET', 'HEAD'].includes(req.method)) throw new RequestError(404, 'File not found.')
+      if (file.media) {
+        const {status, headers, start, end} = mediaResponse(file.media, {
+          method:req.method, version:new URLSearchParams(req.url.split('?')[1]).get('v'),
+          range:req.headers.range, ifRange:req.headers['if-range'], ifNoneMatch:req.headers['if-none-match'],
+        })
+        res.statusCode = status
+        for (const [key,value] of Object.entries(headers)) res.setHeader(key,value)
+        if (req.method==='HEAD' || !end) return res.end()
+        const stream = createReadStream(file.path, {start, end:end-1})
+        res.on('close', () => stream.destroy())
+        return stream.on('error', () => res.destroy()).pipe(res)
+      }
       res.setHeader('Content-Type', file.type)
       if (req.method === 'HEAD') res.end()
       else createReadStream(file.path).on('error', () => res.destroy()).pipe(res)

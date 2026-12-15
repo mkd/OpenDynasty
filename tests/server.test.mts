@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -12,13 +13,14 @@ import { restore } from '../src/game/engine.ts'
 const credentials = { user: 'River', password: 'testing with a long passphrase' }
 const save = { version: 1, seed: 42, mode: 'winter', commands: [{ type: 'found', site: 0 }] }
 
-async function fixture(t: TestContext, options = {}) {
+async function fixture(t: TestContext, options = {}, files:Record<string,string> = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'od-host-'))
   const database = join(dir, 'campaigns.sqlite')
   const dist = join(dir, 'dist')
   mkdirSync(dist)
   writeFileSync(join(dist, 'index.html'), 'valley')
   symlinkSync(database, join(dist, 'hidden.zip'))
+  for (const [file,body] of Object.entries(files)) writeFileSync(join(dist,file),body)
   let server, base = ''
   async function restart() {
     if (server) await close()
@@ -102,6 +104,34 @@ test('public files stay separate from the database, and writes require local JSO
   assert.equal((await register(credentials)).status, 200)
   assert.equal((await register({ ...credentials, user: 'RIVER' })).status, 409)
   assert.equal((await call('login', 'POST', { ...credentials, password: 'different passphrase' })).status, 401)
+})
+
+test('public media streams exact ranges, versioned cache keys never extend to sessions', async t => {
+  const sha256 = createHash('sha256').update('0123456789').digest('hex')
+  const { base } = await fixture(t, {}, {
+    'music.mp3': '0123456789',
+    'media.json': JSON.stringify({assets:{'music.mp3':{bytes:10,sha256}}}),
+    'private.json': '{}',
+  })
+  const music = base + '/music.mp3?v=' + sha256
+  const head = await fetch(music, {method:'HEAD'})
+  assert.equal(head.status,200)
+  assert.equal(head.body,null)
+  assert.equal(head.headers.get('content-type'),'audio/mpeg')
+  assert.equal(head.headers.get('content-length'),'10')
+  assert.match(head.headers.get('cache-control')!,/immutable/)
+  const part = await fetch(music, {headers:{range:'bytes=2-5'}})
+  assert.equal(part.status,206)
+  assert.equal(part.headers.get('content-range'),'bytes 2-5/10')
+  assert.equal(await part.text(),'2345')
+  assert.equal((await fetch(music, {headers:{range:'bytes=10-'}})).status,416)
+  assert.equal((await fetch(music, {headers:{'if-none-match':head.headers.get('etag')!}})).status,304)
+  assert.equal((await fetch(base+'/media.json')).status,200)
+  assert.equal((await fetch(base+'/private.json')).status,404)
+  assert.equal((await fetch(base+'/missing.mp3')).status,404)
+  const session = await fetch(base+'/api/session?v='+sha256,{headers:{range:'bytes=0-1'}})
+  assert.equal(session.headers.get('cache-control'),'no-store')
+  assert.deepEqual(await session.json(),{user:null})
 })
 
 test('HTTPS proxy mode checks the host and sets a secure origin-bound cookie', async t => {

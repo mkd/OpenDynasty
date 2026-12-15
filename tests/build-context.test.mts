@@ -33,7 +33,7 @@ test('Docker receives committed artwork and never starts with a missing sheet',{
   writeFileSync(join(cwd,sheet),'uncommitted change')
   execFileSync('sh',['deploy/build.sh'],{cwd,env})
   assert.equal(readFileSync(join(out,'.gitattributes'),'utf8'),'.gitattributes')
-  for(const path of paths.filter(p=>p.startsWith('public/art/')&&p.endsWith('.webp')))
+  for(const path of paths.filter(p=>/^public\/(art|audio)\//.test(p)||p==='docs/audio-sources.py'))
     assert.equal(readFileSync(join(out,path),'utf8'),path)
 
   rmSync(out,{recursive:true})

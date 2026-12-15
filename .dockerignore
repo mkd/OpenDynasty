@@ -41,3 +41,6 @@
 !deploy/subpath/*.sh
 !deploy/subpath/*.command
 !public/art/*.webp
+!public/audio/*.mp3
+!docs/audio-sources.py
+!deploy/media.mjs
