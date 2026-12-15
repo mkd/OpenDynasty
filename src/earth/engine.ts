@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { checkTrade, recordTrade } from './trade.ts'
 import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
 import { withWorld } from './geography.ts'
@@ -65,6 +66,7 @@ function finish(g:Game) {
   }
 }
 function checkSurvival(g:Game) {
+  if(g.frontier) checkTrade(g)
   g.players.forEach((p,i)=>{
     if(p.eliminated||g.cities.some(c=>c.owner===i)||g.units.some(u=>u.owner===i&&roster[u.kind].skill==='found')) return
     p.eliminated=true
@@ -88,6 +90,7 @@ function resolveRound(g:Game) {
     if(g.winner!==null) return
   }
   for(let i=0;i<g.players.length;i++) if(!g.players[i].eliminated) harvest(g,i)
+  if(g.frontier) recordTrade(g)
   wakeWatch(g)
   finish(g)
   if(g.winner!==null) return

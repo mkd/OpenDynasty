@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { distance, land, withWorld } from '../src/earth/geography.ts'
+import { migrateGame } from '../src/earth/migration.ts'
+import { checkTrade, recordTrade, tradeIncome, tradeOrder } from '../src/earth/trade.ts'
+import type { Game } from '../src/earth/types.ts'
+
+const end=(g:Game)=>applyCommand(g,0,{type:'end'})
+const load=(g:Game)=>migrateGame(JSON.parse(JSON.stringify(g)))
+function towns(inland=false) {
+  const g=createGame(['finland'],1,17,'normal',true)
+  if(inland) g.units[0].tile=g.frontier!.inland
+  const started=end(applyCommand(g,0,{type:'found',unit:1,name:'River & Pine'}))
+  started.players[0].contacts=[1]
+  started.players[1].contacts=[0]
+  return started
+}
+function deal(inland=false) {
+  const g=applyCommand(towns(inland),0,{type:'trade',choice:'offer',toll:1})
+  tradeOrder(g,1,{type:'trade',choice:'accept'})
+  return g
+}
+
+test('River Fair needs contact, valid terms, a single offer and the other signature',()=>{
+  const cmd={type:'trade',choice:'offer',toll:1}
+  assert.throws(()=>applyCommand(createGame(['finland'],1,17),0,cmd),/Living Frontiers/)
+  const g=towns()
+  assert.throws(()=>applyCommand(g,0,{...cmd,toll:-30}),/toll/)
+  const pending=applyCommand(g,0,cmd)
+  assert.throws(()=>applyCommand(pending,0,cmd),/one agreement/)
+  assert.throws(()=>applyCommand(pending,0,{type:'trade',choice:'accept'}),/no offer/)
+  assert.equal(tradeIncome(pending,0),0)
+  g.players[0].contacts=[]
+  assert.throws(()=>applyCommand(g,0,cmd),/contact/)
+})
+
+test('the fair pays both cities exactly once per harvest, expires and reverses the toll inland',()=>{
+  for(const inland of [false,true]) {
+    let g=deal(inland)
+    const expected=inland?[1,2]:[2,1]
+    const path=g.trade!.route!.path
+    assert.ok(path.includes(g.frontier!.crossing))
+    assert.equal(new Set(path).size,path.length)
+    for(let i=1;i<=10;i++) {
+      const current=g
+      const quote=[0,1].map(s=>project(current,s))
+      assert.deepEqual([tradeIncome(g,0),tradeIncome(g,1)],expected)
+      g=end(load(current))
+      for(const seat of [0,1]) {
+        assert.equal(g.players[seat].gold-current.players[seat].gold,quote[seat].income.gold)
+        assert.equal(g.trade!.route!.earned[seat],expected[seat]*i)
+      }
+      const retry=load(g)
+      retry.turn--
+      recordTrade(retry)
+      assert.deepEqual(retry.trade,g.trade)
+    }
+    assert.equal(g.trade!.route!.status,'expired')
+    assert.equal(tradeIncome(g,0),0)
+    assert.equal(tradeIncome(g,1),0)
+  }
+})
+
+test('closing the pass pauses both payments, then a saved bypass keeps the original path',()=>{
+  let g=end(deal())
+  const original=g.trade!.route!.path
+  g=applyCommand(g,0,{type:'trade',choice:'close'})
+  assert.equal(tradeIncome(g,0),0)
+  assert.equal(tradeIncome(g,1),0)
+  assert.deepEqual(g.trade!.route!.earned,[2,1])
+  g=end(g)
+  assert.deepEqual(g.trade!.route!.earned,[2,1])
+  g=load(applyCommand(g,0,{type:'trade',choice:'reroute'}))
+  const route=project(g,0).trade!.route!
+  assert.equal(route.status,'detour')
+  assert.ok(!route.path.includes(g.frontier!.crossing))
+  assert.deepEqual(route.originalPath,original)
+  assert.equal(route.path[0],original[0])
+  assert.equal(route.path.at(-1),original.at(-1))
+  assert.ok(withWorld(g.mapSeed,()=>route.path.every(land),2))
+  assert.ok(route.path.slice(1).every((t,i)=>distance(route.path[i],t)===1))
+  assert.throws(()=>applyCommand(g,0,{type:'trade',choice:'reroute'}),/blocked/)
+  assert.deepEqual(end(load(g)).trade!.route!.earned,[3,1])
+})
+
+test('war or an endpoint capture ends a contract immediately and keeps past receipts',()=>{
+  const g=end(deal())
+  const war=applyCommand(g,0,{type:'diplomacy',player:1,choice:'war'})
+  assert.equal(war.trade!.route!.status,'lost')
+  assert.equal(tradeIncome(war,0),0)
+  g.cities[0].owner=1
+  assert.equal(tradeIncome(g,0),0)
+  checkTrade(g)
+  assert.equal(g.trade!.route!.status,'lost')
+  assert.deepEqual(g.trade!.route!.earned,[2,1])
+})

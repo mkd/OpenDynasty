@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Trade } from './trade.ts'
 import type { Kind } from './roster.ts'
 export type { Kind } from './roster.ts'
 export const MAX_PLAYERS=16
@@ -37,14 +38,14 @@ export type Empire = Leader & {
 export type Frontier = { crossing:number, harbor:number, inland:number }
 export type Game = {
   rulesVersion?:'classic-v1'|'frontier-v1', mapVersion?:'earth-hex-4'|'new-world-v1',
-  frontier?:Frontier,
+  frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
   improvements:Record<number,Improvement>, relations:string[][], nextId:number
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
-  frontier?:Frontier,
+  frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
@@ -62,6 +63,8 @@ export type Command =
  | {type:'build',city:number,choice:string}
  | {type:'rush'|'festival',city:number}
  | {type:'research'|'government'|'religion',choice:string}
+ | {type:'trade',choice:'offer',toll:1|2}
+ | {type:'trade',choice:'accept'|'decline'|'close'|'reroute'}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type RoomSummary = {
   mapSeed?:number, difficulty?:Difficulty,
