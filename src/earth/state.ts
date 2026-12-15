@@ -6,6 +6,7 @@ import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
 import { land, neighbors, distance, origin, withWorld } from './geography.ts'
 import { campaignRecipe, frontierRequirement, frontierSites, recipeError, supportedRecipe, validFrontier } from './frontier.ts'
+import { improvementClaims } from './claims.ts'
 import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
@@ -126,12 +127,12 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
 export function totals(g:Game,me:number) {
   return withWorld(g.mapSeed,()=>sumIncome(g,me),g.players.length)
 }
-function sumIncome(g:Game,me:number) {
+function sumIncome(g:Game,me:number,claims=g.modern?improvementClaims(g.cities,me):undefined) {
   const self=g.players[me]
   const income:Yield={food:0,production:0,science:0,gold:0,faith:0}
   const yields:Record<number,Yield>={}
   for(const city of g.cities) if(city.owner===me) {
-    const value=cityIncome(city,self,g.improvements)
+    const value=cityIncome(city,self,g.improvements,claims)
     yields[city.id]=value
     for(const key of Object.keys(income) as (keyof Yield)[]) income[key]+=value[key]
   }
@@ -165,13 +166,14 @@ function playerView(g:Game,me:number):View {
     const {id,owner,founder,tile,name,population,founded}=c
     return {id,owner,founder,tile,name,population,founded,building:'',buildings:[],food:0,production:0,purchased:undefined}
   })
+  const claims=g.modern?improvementClaims(g.cities,me):undefined
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
-    ...(g.modern?{modern:true,exchanges:portfolio(g,me)}:{}),
+    ...(g.modern?{modern:true,claims,exchanges:portfolio(g,me)}:{}),
     ...(g.frontier?{frontier:{...g.frontier}}:{}),
     ...(g.frontier&&g.trade?{trade:g.trade}:{}),
     self:{...self,news:self.news.slice(),progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,
-    relations:g.relations[me],...totals(g,me)}
+    relations:g.relations[me],...sumIncome(g,me,claims)}
 }
 export function researchTarget(p:Empire) {
   return nextTech(p.goal,p.techs)||nextTech('mars',p.techs)

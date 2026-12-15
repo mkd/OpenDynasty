@@ -5,6 +5,7 @@ import { tradeOrder } from './trade.ts'
 import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
 import { civs, governments, production, religions, techs } from './content.ts'
+import { cityResources } from './resources.ts'
 import { terrain } from './geography.ts'
 import { battleDamage } from './battle.ts'
 import { planRoute, type Route } from './route.ts'
@@ -74,6 +75,10 @@ function enter(g:Game,u:Unit,tile:number) {
     city.production=0
     delete city.mandate
     delete city.queue
+    if(city.pin!==undefined) {
+      news(g,old,'The resource pin in '+city.name+' was released after capture.',tile)
+      delete city.pin
+    }
     delete city.purchased
     u.moves=0
     for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile,id===me?'capture':'loss')
@@ -237,6 +242,16 @@ export function order(g:Game,me:number,c:Command) {
         p.gold-=price
         news(g,me,city.name+' funded '+item.name+'.',city.tile)
       }
+      return
+    }
+    case 'pin': {
+      check(g.modern,'Resource pins require a new campaign.')
+      const city=g.cities.find(x=>x.owner===me&&x.id===c.city)
+      check(city,'Choose your city.')
+      if(c.tile===null) {delete city.pin;return}
+      const deposit=cityResources(city,p).deposits.find(d=>d.tile===c.tile)
+      check(deposit&&!deposit.locked,'Choose an unlocked local resource.')
+      city.pin=c.tile
       return
     }
     case 'mandate': case 'queue': case 'dequeue': case 'savePlan': case 'forgetPlan': case 'applyPlan':

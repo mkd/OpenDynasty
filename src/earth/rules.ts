@@ -3,6 +3,7 @@
 import { roster, isUnit } from './roster.ts'
 import { civs, production, projects, techs } from './content.ts'
 import { radius, neighbors, distance, land, terrain, riverTiles as river } from './geography.ts'
+import { improvementClaims } from './claims.ts'
 import { cityResources } from './resources.ts'
 import type {City, Empire, Improvement, Kind, Unit, Yield} from './types.ts'
 
@@ -26,7 +27,7 @@ export function siteError(tile:number,cities:City[]) {
   if(cities.some(c=>distance(c.tile,tile)<3)) return 'Found cities at least three hexes apart.'
   return ''
 }
-export function improveError(tile:number,id:Improvement,cities:City[],owner:number,player:Empire,improvements:Record<number,Improvement>) {
+export function improveError(tile:number,id:Improvement,cities:City[],owner:number,player:Empire,improvements:Record<number,Improvement>,claims?:Record<number,number>) {
   const required = {farm:'farming',mine:'stone',road:'wheel'}[id]
   if(!player.techs.includes(required)) return 'Requires '+techs[required].name
   if(!land(tile)) return 'Requires land'
@@ -34,6 +35,7 @@ export function improveError(tile:number,id:Improvement,cities:City[],owner:numb
   if(id==='farm' && ['desert','tundra','mountains'].includes(terrain[tile])) return 'Unsuitable terrain'
   if(!cities.some(c=>c.owner===owner && distance(c.tile,tile)<=2)) return 'Work within two hexes of your city'
   if(cities.some(c=>distance(c.tile,tile)<=1 && c.owner!==owner)) return 'Foreign territory'
+  if(player.modern&&!(claims??improvementClaims(cities,owner))[tile]) return 'Outside your working border'
   return ''
 }
 export function cost(tech:string) {
@@ -77,7 +79,7 @@ export function rushCost(city:City,key:string) {
   if(!Object.hasOwn(production,key)||item.category==='project') return null
   return Math.max(0,item.cost-city.production)*productionPrice
 }
-export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvement>):Yield {
+export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvement>,claims?:Record<number,number>):Yield {
   const has=(name:string)=>Number(c.buildings.includes(name))
   const learned=(id:string)=>Number(p.techs.includes(id))
   const environment=terrain[c.tile]
@@ -96,7 +98,7 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
   out.production+=local.production
   out.gold+=local.gold
   const counts={farm:0,mine:0,road:0}
-  for(const i of radius(c.tile,2)) if(improvements[i]) counts[improvements[i]]++
+  for(const i of radius(c.tile,2)) if(improvements[i]&&(!claims||claims[i]===c.id)) counts[improvements[i]]++
   out.food+=Math.min(counts.farm,c.population)*2
   out.production+=Math.min(counts.mine,c.population)*(1+learned('geometry'))
   out.gold+=Math.min(counts.road,c.population)

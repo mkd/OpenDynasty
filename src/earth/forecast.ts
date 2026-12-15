@@ -2,7 +2,7 @@
 import { production } from './content.ts'
 import { distance, withWorld } from './geography.ts'
 import { usesCitizen } from './roster.ts'
-import { cityIncome, growth } from './rules.ts'
+import { cityIncome, currentBuild, growth } from './rules.ts'
 import type { City, Improvement, View, Yield } from './types.ts'
 
 export const capacity=(v:View)=>v.self.techs.includes('biology')?20:12
@@ -15,9 +15,9 @@ export function growthTime(c:City,y:Yield) {
  * city sees three rings, so its entire two-ring work area is in the view. */
 export function improvementForecast(v:View,tile:number,choice:Improvement) {
   const proposed={...v.improvements,[tile]:choice}
-  const cities=v.cities.filter(c=>c.owner===v.me && distance(c.tile,tile)<=2)
+  const cities=v.cities.filter(c=>c.owner===v.me && distance(c.tile,tile)<=2 && (!v.claims||v.claims[tile]===c.id))
   return withWorld(v.mapSeed,()=>cities.map(city=>({
-    city, before:v.yields[city.id], after:cityIncome(city,v.self,proposed)
+    city, before:v.yields[city.id], after:cityIncome(city,v.self,proposed,v.claims)
   })),v.players.length)
 }
 
@@ -47,7 +47,7 @@ export function forecast(v:View,c:City):Record<string,number> {
       if(future.population<cap && future.food>=growth(future)) {
         future.food=0
         future.population++
-        income=cityIncome(future,v.self,v.improvements)
+        income=cityIncome(future,v.self,v.improvements,v.claims)
       }
     }
     // Growth resolves before training. A departing citizen must leave one behind.
@@ -56,4 +56,16 @@ export function forecast(v:View,c:City):Record<string,number> {
   }
   cities.set(c.id,eta)
   return eta
+}
+
+// Preview the order in its own view so cached ETAs for the live city remain intact.
+export function districtForecast(v:View,c:City,change:Pick<City,'mandate'|'pin'>) {
+  return withWorld(v.mapSeed,()=>{
+    const future={...c,...change}
+    const income=cityIncome(future,v.self,v.improvements,v.claims)
+    const draft={...v,yields:{...v.yields,[c.id]:income}}
+    const key=currentBuild(future,v.self)
+    return {income,key,grow:c.population<capacity(v)?growthTime(future,income):null,
+      build:key==='research'?null:forecast(draft,future)[key]}
+  },v.players.length)
 }

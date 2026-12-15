@@ -133,7 +133,7 @@ function priority(a:LocalDeposit,b:LocalDeposit) {
 // A three-hex minimum between city centers makes these districts disjoint.
 // One resident can work one deposit. Recalculate after growth, discovery or
 // conquest so benefits always follow the current population and owner.
-export function cityResources(city:Pick<City,'tile'|'population'>,empire:Pick<Empire,'techs'>) {
+export function cityResources(city:Pick<City,'tile'|'population'|'pin'|'mandate'> & Partial<Pick<City,'building'>>,empire:Pick<Empire,'techs'|'modern'>) {
   const deposits:LocalDeposit[]=[]
   for(const tile of [city.tile,...neighbors(city.tile)]) {
     const id=resourceAt(tile)
@@ -141,7 +141,12 @@ export function cityResources(city:Pick<City,'tile'|'population'>,empire:Pick<Em
     const tech=resources[id].requires
     deposits.push({id,tile,locked:!!tech&&!empire.techs.includes(tech),active:false})
   }
-  deposits.sort(priority)
+  if(empire.modern) {
+    const {pin,mandate}=city
+    const industrial=mandate==='industry'||(mandate!=='growth'&&city.building==='research')
+    deposits.sort((a,b)=>Number(a.locked)-Number(b.locked)||Number(b.tile===pin)-Number(a.tile===pin)||
+      (industrial?resources[b.id].production-resources[a.id].production:0)||priority(a,b))
+  } else deposits.sort(priority)
   const result={food:0,production:0,gold:0,defense:0,deposits}
   for(const [i,d] of deposits.entries()) {
     if(i>=city.population||d.locked) break

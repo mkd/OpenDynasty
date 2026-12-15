@@ -19,7 +19,7 @@ export type Unit = {
 export type Mandate='growth'|'learning'|'industry'
 export type Plan={name:string,items:string[]}
 export type City = {
-  mandate?:Mandate, queue?:string[],
+  mandate?:Mandate, queue?:string[], pin?:number,
   id:number, owner:number, founder:number, tile:number, name:string, population:number,
   food:number, production:number, purchased?:number, building:string, buildings:string[], founded:number
 }
@@ -53,6 +53,7 @@ export type Game = {
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
   exchanges?:Exchange[], partnership?:Partnership,
+  claims?:Record<number,number>,
   modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
@@ -68,6 +69,7 @@ export type Command = CommerceCommand
  | {type:'rename',city:number,name:string}
  | {type:'sleep'|'wake'|'auto',unit:number}
  | {type:'improve',unit:number,choice:Improvement}
+ | {type:'pin',city:number,tile:number|null}
  | {type:'mandate',city:number,choice:Mandate}
  | {type:'queue',city:number,choice:string}
  | {type:'dequeue',city:number,index:number}

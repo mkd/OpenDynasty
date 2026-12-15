@@ -169,7 +169,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       main+=problem?hexResource(v,tile):district(v,tile)
     }
     if(meta.skill==='improve') main=(['farm','mine','road'] as const).map(choice=>{
-      const reason=!u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements)
+      const reason=!u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements,v.claims)
       return act({type:'improve',unit:u.id,choice},'Build '+choice,reason?'':improvementHint(v,tile,choice),reason)
     }).join('')
     if(v.frontier&&meta.skill==='scout'&&!p.contacts.length)
