@@ -1,0 +1,2 @@
+# Preserve the publishers’ exact bytes across checkouts and source archives.
+LICENSES/*.txt -text whitespace=-blank-at-eof

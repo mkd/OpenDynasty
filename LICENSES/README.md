@@ -1,12 +1,10 @@
 # Release preparation
 
-Include both unmodified English license texts in source and release packages. To retrieve a missing text from its publisher, run the relevant command at the repository root.
+Distribute these unmodified English texts alongside [the licensing policy](../LICENSE.md), [art credits](../docs/art.md) and [music notes](../docs/audio.md).
 
-```sh
-curl --fail --location --proto '=https' --proto-redir '=https' --remove-on-error \
-  https://www.gnu.org/licenses/agpl-3.0.txt -o LICENSES/AGPL-3.0-only.txt
-curl --fail --location --proto '=https' --proto-redir '=https' --remove-on-error \
-  https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt -o LICENSES/CC-BY-SA-4.0.txt
-```
+| File | Publisher's original |
+| --- | --- |
+| [AGPL-3.0-only.txt](AGPL-3.0-only.txt) | [Free Software Foundation](https://www.gnu.org/licenses/agpl-3.0.txt) |
+| [CC-BY-SA-4.0.txt](CC-BY-SA-4.0.txt) | [Creative Commons](https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt) |
 
-Verify that each file contains the full legal text for the version in [the licensing policy](../LICENSE.md), including the closing sections. Check the files into source control. Include the relevant third-party notices in the release and verify that the source link from the hosted application resolves to its exact build.
+At release time download `source.zip` from each host. Unpack it and run `node --test tests/licenses.test.mts` from the directory containing `package.json`. This checks both files against the publisher downloads and confirms the credits are present. Check third-party notices and verify that the source link from the hosted application resolves to its exact build.

@@ -15,7 +15,8 @@ const images = ['public/concepts/living-antiquity.png',
   ...['units','cities','nature','resources','fauna','trees','company','stable','fleet','machines','frontier','expedition'].map(name=>'public/art/'+name+'.webp')]
 const sourceFiles = [
   'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
-  'LICENSE.md', 'LICENSES/README.md', 'README.md', 'server/edge.mjs',
+  '.gitattributes', 'LICENSE.md', 'LICENSES/README.md', 'LICENSES/AGPL-3.0-only.txt', 'LICENSES/CC-BY-SA-4.0.txt',
+  'README.md', 'server/edge.mjs', 'tests/licenses.test.mts',
   'deploy/gateway.mjs', 'deploy/worker.mjs', 'drizzle/0000_worlds.sql',
   'tests/edge.test.mts', 'tests/earth.test.mts', 'tests/geography.test.mts',
   ...readdirSync('src/earth').filter(f=>/^[a-z]+\.(ts|css)$/.test(f)).map(f=>'src/earth/'+f),
