@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { kinds, roster, type Kind } from '../src/earth/roster.ts'
-import { closeUnit, renderPose, type Formation } from '../src/earth/models.ts'
+import { renderPose, type Formation } from '../src/earth/models.ts'
 import { armJoint, gestureFor, motionFrame, posture, type Gesture } from '../src/earth/modelpose.ts'
 import { sub, type Point } from '../src/earth/modelmesh.ts'
 import type { Terrain } from '../src/earth/geography.ts'
@@ -52,10 +52,7 @@ test('moving formations and detailed inspection render for each model family',()
   }
 })
 
-test('near-camera animation preserves distant illustrations and reduced-motion poses',()=>{
-  assert.equal(closeUnit(150,'cinematic'),false)
-  assert.equal(closeUnit(220,'cinematic'),true)
-  assert.equal(closeUnit(245,'tactical'),false)
+test('sculpted animation preserves reduced-motion poses',()=>{
   const watch={kind:'explorer',id:2,stance:'sentry',auto:false,asleep:false} as const
   assert.equal(motionFrame(0,false,false,watch).frame,0)
   assert.equal(motionFrame(0,false,true,watch).gesture,'sentry')

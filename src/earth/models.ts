@@ -15,12 +15,6 @@ import { fleet } from './modelnavy.ts'
 
 export type Formation = 'vanguard' | 'company' | 'column'
 
-// Cinematic keeps the painted portraits at the normal strategy distance.
-// Tactical prioritizes legibility, even at its nearest zoom.
-export function closeUnit(hexWidth:number,display:string) {
-  return display==='cinematic' && hexWidth>=195
-}
-
 function appearance(kind:Kind,terrain:Terrain) {
   const {form,domain}=roster[kind]
   if(domain==='land' && (terrain==='coast' || terrain==='ocean')) return 'embarked'

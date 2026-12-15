@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Static, high detail illustration for the strategy camera. Marches, a free
-// orbit and the entire Sculpted mode use the articulated renderer instead.
+// One anchored illustration at every strategy zoom, including travel.
+// Embarkation changes the vehicle. New terrain alone never swaps costumes.
 import { roster } from './roster.ts'
 import { stamp, unitSheet } from './atlas.ts'
 import type { Terrain } from './geography.ts'
@@ -26,8 +26,7 @@ export function illustration(c:Brush,x:number,y:number,size:number,kind:Kind,era
   terrain:Terrain,variant:Formation,facing:1|-1=1) {
   const entry=roster[kind]
   const embarked=entry.domain==='land' && (terrain==='coast'||terrain==='ocean')
-  const name=embarked?(era>=2?'ship':'boat'):terrain==='desert'&&kind==='explorer'?'camel':
-    terrain==='desert'&&kind==='settler'?'caravan':kind
+  const name=embarked?(era>=2?'ship':'boat'):kind
   const page=name===kind?unitSheet(kind):'units'
   const broad=name!==kind||!['warrior','worker','explorer','infantry','civil'].includes(entry.form)
   const count=variant==='column'?3:variant==='company'?2:1
@@ -44,7 +43,10 @@ export function illustration(c:Brush,x:number,y:number,size:number,kind:Kind,era
     const px=(count===3?(lead?0:i?1:-1):i-(count-1)/2)*(broad?.58:.434)*size*scale
     const py=foot-(lead?0:.092*size)
     const s=size*scale*(lead?1:.92)
-    contact(c,px,py-s*(broad?.058:.032),s*(broad?.82:.4))
+    const footY=py-s*(broad?.058:.032)
+    const span=s*(broad?.82:.4)
+    contact(c,px+s*.042,footY+s*.008,span*1.15,.235)
+    if(entry.domain!=='air') contact(c,px,footY,span*.77,.154)
     const rise=entry.domain==='air'?s*.14:entry.domain==='sea'?s*.085:0
     drawn=stamp(c,page,name,px,py-rise,s*.81,s*.653)
   }

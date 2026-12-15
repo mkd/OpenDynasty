@@ -16,7 +16,8 @@ import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from '.
 import { Landscape, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
-import { closeUnit, drawFormation } from './models.ts'
+import { drawFormation } from './models.ts'
+import { drawCrest } from './heraldry.ts'
 import { civs } from './content.ts'
 import type { View, Unit } from './types.ts'
 
@@ -43,6 +44,7 @@ export class EarthMap {
   private frame=0
   private last=0
   private dirty=true
+  private contrast=matchMedia('(prefers-contrast: more)')
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
   private pos={x:WIDTH/2,y:HEIGHT/2}
   private tileSize=0
@@ -303,6 +305,7 @@ export class EarthMap {
       canvas.addEventListener(ev,lift,{signal})
     }
     document.addEventListener('visibilitychange',()=>this.request(),{signal})
+    this.contrast.addEventListener('change',()=>this.invalidate(),{signal})
     this.reduced.addEventListener('change',()=>this.invalidate(),{signal})
   }
 
@@ -400,11 +403,13 @@ export class EarthMap {
       const size=w*(inTown?.61:prefs.display==='tactical'?.72:.98)
       if(inTown) p.x+=w*.275
       const facing=this.facing.get(u.id)??1
-      if(m || prefs.display==='sculpted' || closeUnit(w,prefs.display) ||
+      if(prefs.display==='sculpted' ||
         !illustration(c,p.x,p.y,size,u.kind,owner.era,terrain[id],prefs.formation,facing)) {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,terrain[id],
           this.reduced.matches?0:t,!!m,facing,0,nation.style,prefs.formation,u)
       }
+      drawCrest(c,p.x-size*.292,p.y+size*(inTown?.034:.146),clamp(w*.124,13,22),
+        nation.color,u.owner,view.me,view.relations[u.owner],u.hp,this.contrast.matches||prefs.display==='tactical')
       if(u.owner===view.me && (w>=50||this.unit===u.id))
         drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
       if(stack.length>1) {
