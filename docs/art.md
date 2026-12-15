@@ -76,3 +76,47 @@ Single draws of the camera study with Node 24 and a native Canvas 2D adapter, in
 | 80 | 25 | 62.10 | 1116 / 47 / 49 | 1111 / 86 / 86 |
 
 Only the cached terrain pixels and depth arrays count toward these MiB figures. Vector paths, sprites, screen canvases and driver allocations are additional. Above 100 px per hex the renderer creates [breakers](../src/earth/strand.ts) on demand, tied to the same bounded terrain entries. At 100 px or below it skips those strokes. The existing relief grid and art sheets retain their native resolutions. Cold painting remains the main cost. These measurements precede the final change to the foam opacity and are diagnostic samples. Verify device-specific scrolling, scaling and frame timing separately in a browser.
+
+## 0.10 city and camera study
+
+A settlement keeps its founder’s skyline. In the illustrated views, the taller town and walled city reuse the original tower or stepped roof from the first settlement. The current seat owns the numbered flag and label border. In Sculpted, the original regional monument remains at the end of the central avenue. The same six new vector studies appear in both treatments.
+
+Review a harbor at 245 px per hex on Living Frontiers seed 17. Hold the camera fixed. Compare population 1 in era 0, population 6 in era 2 with a library and market, then population 14 in era 5 with walls, university, institute and factory added. Transfer ownership while keeping the founder and the final era unchanged. The matched review used timber, tile and adobe founders, a synthetic projected view and both 1× and 2× density. The factory has two chimneys, the market has a striped awning and the institute replaces the library’s roof with an observatory dome. The orbital dish occupies the same plot as the previous era’s tower. Ward foundations avoid water, so a narrow shore can omit a building. Markets on suitable coasts add a landing with cargo.
+
+At an owned city, compare the dotted gold work radius with the cyan assignment edge. They separate when two cities compete for land. Green rings show active deposits. These marks use the current seat’s projected claims and resource assignments. On small screens the city panel explains the same marks.
+
+| Hex width in CSS pixels | What stays visible |
+| --- | --- |
+| 145 and above | Full scenery and tree motion. High-density viewports can use 1200 px ground patches, 448 px sculpted settlements and 512 px formation rasters. Large windows fall back to 800 px patches when needed. |
+| 76 to below 145 | Regional relief at 800 px, static trees, swimming wildlife, city wards and owner standards. |
+| Below 76 | A 100 px relief patch samples the same land, coast and river fields every fourth pixel. Shoals and resources remain. Idle scenery stops. Routes, numbered seats, orders, health, stack counts and active movement stay visible. A compact seat number takes the flag’s place on city labels. |
+
+### Matched camera timings
+
+The same Node 24 native Canvas 2D adapter as in the earlier study drew a 1485 × 1012 CSS pixel map. The seed 17 Harbor fixture added a developed town, a damaged unit and an active road via River Fair. Cold clears terrain, repeat invalidates the background, and pan moves east one hex. Neither repeat nor pan required any new relief patches in this sample.
+
+| Width | Patches | Terrain MiB 1× / 2× | Milliseconds cold / repeat / pan 1× | Milliseconds cold / repeat / pan 2× |
+| --- | ---: | ---: | ---: | ---: |
+| 198 | 6 | 15.56 / 33.87 | 514 / 39 / 38 | 676 / 88 / 86 |
+| 130 | 9 | 23.35 / 23.35 | 523 / 39 / 40 | 560 / 89 / 89 |
+| 50.05 | 49 | 2.34 / 2.34 | 108 / 37 / 35 | 159 / 73 / 71 |
+
+A second sweep started with an empty terrain cache at 245 px, stepped down by 2 px through 51 and finished at 50.05. Across 99 draws, the slowest were 341 ms at 79 px on 1× and 490 ms on the initial 2× draw. Peak terrain rasters reached 62.10 and 112.92 MiB. The first 2× run spent 562 ms rebuilding nine patches at 143 px. Reusing the higher-density patches reduced that crossing to 157 ms with zero relief rebuilds. The cache keeps a common ceiling of about 166 MiB across all levels.
+
+The terrain figures count canvas pixels and depth per cached entry, including conservative double counting for shared arrays. The twelve decoded WebP sheets add about 71.98 MiB at four bytes per pixel. Two 2× screen canvases add about 45.86 MiB. These estimates omit paths, scratch space, sprites, graphics driver allocations and the rest of the interface. Cold painting can still stall. These are isolated samples, and browser performance on target hardware needs separate verification.
+
+## Contributing a layered ward
+
+The [six editable masters](../src/earth/wards.ts) are original work by OpenDynasty contributors under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The file’s code is AGPL-3.0-only. Canvas and the standalone SVG writer share the same ordered layers. A path’s coordinates use an 80 × 100 drawing area, and the front step is centered at the bottom. Each exported SVG has named path layers and a 640 × 800 display size.
+
+From a fresh checkout with Node 24, export the market and verify the rendering tests. No image editor or additional package is required for this example.
+
+```sh
+node --input-type=module -e "import {wardSVG} from './src/earth/wards.ts'; process.stdout.write(wardSVG('market'))" > market.svg
+shasum -a 256 market.svg
+node --test tests/wards.test.mts tests/terrain.test.mts tests/terrain-cache.test.mts
+```
+
+The unmodified market exports with SHA-256 `bba341e6cf98a977887ddabb63d95a782ebae0ad4c3d942f15e3fbf4e7b2b61f`. Other master names are `works`, `hall`, `observatory`, `tower` and `orbital`.
+
+For a new variant, edit the ordered fill and path pairs in the master. If drawing in a vector editor, flatten transforms to path coordinates and bring the paths back into the master in paint order. Keep the shadow first and keep roof highlights clear of the edge. Re-export, run the tests and compare a growing coastal city at the three widths above. Include the editable source, export, author credit, source provenance and change description in the contribution. Record the game version, seed, founder, era, buildings, map style, display scale and camera location in any visual regression report.
