@@ -87,6 +87,33 @@ test('online worlds bind seats to trusted identities, guard stale writes and sur
   assert.deepEqual((await restored('')).data.rooms,[])
 })
 
+test('managed hosts restore the room row with its seats and provide automatic saves only',async t=>{
+  const original=server(),recovered=server()
+  t.after(()=>{original.db.close(); recovered.db.close()})
+  const name='recovery-player'
+  const host=await original.client(name)
+  const {code,revision}=(await host('',{civ:'egypt',bots:1,mapSeed:17})).data
+  const started=await host('/start',{code,revision,frontier:true})
+  const active=await host('/command',{code,revision:started.data.revision,command:{type:'found',unit:1}})
+  assert.equal(active.status,200)
+  const row=original.db.prepare('SELECT code,revision,members,state,updated FROM worlds WHERE code=?').get(code)!
+  recovered.db.prepare('INSERT INTO worlds(code,revision,members,state,updated) VALUES(?,?,?,?,?)')
+    .run(row.code,row.revision,row.members,row.state,row.updated)
+  const owner=await recovered.client(name)
+  const other=await recovered.client('another-identity')
+  assert.equal((await other('/'+code)).status,404)
+  assert.deepEqual((await owner('/'+code)).data,active.data)
+  const user=(await recovered.call(name,'session')).data.user
+  assert.equal((await recovered.call(name,'checkpoints',undefined,user)).status,404)
+  for(const path of ['checkpoints','checkpoints/restore','guest','register','login'])
+    assert.equal((await recovered.call(name,path,{},user)).status,404,path)
+  const order={code,revision:active.data.revision,command:{type:'end'}}
+  const played=await owner('/command',order)
+  assert.equal(played.data.turn,2)
+  assert.deepEqual(played,await host('/command',order))
+  assert.deepEqual(await owner('/'+code),played)
+})
+
 test('managed solo guest cannot impersonate another seat and bots resolve after founding',async t=>{
   const {client,call,db}=server()
   t.after(()=>db.close())
