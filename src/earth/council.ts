@@ -2,6 +2,7 @@
 import { ageName } from './ages.ts'
 import { infrastructurePanel } from './infrastructure.ts'
 import { displayDate, turnLabel } from './calendar.ts'
+import { orbitPanel } from './flight.ts'
 import { prefs } from './preferences.ts'
 import { count, term, tr } from './i18n.ts'
 import { civicPanel,reformHint } from './charter-panel.ts'
@@ -128,7 +129,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     }
     return tradePanel(v,act)+exchangePanel(v,act)+heading(tr('Planetary race','Carrera espacial'),tr('Road to Mars','Rumbo a Marte'))+
       '<p>'+tr('Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.','Descubre la ingeniería planetaria y completa cuatro proyectos en tus ciudades. Gana la primera colonia permanente.')+'</p>'+
-      projects.map(key=>`<div class="between line"><span>${term(production[key].name)}</span><small>${escapeHtml(term(projectStatus(key)))}</small></div>`).join('')+
+      orbitPanel(v)+projects.map(key=>`<div class="between line"><span>${term(production[key].name)}</span><small>${escapeHtml(term(projectStatus(key)))}</small></div>`).join('')+
       (v.milestones?'<div class="highlight"><b>'+tr('Public milestones','Hitos públicos')+'</b>'+v.milestones.map((list,i)=>
         '<small>'+term(civs[v.players[i].civ].name)+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>term(production[id].name)).join(' · '):'')+
         (list.length===3?' · <strong>'+tr('Final launch window','Última ventana de lanzamiento')+'</strong>':'')+'</small>').join('')+'</div>':'')+
