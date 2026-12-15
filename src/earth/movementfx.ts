@@ -2,14 +2,26 @@
 // Original movement sounds, CC BY-SA 4.0. All movement groups share the
 // map's half-second animation, with short decays after the piece comes to rest.
 import { hexCenter, terrain, WIDTH } from './geography.ts'
-import { roster } from './roster.ts'
+import type { accents } from './foley.ts'
+import { roster, type Form } from './roster.ts'
 import type { Unit } from './types.ts'
 
 export const motionLengths={
   steps:.71, march:.83, hooves:.8, wheels:.86, engine:1.04, wake:.98, flyby:1.2
 }
 type Sound=keyof typeof motionLengths
-export type MovementSound={name:Sound, level:number, speed:number, pan:number, stone?:boolean}
+type Accent=keyof typeof accents
+export type MovementSound={name:Sound, level:number, speed:number, pan:number, stone?:boolean,
+  accent?:Accent, center?:number}
+
+// Keep a recognisable family sound between upgrades. Its second layer
+// gives the advancing formation a distinct material and gait of its own.
+const travelAccent:Record<Form,Accent>={
+  worker:'tools',settler:'baggage',warrior:'leather',explorer:'branches',infantry:'boots',
+  rider:'bridle',elephant:'trumpet',wagon:'cargo',siege:'axle',tank:'treads',motor:'gear',
+  sail:'canvas',steamship:'paddle',sub:'sonar',carrier:'hull',plane:'propeller',rotor:'rotor',
+  jet:'jet',orb:'orbit',civil:'cloth',beast:'growl',saucer:'hover',storm:'foam'
+}
 
 export function movementSound(unit:Pick<Unit,'kind'|'tile'>, to:number):MovementSound {
   const {domain,form}=roster[unit.kind]
@@ -18,7 +30,9 @@ export function movementSound(unit:Pick<Unit,'kind'|'tile'>, to:number):Movement
   const dx=hexCenter(to).x-hexCenter(unit.tile).x
   const side=Math.sign(dx>WIDTH/2?dx-WIDTH:dx< -WIDTH/2?dx+WIDTH:dx)
   const cue=(name:Sound,level:number,speed=1,width=.29)=>({
-    name,level,speed,pan:side*width,stone:ground==='hills'||ground==='mountains'||ground==='ice'
+    name,level,speed,pan:side*width,
+    accent:name==='wake'&&domain==='land'?travelAccent.sail:travelAccent[form],
+    stone:ground==='hills'||ground==='mountains'||ground==='ice'
   })
   if(domain==='air') return cue('flyby',.36,form==='rotor'?.83:1,.68)
   if(domain==='sea'||ground==='ocean'||ground==='coast')

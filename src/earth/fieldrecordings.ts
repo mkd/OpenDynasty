@@ -2,15 +2,16 @@
 // Original environmental and battle fallback audio, CC BY-SA 4.0. These sounds
 // are synthesized once per audio context. No downloads or game RNG required.
 import { variation } from './instruments.ts'
+import { accents, landmarks, renderFoley } from './foley.ts'
 import { motionLengths, renderMotion } from './movementfx.ts'
 
 export const fieldRate=24000
 const backgrounds={
-  wind:7.7,surf:5.82,river:6.16,birds:2.33,gulls:2.65,
+  ...landmarks,wind:7.7,surf:5.82,river:6.16,birds:2.33,gulls:2.65,
   leaves:3.9, crickets:3.54, hearth:4.69, workshop:2.91,
   market:5.9,cart:3.24,works:5.29,traffic:4.7,aircraft:8.6
 }
-const duration={...backgrounds,...motionLengths,clash:1.04,impact:1.86,alarm:1.47}
+const duration={...backgrounds,...accents,...motionLengths,clash:1.04,impact:1.86,alarm:1.47}
 export type Recording=keyof typeof duration
 export type Atmosphere=keyof typeof backgrounds
 const {PI,sin,cos,exp,min,max,abs,sqrt,floor}=Math
@@ -265,7 +266,10 @@ export function fieldRecording(name:Recording,take=0) {
     case 'market': crowd(data,rand);break
     case 'traffic': case 'aircraft': case 'works': machinery(data,name,rand);break
     case 'clash': case 'impact': case 'alarm': case 'cart': transients(data,name,rand);break
-    default: renderMotion(data,fieldRate,name,rand)
+    default:
+      if(Object.hasOwn(motionLengths,name))
+        renderMotion(data,fieldRate,name as keyof typeof motionLengths,rand)
+      else renderFoley(data,fieldRate,name as keyof typeof accents|keyof typeof landmarks,rand)
   }
   // Fade overlapping beds along their outer edges. Trim one-shot attacks
   // and tails much more briefly to avoid clicks without dulling the transient.

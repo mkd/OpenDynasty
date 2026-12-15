@@ -2,6 +2,7 @@
 // Original environmental sound design, CC BY-SA 4.0.
 import { coordinates, distance, hexAt, hexCenter, neighbors, radius, riverTiles, terrain, WIDTH } from './geography.ts'
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
+import { landmarks } from './foley.ts'
 import { motionLengths } from './movementfx.ts'
 import { variation } from './instruments.ts'
 import { effectSlot, Samples, Takes } from './samples.ts'
@@ -9,6 +10,7 @@ import type { View } from './types.ts'
 
 const {min,max}=Math
 export type Mix=Record<Atmosphere,number>
+type Bearings=Partial<Mix>
 
 // A snapshot, not a reference to a match. Only the player's map projection
 // participates. Neither hidden terrain nor unseen cities can announce themselves.
@@ -21,7 +23,7 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
   const stream=sea ? 0 : riverTiles.has(tile) ? 1 : nearby.some(n=>riverTiles.has(n)) ? .42 : 0
   const wooded=ground==='forest'||ground==='jungle'
   const bare=ground==='mountains'||ground==='desert'||ground==='ice'||ground==='tundra'
-  let city=0,market=0,works=0
+  let city=0,market=0,works=0,temple=0,lab=0,press=0,relay=0,port=0
   for(const town of view.cities) {
     const d=distance(tile,town.tile)
     if(d>(isolated?0:2) || !view.visible.includes(town.tile)) continue
@@ -29,6 +31,13 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
     city=max(city,weight)
     if(town.buildings.includes('market')) market=max(market,weight)
     if(town.buildings.includes('factory')) works=max(works,weight)
+    if(town.buildings.includes('shrine')) temple=max(temple,weight)
+    if(town.buildings.includes('institute')) lab=max(lab,weight)
+    if(town.buildings.includes('library') && view.self.techs?.includes('printing')) press=max(press,weight)
+    if(town.owner===view.me && ['orbit','reactor','habitat','colony'].includes(town.building))
+      relay=max(relay,weight)
+    if(neighbors(town.tile).some(n=>view.visible.includes(n) && ['coast','ocean'].includes(terrain[n])))
+      port=max(port,weight)
   }
   const era=view.self.era
   const industry=era>=3
@@ -36,7 +45,29 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
   const birds=sea||ground==='ice' ? 0 : bare ? .029 : wooded ? .124 : .093
   const warm=Math.abs(coordinates(tile).lat)<53
   const trees=wooded ? 1 : nearby.some(n=>terrain[n]==='forest'||terrain[n]==='jungle') ? .51 : 0
+  const improvement=view.visible.includes(tile) && view.improvements?.[tile]
+  const wild=1-.78*city
   return {
+    iceCrack:ground==='ice'?.079:0,
+    sand:ground==='desert'?.088*wild:0,
+    woodpecker:ground==='forest'?.074*wild:0,
+    treeFrog:ground==='jungle'?.059*wild:0,
+    wolf:ground==='tundra'?.045*wild:0,
+    rockfall:ground==='mountains'?.063:0,
+    cowbells:ground==='hills'?.046*wild:0,
+    grasshopper:(ground==='grass'||ground==='plains') ? .029*wild : 0,
+    whale:ground==='ocean'?.053:0,
+    pebbles:ground==='coast'?.089:0,
+    drops:.056*stream,
+    hens:improvement==='farm'?.059:0,
+    picks:improvement==='mine'?.082:0,
+    bridge:improvement==='road'&&stream ? .085 : 0,
+    temple:temple*.069,
+    rail:industry?works*.107:0,
+    lab:lab*.054,
+    relay:relay*.064,
+    port:port*.073,
+    press:modern?0:press*.079,
     wind:(bare ? .179 : wooded ? .138 : .12)*(1-.55*city),
     surf:.24*coast,
     river:.191*stream,
@@ -58,7 +89,10 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
 // nearest visible member of each habitat, then crossfade the closest pair.
 // A row of identical coast tiles should never drown out its neighbouring town.
 type Point={x:number,y:number,size:number}
-const nearDetails=new Set<Atmosphere>(['birds','gulls','crickets','market','hearth','workshop','cart','traffic','aircraft'])
+const nearDetails=new Set<Atmosphere>([
+  ...Object.keys(landmarks) as (keyof typeof landmarks)[],
+  'birds','gulls','crickets','market','hearth','workshop','cart','traffic','aircraft'
+])
 function habitat(tile:number,towns:Set<number>) {
   const ground=terrain[tile]
   if(towns.has(tile)) return 'town'
@@ -77,6 +111,8 @@ export class MapListener {
   private anchor?:number
   private changed=false
   private result?:Mix
+  private pans:Bearings={}
+  get bearings() { return this.pans }
 
   get active() { return !!this.view }
   get pinned() { return this.anchor }
@@ -105,8 +141,24 @@ export class MapListener {
     // audio tick. Intermediate pointer locations allocate no audio nodes.
     this.changed=true
   }
+  // A reported result is always legible. Pan it only if the seat can
+  // actually see the source. Never triangulate a hidden event from sound.
+  perspective(tile:number|undefined) {
+    if(tile===undefined || !this.visible.has(tile) ||
+      this.anchor!==undefined && !this.visible.has(this.anchor)) return {pan:0,gain:1}
+    const center=this.anchor!==undefined?hexCenter(this.anchor):this.camera
+    if(!center) return {pan:0,gain:1}
+    const p=hexCenter(tile)
+    const raw=p.x-center.x
+    const dx=raw-WIDTH*Math.round(raw/WIDTH)
+    const range=max(2,min(12,510/(this.camera?.size??180)))
+    const distance=Math.hypot(dx,.87*(p.y-center.y))/range
+    return {pan:max(-.71,min(.71,.61*dx/range)),gain:.56+.44/(1+distance*distance)}
+  }
+
   mix() {
     if(this.changed) {
+      this.pans={}
       this.result=this.blend()
       this.changed=false
     }
@@ -142,28 +194,42 @@ export class MapListener {
       const source=locationMix(view,tile,true)
       if(!source) continue
       const gain=strength*weight/sum
+      const dx=hexCenter(tile).x-point.x
+      const pan=this.anchor===undefined?.76*(dx-WIDTH*Math.round(dx/WIDTH))/reach:0
       for(const key of Object.keys(source) as Atmosphere[]) {
         const detail=nearDetails.has(key)?.21+.79*zoom:1
         source[key]*=gain*detail
+        if(source[key]) this.pans[key]=(this.pans[key]??0)+source[key]*pan
         if(out) out[key]+=source[key]
       }
       out??=source
+    }
+    // Levels sum both habitats. Pan each layer by its own energy centre.
+    if(out) for(const key of Object.keys(this.pans) as Atmosphere[]) {
+      this.pans[key]=this.pans[key]!/out[key]
     }
     return out
   }
 }
 
-type Layer={gain:GainNode,level:number,next:number}
+type Layer={gain:GainNode,level:number,next:number,panner?:StereoPannerNode,bearing:number}
 const sporadic:Partial<Record<Atmosphere,[number,number]>>={
   birds:[4.1,10],gulls:[9,24],leaves:[4,8],crickets:[6,14],workshop:[9,25],
-  cart:[10,23],traffic:[3,7],aircraft:[26,51]
+  cart:[10,23],traffic:[3,7],aircraft:[26,51],
+  iceCrack:[21,46],sand:[7,15],woodpecker:[9,25],treeFrog:[7,23],wolf:[25,61],
+  rockfall:[23,51],cowbells:[12,32],drops:[5,16],grasshopper:[11,21],whale:[34,83],
+  pebbles:[7,21],hens:[11,31],picks:[6,19],bridge:[8,17],temple:[27,61],
+  rail:[16,37],lab:[12,33],relay:[11,19],port:[28,63],press:[12,30]
 }
 // Stagger arrivals so a city never introduces birds, crowds and vehicles
 // all on the same downbeat. The longer textures overlap after that.
 const arrival:Record<Atmosphere,number>={
   wind:0,surf:.25,river:.32,market:.28,works:.73,
   birds:.53,gulls:1.64,leaves:.76,crickets:2.79,hearth:0,workshop:1.86,
-  cart:3.85,traffic:.86,aircraft:6.62
+  cart:3.85,traffic:.86,aircraft:6.62,
+  iceCrack:3.4,sand:1.9,woodpecker:3.2,treeFrog:2.1,wolf:6.2,rockfall:5.7,
+  cowbells:3.1,drops:1.7,grasshopper:2.9,whale:7,pebbles:2.2,hens:1.8,picks:2.4,
+  bridge:2.2,temple:7.2,rail:3.9,lab:4.7,relay:2.1,port:5.3,press:3.73
 }
 
 export class FieldPlayer {
@@ -233,18 +299,25 @@ export class FieldPlayer {
 
   // Reuse the music clock. Long overlapping recordings move independently
   // across the stereo field. Calls and passing vehicles get intervals of quiet.
-  schedule(mix:Mix|undefined) {
+  schedule(mix:Mix|undefined,bearings?:Bearings) {
     const now=this.ctx.currentTime
     if(mix) for(const key of Object.keys(mix) as Atmosphere[]) {
       if(!mix[key] || this.layers.has(key)) continue
       if(key==='leaves'||key==='surf') void this.banks.request(key==='leaves'?'forest':'shore')
       const gain=this.ctx.createGain()
       gain.gain.value=0
-      gain.connect(this.volume)
-      this.layers.set(key,{gain,level:0,next:0})
+      const panner=bearings?this.ctx.createStereoPanner():undefined
+      if(panner) gain.connect(panner).connect(this.volume)
+      else gain.connect(this.volume)
+      this.layers.set(key,{gain,level:0,next:0,panner,bearing:0})
     }
     for(const [key,layer] of this.layers) {
       const level=mix?.[key]??0
+      const bearing=bearings?.[key]??0
+      if(layer.panner && bearing!==layer.bearing) {
+        layer.panner.pan.setTargetAtTime(bearing,now,.18)
+        layer.bearing=bearing
+      }
       if(level!==layer.level) {
         if(!layer.level && layer.next<=now) layer.next=now+arrival[key]*(.86+.44*this.rand())
         layer.gain.gain.setTargetAtTime(level,now,.26)
@@ -254,7 +327,7 @@ export class FieldPlayer {
       const bed=key==='leaves'?'forest':key==='surf'?'shore':undefined
       const recorded=bed && this.banks.get(bed)
       const interval=sporadic[key]
-      const passes=key==='traffic'||key==='aircraft'
+      const passes=key==='traffic'||key==='aircraft'||key==='rail'||key==='bridge'
       const pan=passes ? (this.rand()>.5 ? .87 : -.87) : (this.rand()-.5)*1.32
       const at=max(now+.063,layer.next)
       const speed=.866+.237*this.rand()

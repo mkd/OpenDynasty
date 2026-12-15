@@ -234,7 +234,12 @@ class Ensemble {
       case 'select': note('lute', 74, 0, .23, .16); break
       case 'move': {
         const { name, level, speed, pan } = motion ?? { name:'steps', level:.36, speed:1, pan:.22 }
-        this.field.play(bus, name, now, level, speed * (.953 + this.rand() * .094), -pan, pan, motion?.stone)
+        const center=motion?.center??0
+        const reach=pan*(1-Math.abs(center))
+        this.field.play(bus,name,now,level,speed*(.953+this.rand()*.094),center-reach,center+reach,motion?.stone)
+        if(motion?.accent && motion.center!==undefined) {
+          this.field.play(bus,motion.accent,now+.03,.43*level,.97+.06*this.rand(),center-.7*reach,center+reach)
+        }
         break
       }
       case 'recruit':
@@ -417,7 +422,9 @@ export class Soundscape {
 
   move(unit: Pick<Unit,'kind'|'tile'>, to: number) {
     if (to === unit.tile) return
-    this.trigger('move', movementSound(unit, to))
+    const motion=movementSound(unit,to)
+    const {pan,gain}=this.listener.perspective(to)
+    this.trigger('move',this.listener.active ? {...motion,center:pan,level:motion.level*gain} : motion)
   }
 
   preview(which: Preview) {
@@ -460,7 +467,7 @@ export class Soundscape {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return
     const location=this.listener.mix()
-    if (this.ambienceVolume) band.field.schedule(location)
+    if (this.ambienceVolume) band.field.schedule(location,this.listener.bearings)
     if (this.effectsVolume && this.listener.active) void band.field.banks.request('foley')
     if (!this.musicVolume) return
     const now = band.ctx.currentTime
