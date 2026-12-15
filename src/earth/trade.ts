@@ -24,7 +24,8 @@ type TradeCommand=Extract<Command,{type:'trade'}>
 export function announce(g:Game,reason:string|Message) {
   const trade=g.trade??={}
   trade.reason=typeof reason==='string'?reason:reason.text
-  for(const seat of [0,1]) news(g,seat,reason,g.frontier!.crossing,'trade')
+  const notice=typeof reason==='string'&&g.players[0].living?report('frontierNotice',{reason}):reason
+  for(const seat of [0,1]) news(g,seat,notice,g.frontier!.crossing,'trade')
 }
 
 // The fair is public. Caravans follow a commercial right of way over land,

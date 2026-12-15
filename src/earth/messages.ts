@@ -50,6 +50,8 @@ export const messages = {
   closed:['River Fair closed. Both payments pause until a detour or a new agreement.','Feria del Río cerrada. Los pagos se suspenden hasta acordar un desvío o un nuevo trato.'],
   bypass:['The bypass pays the carrier 1 gold per harvest. No toll is collected.','El desvío paga al transportista 1 de oro por cosecha. No se cobra peaje.'],
   expired:['River Fair agreement ended. New terms need both signatures.','Terminó el acuerdo de la Feria del Río. El nuevo acuerdo requiere ambas firmas.'],
+  deadline:['Turn {turn} deadline and grace period ended. {reason}','Terminó el plazo y el período de cortesía del turno {turn}. {reason}'],
+  frontierNotice:['{reason}','{reason}'],
   alert:['Withdraw your guard from River Fair before turn {turn} to avoid war.','Retira tu guardia de la Feria del Río antes del turno {turn} para evitar la guerra.']
 } as const
 

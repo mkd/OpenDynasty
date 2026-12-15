@@ -8,6 +8,8 @@ import { resourceEffect } from '../src/earth/resources.ts'
 import { pace, remaining } from '../src/earth/clock.ts'
 import { fieldGuide } from '../src/earth/help.ts'
 import { createGame, applyCommand, project } from '../src/earth/engine.ts'
+import { waitForAbsent } from '../server/turns.mjs'
+import { announce } from '../src/earth/trade.ts'
 import { hoverDetails } from '../src/earth/hover.ts'
 import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
 
@@ -101,4 +103,37 @@ test('server notices, validation and diplomacy retain precise numbers and unknow
   setLanguage('en')
   assert.equal(newsText(victory),victory.text)
   assert.equal(term('Incorrect account name or password.'),'Incorrect account name or password.')
+})
+
+test('new turn reminders and frontier notices switch language while preserving English fallbacks',t=>{
+  const start=createGame(['finland','rome'],0,17,'normal',false,'living')
+  const next=waitForAbsent(applyCommand(start,0,{type:'end'}))
+  const ready=next.players[0].news.at(-1)!
+  const waiting=next.players[1].news.at(-1)!
+  const trade=createGame(['finland'],1,17,'normal',true,'living')
+  announce(trade,'The offer lapsed. Propose your own terms when talks reopen.')
+  const event=trade.players[0].news.at(-1)!
+  const state=JSON.stringify([ready,waiting,event])
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  assert.match(newsText(ready),/turno 1.*conservaron su plaza/)
+  assert.match(newsText(waiting),/turno 1.*Conservas tu plaza/)
+  assert.match(newsText(event),/La oferta ha caducado/)
+  assert.equal(newsText({text:event.text}),event.text)
+  setLanguage('en')
+  assert.equal(newsText(waiting),'Turn 1 deadline and grace period ended. Your unissued orders waited. You keep your seat.')
+  assert.equal(newsText(event),trade.trade!.reason)
+  assert.equal(state,JSON.stringify([ready,waiting,event]))
+})
+
+test('v2 campaigns keep text-only turn reminders and frontier notices',()=>{
+  const game=waitForAbsent(createGame(['finland','rome'],0,17,'normal',false,true))
+  const trade=createGame(['finland'],1,17,'normal',true,true)
+  announce(trade,'A trading city changed hands. The agreement ended.')
+  for(const g of [game,trade]) for(const player of g.players) {
+    const event=player.news.at(-1)!
+    assert.equal(event.key,undefined)
+    assert.equal(event.params,undefined)
+    assert.equal(newsText(event),event.text)
+  }
 })

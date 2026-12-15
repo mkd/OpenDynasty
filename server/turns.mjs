@@ -2,6 +2,7 @@
 // Wall clocks belong to live rooms. The game and named checkpoints stay
 // deterministic and the clients never supply a deadline or elapsed time.
 import { applyCommand } from '../src/earth/engine.ts'
+import { report } from '../src/earth/messages.ts'
 import { news } from '../src/earth/state.ts'
 
 export const timedOut = 'The turn deadline passed. Your seat is safe. Review the new turn before giving orders.'
@@ -43,7 +44,8 @@ export function waitForAbsent(game) {
     if (p.bot) return
     const reason=waiting.includes(i)?'Your unissued orders waited. You keep your seat.':
       'Unfinished players waited and kept their seats.'
-    news(game,i,'Turn '+turn+' deadline and grace period ended. '+reason)
+    const notice=report('deadline',{turn,reason})
+    news(game,i,p.living?notice:notice.text)
   })
   return game
 }
