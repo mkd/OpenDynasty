@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Exchange, CommerceCommand, Partnership } from './commerce.ts'
 import type { Trade } from './trade.ts'
 import type { Kind } from './roster.ts'
 export type { Kind } from './roster.ts'
@@ -31,13 +32,14 @@ export type Leader = {
   government:string, religion:string, progress:number
 }
 export type Empire = Leader & {
-  modern?:true,
+  modern?:true, cooling?:Record<number,number>,
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Frontier = { crossing:number, harbor:number, inland:number }
 export type Game = {
+  exchanges?:Exchange[],
   rulesVersion?:'classic-v1'|'frontier-v1'|'classic-v2'|'frontier-v2', mapVersion?:'earth-hex-4'|'new-world-v1',
   modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
@@ -46,13 +48,14 @@ export type Game = {
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
+  exchanges?:Exchange[], partnership?:Partnership,
   modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
   visible:number[], explored:number[], relations:string[], income:Yield, yields:Record<number,Yield>
 }
-export type Command =
+export type Command = CommerceCommand
  | {type:'end'|'retire'}
  | {type:'sentry'|'fortify'|'recover'|'wait'|'mission',unit:number}
  | {type:'seek',unit:number}

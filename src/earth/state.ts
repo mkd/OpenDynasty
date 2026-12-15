@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { commerceBonus, portfolio } from './commerce.ts'
 import { tradeIncome } from './trade.ts'
 import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
@@ -137,6 +138,12 @@ function sumIncome(g:Game,me:number) {
   const alliances=g.relations[me].filter(x=>x==='allied').length
   income.gold+=2*alliances
   if(g.frontier) income.gold+=tradeIncome(g,me)
+  if(g.modern) {
+    const partnership=commerceBonus(g,me,income.science)
+    income.gold+=partnership.trade.gold
+    income.science+=partnership.science+partnership.trade.science
+    return {income,yields,partnership}
+  }
   income.science+=Math.ceil(income.science*.1*alliances)
   return {income,yields}
 }
@@ -156,7 +163,7 @@ function playerView(g:Game,me:number):View {
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
-    ...(g.modern?{modern:true}:{}),
+    ...(g.modern?{modern:true,exchanges:portfolio(g,me)}:{}),
     ...(g.frontier?{frontier:{...g.frontier}}:{}),
     ...(g.frontier&&g.trade?{trade:g.trade}:{}),
     self:{...self,news:self.news.slice(),progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,

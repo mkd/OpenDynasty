@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { settleExchanges, botCommerce } from './commerce.ts'
 import { checkTrade, recordTrade } from './trade.ts'
 import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
@@ -67,6 +68,7 @@ function finish(g:Game) {
 }
 function checkSurvival(g:Game) {
   if(g.frontier) checkTrade(g)
+  if(g.exchanges?.length) settleExchanges(g)
   g.players.forEach((p,i)=>{
     if(p.eliminated||g.cities.some(c=>c.owner===i)||g.units.some(u=>u.owner===i&&roster[u.kind].skill==='found')) return
     p.eliminated=true
@@ -84,13 +86,14 @@ function resolveRound(g:Game) {
   for(let me=0;me<g.players.length;me++) {
     const p=g.players[me]
     if(p.eliminated) continue
-    if(p.bot) runBot(g,me)
+    if(p.bot) {runBot(g,me);if(g.modern) { settleExchanges(g); botCommerce(g,me) }}
     automatic(g,me)
     checkSurvival(g)
     if(g.winner!==null) return
   }
   for(let i=0;i<g.players.length;i++) if(!g.players[i].eliminated) harvest(g,i)
   if(g.frontier) recordTrade(g)
+  if(g.exchanges?.length) settleExchanges(g,true)
   wakeWatch(g)
   finish(g)
   if(g.winner!==null) return

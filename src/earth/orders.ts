@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { commerceOrder } from './commerce.ts'
 import { tradeOrder } from './trade.ts'
 import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
@@ -245,6 +246,7 @@ export function order(g:Game,me:number,c:Command) {
       city.building=c.choice
       return
     }
+    case 'exchange': return commerceOrder(g,me,c)
     case 'trade': return tradeOrder(g,me,c)
     case 'diplomacy': return diplomacy(g,me,c.player,c.choice)
     case 'found': return found(g,unitOf(g,me,c.unit),c.name)
