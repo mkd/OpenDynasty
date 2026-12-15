@@ -335,10 +335,13 @@ export class Landscape {
         c.scale(w/GRAIN,h/GRAIN)
         if(cities?.size) {
           // Exclude the full hex footprint of towns crossing chunk seams.
-          const cells=new Path2D()
-          cells.rect(-SIZE,-SIZE,3*SIZE,3*SIZE)
+          let cells:Path2D|undefined
           for(let y=-1;y<=CHUNK;y++) for(let x=-1;x<=CHUNK;x++) {
             if(row+y<0||row+y>=HEIGHT||!cities.has(index(col+x,row+y))) continue
+            if(!cells) {
+              cells=new Path2D()
+              cells.rect(-SIZE,-SIZE,3*SIZE,3*SIZE)
+            }
             const cx=(x+.5+.5*((row+y)&1))*GRAIN, cy=(y+.5)*GRAIN
             cells.moveTo(cx,cy-GRAIN*2/3)
             cells.lineTo(cx+GRAIN*.5,cy-GRAIN/3)
@@ -348,7 +351,7 @@ export class Landscape {
             cells.lineTo(cx-GRAIN*.5,cy-GRAIN/3)
             cells.closePath()
           }
-          c.clip(cells,'evenodd')
+          if(cells)c.clip(cells,'evenodd')
         }
         if(layer.sea) {
           c.save()
@@ -382,6 +385,7 @@ export class Landscape {
           for(let i=0;i<Math.min(950,w*9);i++) {
             const u=rand()*CHUNK, v=rand()*CHUNK, length=rand()
             const x=sx+u*w, y=sy+v*h
+            if(x<-.1*w||x>width+.05*w||y< -3||y>height)continue
             const pulse=Math.sin(t*.003+u*5+v*32)
             if(pulse<.55) continue
             const brightness=Math.max(0,1-Math.abs(x-sun+y*.04)/(width*.12))

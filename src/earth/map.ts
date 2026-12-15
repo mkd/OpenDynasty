@@ -48,6 +48,8 @@ export class EarthMap {
   private background=document.createElement('canvas')
   private globe=document.createElement('canvas')
   private terrain=new Landscape()
+  private wind?:HTMLCanvasElement
+  private lastWind=-Infinity
   private weather=new Weather()
   private dusk?:number
   private observer:ResizeObserver
@@ -250,6 +252,7 @@ export class EarthMap {
       this.graphics=prefs.graphics
       this.terrain.clear()
     }
+    this.wind=undefined
     this.dpr=screenScale(this.width,this.height,window.devicePixelRatio||1,this.graphics)
     this.tileSize=this.constrain(this.tileSize || clamp(Math.min(this.width/(this.width<this.height?4.55:6.7),this.height/4.55),72,198))
     this.background.width=this.canvas.width=Math.round(this.width*this.dpr)
@@ -372,10 +375,31 @@ export class EarthMap {
     this.pos.x=wrap(this.pos.x)
     this.pos.y=clamp(this.pos.y,top,HEIGHT-top)
     this.dirty=true
+    this.lastWind=-Infinity
     this.request()
   }
   private request() {
     if (!this.frame && !this.stop.signal.aborted) this.frame=requestAnimationFrame(t=>this.draw(t))
+  }
+  // Only transient water and leaf highlights use this layer. Keep terrain,
+  // city art, units, text, controls and low-contrast borders at full scale.
+  // Never reuse wind after a camera, sight or graphics change.
+  private drawWind(c:CanvasRenderingContext2D,t:number,left:number,top:number,w:number,h:number) {
+    const paint=(brush:CanvasRenderingContext2D)=>this.terrain.animate(brush,t,left,top,w,h,
+      this.width,this.height,this.visible,this.towns,this.foreground)
+    if(this.graphics==='ultra'||this.dpr<=1)return paint(c)
+    if(!this.wind) {
+      this.wind=document.createElement('canvas')
+      this.wind.width=this.width
+      this.wind.height=this.height
+    }
+    if(t-this.lastWind>=96) {
+      const wind=this.wind.getContext('2d')!
+      wind.clearRect(0,0,this.width,this.height)
+      paint(wind)
+      this.lastWind=t
+    }
+    c.drawImage(this.wind,0,0)
   }
   private draw(t:number) {
     this.frame=0
@@ -401,9 +425,7 @@ export class EarthMap {
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
     const cities=this.towns
-    if(!this.quiet&&!strategic&&this.graphics!=='low') {
-      this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
-    }
+    if(!this.quiet&&!strategic&&this.graphics!=='low')this.drawWind(c,t,left,top,w,h)
     if(!this.quiet&&!strategic) traffic(c,this.rides,t)
     if(this.links.length) drawExchanges(c,this.links,tile=>this.screen(tile),w,h,this.quiet||strategic?0:t)
     for(const {tile,species,area} of this.swimmers) {
