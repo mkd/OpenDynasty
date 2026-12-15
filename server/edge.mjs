@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private hosting only. The upstream identity gateway must replace any
 // client-supplied identity header and reject anonymous traffic.
+import { gameTitle, saveNameError } from '../src/earth/game-title.ts'
 import { playerName, playerNameError } from '../src/earth/player-name.ts'
 import { WIDTH, HEIGHT, MAP_VERSION, validMapSeed } from '../src/earth/geography.ts'
 import { recipeError, supportedRecipe, frontierRequirement, validFrontier } from '../src/earth/frontier.ts'
@@ -77,9 +78,10 @@ function player(user, civ, seat, displayName = '') {
   return { user, civ, seat, displayName: alias(displayName) }
 }
 
-function summary(code, revision, members, state) {
+function summary(code, revision, members, state, title) {
   const { host, bots, turn, status } = state
   return { code, revision, host, bots, turn, status, ...publicResult(state), mapSeed: state.mapSeed ?? undefined,
+    ...(title ? {title} : {}),
     ...(state.clock ? {clock:state.clock} : {}),
     ...(state.game?.frontier || state.frontier ? { frontier: true } : {}),
     difficulty: state.difficulty ?? 'normal',
@@ -87,7 +89,7 @@ function summary(code, revision, members, state) {
 }
 
 function describe(code, revision, members, state, seat) {
-  return { ...summary(code, revision, members, state), view: state.game ? project(state.game, seat) : null }
+  return { ...summary(code, revision, members, state, members.find(m=>m.seat===seat)?.title), view: state.game ? project(state.game, seat) : null }
 }
 
 const membership = `EXISTS (SELECT 1 FROM json_each(worlds.members) AS member
@@ -100,7 +102,11 @@ async function list(db, user) {
     json_type(state, '$.game.frontier') AS frontier, json_extract(state,'$.clock') AS timer, ${resultColumns(true)},
     json_extract(state, '$.mapSeed') AS mapSeed, json_extract(state, '$.difficulty') AS difficulty
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
-  return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), {...row,clock:row.timer && JSON.parse(row.timer)})) }
+  return { rooms: rows.results.map(row => {
+    const members=JSON.parse(row.members)
+    return summary(row.code,row.revision,members,{...row,clock:row.timer && JSON.parse(row.timer)},
+      members.find(m=>m.user===user)?.title)
+  }) }
 }
 
 async function checkCapacity(db, user) {
@@ -142,7 +148,7 @@ async function dispatch(request, db) {
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
   } else {
-    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command|clock|name))?$/.test(path),
+    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command|clock|name|title))?$/.test(path),
       404, 'Unknown endpoint.')
     check(request.headers.get('origin') === url.origin, 403, 'Use the same site to play.')
     check(supplied, 400, 'Specify the current player.')
@@ -177,8 +183,11 @@ async function dispatch(request, db) {
   const overdue = member && expired(state.clock)
   if (!overdue && (read || (joining && member))) return describe(code, revision, members, state, member.seat)
   if (!overdue && !joining) check(body.revision === revision, 409, conflict)
-  if (!overdue && path === '/api/rooms/name') {
-    member.displayName = alias(body.displayName)
+  if (!overdue && (path === '/api/rooms/name' || path === '/api/rooms/title')) {
+    if (path === '/api/rooms/title') {
+      member.title=gameTitle(body.title)
+      check(member.title,400,saveNameError)
+    } else member.displayName = alias(body.displayName)
     const changed = await db.prepare('UPDATE worlds SET revision = revision + 1, members = ? WHERE code = ? AND revision = ?')
       .bind(JSON.stringify(members), code, revision).run()
     check(changed.meta.changes === 1, 409, conflict)

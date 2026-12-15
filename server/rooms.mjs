@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { gameTitle, saveNameError } from '../src/earth/game-title.ts'
 import { playerName, playerNameError } from '../src/earth/player-name.ts'
 import { publicResult, resultColumns } from './views.mjs'
 import { randomBytes } from 'node:crypto'
@@ -84,26 +85,30 @@ export function openRooms(db) {
     db.exec("ALTER TABLE seats ADD COLUMN order_history TEXT NOT NULL DEFAULT '[]'")
   if (!db.prepare('PRAGMA table_info(seats)').all().some(column => column.name === 'display_name'))
     db.exec('ALTER TABLE seats ADD COLUMN display_name TEXT')
+  // Only the owning seat reads its save title. The shared roster deliberately
+  // projects display names but no private labels, even for the host.
+  if (!db.prepare('PRAGMA table_info(seats)').all().some(column => column.name === 'save_title'))
+    db.exec('ALTER TABLE seats ADD COLUMN save_title TEXT')
   const history = db.prepare('SELECT order_history FROM seats WHERE code=? AND user=?')
   const remember = db.prepare('UPDATE seats SET order_history=? WHERE code=? AND user=?')
   const checkpoints = openCheckpoints(db)
   const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed, turn_clock AS timer'
   const tables = 'FROM rooms LEFT JOIN room_maps USING (code)'
-  const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier, ${resultColumns(false)}
+  const list = db.prepare(`${summary}, seats.save_title AS title, json_type(rooms.game, '$.frontier') AS frontier, ${resultColumns(false)}
     ${tables} JOIN seats USING (code) WHERE user = ? ORDER BY updated DESC, rooms.code`)
   const find = db.prepare(`${summary} ${tables} WHERE rooms.code = ?`)
   const forRoom = db.prepare('SELECT user, civ, display_name AS displayName FROM seats WHERE code = ? ORDER BY seat')
   const members = code => forRoom.all(code).map(({displayName, ...seat}) => displayName ? {...seat, displayName} : seat)
   const rename = db.prepare('UPDATE seats SET display_name = ? WHERE code = ? AND user = ?')
-  const findSeat = db.prepare('SELECT seat FROM seats WHERE code = ? AND user = ?')
+  const findSeat = db.prepare('SELECT seat, save_title AS title FROM seats WHERE code = ? AND user = ?')
   const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat, display_name) VALUES (?, ?, ?, ?, ?)')
   const load = db.prepare('SELECT game, format FROM rooms WHERE code = ?')
   const active = db.prepare("SELECT COUNT(*) AS n FROM rooms JOIN seats USING (code) WHERE user = ? AND status != 'finished'")
   const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
     revision = revision + 1, game = ?, updated = ?, turn_clock = ? WHERE code = ? AND revision = ?`)
 
-  function summarize({ frontier, timer, victor, lastProject, ...meta }) {
-    return { ...meta, ...publicResult({victor,lastProject}), ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members(meta.code) }
+  function summarize({ frontier, timer, victor, lastProject, title, ...meta }) {
+    return { ...meta, ...(title ? {title} : {}), ...publicResult({victor,lastProject}), ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
@@ -125,8 +130,8 @@ export function openRooms(db) {
     if (result.changes !== 1) throw new RequestError(409, 'The world changed. Refresh before sending another order.')
   }
   function response(code, user, game) {
-    const { seat } = findSeat.get(code, user)
-    return { ...summarize(find.get(code)), ...(game?.frontier ? { frontier: true } : {}), view: game ? project(game, seat) : null }
+    const { seat, title } = findSeat.get(code, user)
+    return { ...summarize({...find.get(code),title}), ...(game?.frontier ? { frontier: true } : {}), view: game ? project(game, seat) : null }
   }
   function create(user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes, displayName = '' }) {
     if (!validClock(clockMinutes)) throw new RequestError(400,clockError)
@@ -184,7 +189,7 @@ export function openRooms(db) {
     if (method === 'GET' && path === '/api/rooms') return { rooms: list.all(user).map(summarize) }
     if (method === 'POST' && path === '/api/rooms') return create(user, body)
     const read = method === 'GET' && /^\/api\/rooms\/[^/]+$/.test(path)
-    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command|clock|name)$/.test(path)))
+    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command|clock|name|title)$/.test(path)))
       throw new RequestError(404, 'Unknown room operation.')
     const code = codeOf(read ? path.split('/').pop() : body.code)
     const room = find.get(code)
@@ -212,6 +217,12 @@ export function openRooms(db) {
       throw new RequestError(409, 'The world changed. Refresh before sending another order.')
 
     let game = readGame(code)
+    if (path === '/api/rooms/title') {
+      const title=gameTitle(body.title)
+      if (!title) throw new RequestError(400, saveNameError)
+      db.prepare('UPDATE seats SET save_title=? WHERE code=? AND user=?').run(title,code,user)
+      return response(code,user,game)
+    }
     if (path === '/api/rooms/name') {
       rename.run(alias(body.displayName), code, user)
       // Notify polling peers without changing the saved simulation or timer.

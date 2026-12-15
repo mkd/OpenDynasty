@@ -94,6 +94,7 @@ export type Command = CivicOrder | CommerceCommand
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type TurnClock = {minutes:number,graceMs:number,deadline?:number,remainingMs?:number}
 export type RoomSummary = {
+  title?:string,
   result?:{civ:string,route:'mars'|'earth'},
   clock?:TurnClock,
   frontier?:true,

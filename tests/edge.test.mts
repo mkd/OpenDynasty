@@ -393,3 +393,26 @@ test('managed players can set and change a world alias independently of the gate
   assert.equal(peer.players[1].displayName,'Mar')
   assert.equal((await host('')).data.rooms[0].players[0].displayName,'Taivas')
 })
+
+test('managed seats get separate private labels without checkpoints or name disclosure',async t=>{
+  const {client,db,call}=server()
+  t.after(()=>db.close())
+  const host=await client('local-host'),guest=await client('friend'),other=await client('other')
+  const {code,revision}= (await host('',{civ:'egypt',bots:0})).data
+  const label={code,revision,title:'Private world'}
+  assert.equal((await other('/title',label)).status,404)
+  assert.equal((await host('/title',{...label,title:'<>!'})).status,400)
+  const named=await host('/title',label)
+  assert.equal(named.data.title,label.title)
+  const joined=await guest('/join',{code,civ:'finland'})
+  assert.ok(!JSON.stringify(joined.data).includes(label.title))
+  const game=await host('/start',{code,revision:joined.data.revision})
+  const next=await guest('/title',{code,revision:game.data.revision,title:'Our coast'})
+  assert.equal(next.data.title,'Our coast')
+  assert.equal(next.data.turn,game.data.turn)
+  assert.ok(!JSON.stringify(next.data).includes(label.title))
+  const latest=(await host('')).data
+  assert.equal(latest.rooms[0].title,label.title)
+  assert.ok(!JSON.stringify(latest).includes('Our coast'))
+  assert.equal((await call('local-host','checkpoints')).status,404)
+})

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { gameTitle, saveNameError } from '../src/earth/game-title.ts'
 import { RequestError } from './store.mjs'
 import { recipeError, supportedRecipe } from '../src/earth/frontier.ts'
 import { migrateGame } from '../src/earth/migration.ts'
@@ -20,7 +21,8 @@ export function openCheckpoints(db) {
     FROM checkpoints WHERE user=? ORDER BY id DESC`)
   const count = db.prepare('SELECT count(*) AS n FROM checkpoints WHERE user=?')
   const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game,display_name) VALUES(?,?,?,?,?,?,?)')
-  const fetch = db.prepare('SELECT civ,game,display_name AS displayName FROM checkpoints WHERE user=? AND id=?')
+  const saveTitle = db.prepare('UPDATE seats SET save_title=? WHERE code=? AND user=?')
+  const fetch = db.prepare('SELECT name,civ,game,display_name AS displayName FROM checkpoints WHERE user=? AND id=?')
   const remove = db.prepare('DELETE FROM checkpoints WHERE user=? AND id=?')
   return (method, path, user, body, {create, readGame, write, response}) => {
     if (method === 'GET' && path === '/api/checkpoints') {
@@ -30,9 +32,8 @@ export function openCheckpoints(db) {
     if (method !== 'POST') throw new RequestError(404, 'Unknown save operation.')
     if (path === '/api/checkpoints') {
       const {code, revision} = body
-      const name = typeof body.name === 'string' ? body.name.trim() : ''
-      if (!name || name.length > 48 || /[\p{Cc}<>]/u.test(name))
-        throw new RequestError(400, 'Enter a save name of up to 48 characters without angle brackets.')
+      const name = gameTitle(body.name)
+      if (!name) throw new RequestError(400, saveNameError)
       if (typeof code !== 'string' || !/^[0-9A-F]{8}$/.test(code))
         throw new RequestError(400, 'Invalid world code.')
       const room = db.prepare(`SELECT revision,status FROM rooms WHERE code=? AND host=?
@@ -46,6 +47,7 @@ export function openCheckpoints(db) {
         throw new RequestError(409, 'Shared worlds save automatically.')
       const seat = db.prepare('SELECT display_name FROM seats WHERE code=? AND user=?').get(code,user)
       const result = insert.run(user, name, game.players[0].civ, game.turn, Date.now(), JSON.stringify(game),seat.display_name)
+      saveTitle.run(name,code,user)
       return {id: result.lastInsertRowid}
     }
     const {id} = body
@@ -64,6 +66,7 @@ export function openCheckpoints(db) {
         civ: row.civ, displayName: row.displayName ?? '', bots: game.players.length - 1, mapSeed: game.mapSeed, difficulty: game.difficulty
       })
       write(copy, game)
+      saveTitle.run(row.name,copy.code,user)
       return response(copy.code, user, game)
     }
     throw new RequestError(404, 'Unknown save operation.')

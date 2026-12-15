@@ -241,6 +241,8 @@ test('named solo saves survive registration and restart, restore independently, 
     assert.equal((await request('checkpoints/'+path,other,{id})).status,404)
   const restored=await (await request('checkpoints/restore',account,{id})).json()
   assert.notEqual(restored.code,code)
+  assert.equal(restored.title,save.name)
+  assert.equal((await room('/'+code,account)).title,save.name)
   assert.deepEqual(restored.view,start.view)
   assert.equal((await room('/'+code,account)).turn,2)
   assert.equal((await request('checkpoints/delete',account,{id})).status,200)
@@ -372,6 +374,7 @@ test('SQLite upgrade defaults existing lobbies, games and checkpoints to Normal 
   try {
     db.exec(`
       ALTER TABLE rooms DROP COLUMN difficulty;
+      ALTER TABLE seats DROP COLUMN save_title;
       UPDATE rooms SET game=json_remove(game,'$.difficulty') WHERE game IS NOT NULL;
       UPDATE checkpoints SET game=json_remove(game,'$.difficulty');
     `)
@@ -385,6 +388,7 @@ test('SQLite upgrade defaults existing lobbies, games and checkpoints to Normal 
   assert.equal(saves[0].difficulty,'normal')
   const copy=await (await request('checkpoints/restore',user,{id})).json()
   assert.equal(copy.difficulty,'normal')
+  assert.equal(copy.title,'Legacy')
   assert.deepEqual(copy.view,game.view)
   await restart()
   const next=await room('/command',user,{code,revision,command:{type:'end'}})
@@ -564,4 +568,34 @@ test('a solo checkpoint keeps its player name independently of later edits to th
   assert.equal(restored.players[0].displayName,'Cielo')
   assert.deepEqual(restored.view,game.view)
   assert.equal((await room('/'+game.code,owner)).players[0].displayName,'Invierno')
+})
+
+test('private titles survive starting and rejoining without exposing a name or copying a shared turn',async t=>{
+  const {create,room,request,identify,restart}=await fixture(t)
+  const host=await identify(),guest=await identify(),stranger=await identify()
+  const {code,revision}=await create(host,0)
+  const title='Cádiz & Turku'
+  const saved=await room('/title',host,{code,revision,title:' '+title+' '})
+  assert.equal(saved.title,title)
+  assert.equal(saved.revision,revision)
+  assert.equal((await request('rooms/title',stranger,{code,revision,title})).status,404)
+  const joined=await room('/join',guest,{code,civ:'finland'})
+  assert.equal(JSON.stringify(joined).includes(title),false)
+  assert.equal((await request('rooms/title',host,{code,revision,title})).status,409)
+  const game=await room('/start',host,joined)
+  assert.equal(game.title,title)
+  const personal=await room('/title',guest,{code,revision:game.revision,title:'Home',user:host.user})
+  assert.equal(personal.title,'Home')
+  assert.deepEqual(personal.view,(await room('/'+code,guest)).view)
+  assert.equal((await request('checkpoints',host,{...game,name:'Never'})).status,404)
+  await restart()
+  for(const [owner,mine,theirs] of [[host,title,'Home'],[guest,'Home',title]] as const) {
+    const resume=await room('/'+code,owner)
+    const list=await (await request('rooms',owner)).json()
+    assert.equal(resume.title,mine)
+    assert.equal(list.rooms[0].title,mine)
+    assert.equal(JSON.stringify(resume.players).includes(theirs),false)
+    assert.equal(JSON.stringify(list).includes(theirs),false)
+    assert.deepEqual((await (await request('checkpoints',owner)).json()).saves,[])
+  }
 })
