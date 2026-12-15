@@ -30,7 +30,7 @@ test('turn and era lead the localized header across the BC to AD boundary',()=>{
   } finally {setLanguage('en');prefs.calendar=true}
 })
 
-for(const frontier of [false,true]) test((frontier?'Frontiers':'Earth')+' plays to the same outcome with or without dates',()=>{
+for(const frontier of [false,true]) test((frontier?'Frontiers':'Earth')+' plays to the same outcome with or without dates',t=>{
   function play(show:boolean) {
     prefs.calendar=show
     let game=createGame(['finland'],1,frontier?17:undefined,'normal',frontier,true)
@@ -47,6 +47,7 @@ for(const frontier of [false,true]) test((frontier?'Frontiers':'Earth')+' plays 
   }
   try {
     const dated=play(true),undated=play(false)
+    t.diagnostic(JSON.stringify({withDates:dated.orders,withoutDates:undated.orders}))
     assert.equal(dated.orders,undated.orders)
     assert.deepEqual(dated.game,undated.game)
   } finally {prefs.calendar=true}
