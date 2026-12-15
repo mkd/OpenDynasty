@@ -112,6 +112,10 @@ header nav button.plain{width:38px;border:var(--line);padding:0;border-radius:50
 .civil .row{margin-top:6px}
 .civil button{font-size:13px;padding:7px}
 .reason{color:#e1ba91}
+.trade-panel{display:flex;flex-direction:column;gap:7px;overflow-wrap:anywhere}
+.trade-panel summary{cursor:pointer;color:var(--gold)}
+details>.trade-panel{margin-top:9px}
+.trade-panel .choice{padding:9px;font-size:14px}
 .unitlist,.citylist{display:flex;flex-wrap:wrap;gap:5px}
 .unitlist button,.citylist button{display:flex;align-items:center;gap:6px;font-size:13px;padding:7px 9px}
 .unitlist button{color:var(--gold)}

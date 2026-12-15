@@ -62,6 +62,9 @@ test('the fair pays both cities exactly once per harvest, expires and reverses t
     assert.equal(g.trade!.route!.status,'expired')
     assert.equal(tradeIncome(g,0),0)
     assert.equal(tradeIncome(g,1),0)
+    const renewal=applyCommand(end(g),0,{type:'trade',choice:'accept'})
+    assert.deepEqual(load(renewal).trade!.history![0],g.trade!.route)
+    assert.deepEqual(renewal.trade!.route!.earned,[0,0])
   }
 })
 
@@ -155,5 +158,30 @@ test('visible occupation triggers a warning before conflict on either side, exce
     g.turn+=3
     observe()
     assert.equal(g.relations[seat][1-seat],level==='easy'?'peace':'war')
+  }
+})
+
+test('map and World share the same actionable offer, costs and reroute history',async()=>{
+  await import('./ignore-css.mts')
+  const {council}=await import('../src/earth/council.ts')
+  const g=towns()
+  const pending=end(g)
+  const render=(state:Game,section:'land'|'world')=>{
+    const actions=[]
+    const html=withWorld(state.mapSeed,()=>council(project(state,0),
+      {tile:state.frontier!.crossing,unit:null,section,route:false},actions),2)
+    return {html,actions}
+  }
+  for(const section of ['land','world'] as const) {
+    const {html,actions}=render(pending,section)
+    assert.match(html,/River &amp; Pine/)
+    assert.match(html,/You \+2 gold · Rival \+1 per turn/)
+    const sign=actions.find(a=>a.type==='trade'&&a.choice==='accept')
+    const open=applyCommand(pending,0,sign)
+    assert.match(render(open,section).html,/Lose 2 gold per turn/)
+    const closed=applyCommand(open,0,{type:'trade',choice:'close'})
+    assert.match(render(closed,section).html,/Reroute around the fair/)
+    const detour=applyCommand(closed,0,{type:'trade',choice:'reroute'})
+    assert.match(render(load(detour),section).html,/Original crossing/)
   }
 })

@@ -10,6 +10,7 @@ import { forecast, improvementForecast } from './forecast.ts'
 import { portrait } from './atlas.ts'
 import { roster, canAutomate, skills } from './roster.ts'
 import { mission, onWatch, readyForOrders } from './duty.ts'
+import { tradePanel } from './tradeui.ts'
 import { status } from './status.ts'
 import { buildError, localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
@@ -105,13 +106,15 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       if(!mine.length) return 'Found a city first'
       return buildError(mine[0],key,p,mine)||'Available'
     }
-    return heading('Planetary race','Road to Mars')+
+    return tradePanel(v,act)+heading('Planetary race','Road to Mars')+
       '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
       projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${escapeHtml(projectStatus(key))}</small></div>`).join('')+
       '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]
-        const d=(choice:'war'|'offer'|'accept'|'decline'|'cancel',label:string)=>act({type:'diplomacy',player:i,choice},label)
+        const d=(choice:'war'|'offer'|'accept'|'decline'|'cancel',label:string)=>
+          act({type:'diplomacy',player:i,choice},label,'',choice==='offer'&&(v.trade?.allianceAfter??0)>v.turn?
+            'Wait until turn '+v.trade!.allianceAfter:'')
         const detail=i===v.me?'You':other.eliminated?'Fallen':!p.contacts.includes(i)?'No contact':rel
         return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${civs[other.civ].name}</b>
           <small>${other.bot?'AI':'Human'} · ${detail}</small></div>
@@ -191,7 +194,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
   const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} units here <span>Choose unit ${icon('next')}</span></button>`:''
-  return menu+stack+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
+  return menu+stack+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }
