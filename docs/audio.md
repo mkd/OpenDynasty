@@ -75,13 +75,29 @@ Each layer fades independently as the listener moves. The [sound generator](../s
 
 The [movement sounds](../src/earth/movementfx.ts) include footsteps, marching ranks, hoofbeats, carts, engines, water wakes and flybys. Marching combines staggered boot strikes, shifting gravel, clothing and rattling gear. The stereo pan follows travel direction, including across the map seam. Each group shuffles four takes without immediately repeating one, even across a shuffle. Grass and softer surfaces use a different footfall mix from hills, exposed mountains or ice. Hoofbeats have their own gallop takes. Wheels, engines, wakes and aircraft stay procedural.
 
-Call `move(previousUnit, destinationTile)` after a confirmed move. The [movement check](../src/earth/duty.ts) picks a single unit if several complete orders together. Stationary orders, new recruits and rival movement produce no footsteps. A short two-part horn call announces new recruits once per batch. If a discovery arrives at the same time its chime sounds first.
+Call `move(previousUnit, destinationTile)` after a confirmed move. The [movement check](../src/earth/duty.ts) picks a single unit if several complete orders together. Stationary orders, new recruits and rival movement produce no footsteps. A short two-part horn call announces new recruits once per batch. A simultaneous discovery takes priority over recruitment.
 
 Trade confirmations combine coin sounds with a lute and harp response. Founding a settlement adds three hammer strokes under the fanfare. Call `setFrontier(true)` on entry and `setFrontier(false)` when leaving the scenario. Call `play('trade')` for a confirmed deal.
 
 ## Combat feedback
 
 Call `play('battle')` for an outgoing engagement, `play('defend')` when a rival attacks the player, or `play('capture')` for a city taken by the player. Four metal clashes and four low impacts rotate independently. Urgent cues lower music by 4 dB, then release the reduction after 840 ms without changing the user’s fader. A double alarm bell announces an incoming attack, and rising horns mark a capture. Play the combat cue before `turn` or `research` when events arrive together. The scheduler leaves a short gap so an attack during a rival's turn remains audible.
+
+## Milestones and captions
+
+**Event captions** starts on, works while muted and is saved on this device. The result appears with the main report or in the active dialog. Reduced motion in the game or operating system removes the short entrance animation. No order waits on the animation or the audio. The strip clears after 6.5 seconds or when replaced by a newer report. Use **Chronicle** to review individual reports.
+
+The [milestone score](../src/earth/milestones.ts) has five short themes. In **Music and sound**, choose an event and select **Preview event** to compare them without changing the course of the score.
+
+| Result | Motif |
+| --- | --- |
+| Completed | Two short bows land on piano and harp. Choosing production still uses a small acknowledgement. |
+| Diplomacy | A horn on the left receives an answer from a flute on the right. First contact shares this theme. A new war also cues tension. |
+| New era | Timpani, an open fifth on horns and climbing harp notes resolve on celesta. |
+| Loss | A low drum and descending horns over a sustained chord accompany a lost unit, settlement or campaign. |
+| Arrival | Harp and flute answer a unit reaching its route destination. A colony on Mars gets the arrival label and the longer victory music. |
+
+A catch-up update plays one motif. Final victory, losses and combat take precedence over a new era, trade, diplomacy and routine completions. The caption groups simultaneous results by kind and shows counts for repeats. Event IDs and the player's seat prevent another player's messages, stale reports or restored saves from replaying these cues. Era changes come from the player's current and previous views, independent of the language of the reports.
 
 ## Playback and checks
 

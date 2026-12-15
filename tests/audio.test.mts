@@ -169,7 +169,7 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
   starts.length = 0
   schedule()
   assert.ok(starts.length > 0 && starts.length < 15 && starts.every(at => at >= now))
-  const cues: Cue[] = ['join','trade','select','found','move','build','turn','research','victory','battle','capture']
+  const cues: Cue[] = ['join','trade','select','found','move','build','turn','research','victory','battle','capture','complete','diplomacy','era','arrival','loss']
   for (const cue of cues) {
     const count = starts.length
     sound.play(cue)

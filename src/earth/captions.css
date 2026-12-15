@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.event-caption {
+  flex:none; width:fit-content; max-width:100%; margin-top:6px; padding:8px 12px;
+  pointer-events:none; border-radius:6px; border-left:3px solid currentColor;
+  color:var(--mint); background:#09232bf7; box-shadow:0 3px 12px #01171c4d;
+  font-size:14px; line-height:1.35; overflow-wrap:anywhere;
+}
+.event-caption:is([data-cue=loss],[data-cue=battle],[data-cue=defend]) { color:#ffbca1 }
+.event-caption:is([data-cue=era],[data-cue=victory],[data-cue=capture]) { color:#ffdd93 }
+.event-caption span { display:block; color:var(--ink); margin-top:3px }
+dialog>.event-caption { margin:6px auto; max-width:95% }
+@media (max-width:760px),(max-height:520px) {
+  .event-caption { font-size:12px; padding:6px 9px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .animate-caption { animation:caption-in .24s ease-out }
+  @keyframes caption-in { from { opacity:.62; transform:translateY(-3px) } }
+}

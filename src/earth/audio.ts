@@ -6,10 +6,11 @@ import { keyboardNote, orchestralNote } from './samples.ts'
 import { campaignBar, CampaignScore } from './arrangement.ts'
 import { FieldPlayer, MapListener } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
+import { isMilestone, motifs, type Milestone } from './milestones.ts'
 import type { Unit, View } from './types.ts'
 
-export type Preview = 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
-export type Cue = 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
+export type Preview = Milestone | 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
+export type Cue = Milestone | 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
   'battle' | 'defend' | 'capture' | 'join' | 'recruit' | 'trade'
 
 // The convolver runs at the output device's rate. Its first reflections arrive
@@ -91,18 +92,18 @@ class Ensemble {
     this.section.gain.setTargetAtTime(1, now, .1)
   }
 
-  perform(note:Note,orchestra?:AudioBuffer,keys?:AudioBuffer) {
+  perform(note:Note,orchestra?:AudioBuffer,keys?:AudioBuffer,bus=this.section) {
     const sustained=orchestra && orchestralNote(note.voice,note.key)
     const struck=keys && keyboardNote(note.voice,note.key)
     const take=sustained??struck
     const bank=sustained?orchestra:keys
-    if(!bank||!take) return this.sound(this.section,note)
+    if(!bank||!take) return this.sound(bus,note)
     const source=this.ctx.createBufferSource(), gain=this.ctx.createGain()
     const balance=this.ctx.createStereoPanner()
     source.buffer=bank
     source.playbackRate.value=take.speed
     balance.pan.value=note.pan*.78
-    source.connect(gain).connect(balance).connect(this.section)
+    source.connect(gain).connect(balance).connect(bus)
     const at=Math.max(this.ctx.currentTime+.004,note.at)
     const slot=sustained?5:struck!.length
     const duration=Math.min((slot-.055)/take.speed,note.length)
@@ -209,12 +210,21 @@ class Ensemble {
 
   cue(cue: Cue, era: number, wait: number, motion?: MovementSound, bus = this.effects) {
     const now = this.ctx.currentTime + .024 + wait
-    if(cue==='defend'||cue==='battle'||cue==='capture') {
+    if(cue==='defend'||cue==='battle'||cue==='capture'||cue==='loss') {
       // Lower music by 4 dB without changing the saved music fader.
       const level=this.headroom.gain
       level.cancelScheduledValues(now)
       level.setTargetAtTime(.631,now,.018)
       level.setTargetAtTime(1,now+.84,.24)
+    }
+    if(isMilestone(cue)) {
+      const banks=this.field.banks
+      void banks.request('keys')
+      void banks.request('tides')
+      for(const [voice,key,delay,length,level,pan] of motifs[cue]) {
+        this.perform({voice,key,at:now+delay,length,level,pan},banks.get('tides'),banks.get('keys'),bus)
+      }
+      return
     }
     const note = (voice: Voice, key: number, delay: number, length: number, level: number, pan = 0) =>
       this.sound(bus, {voice, key, at: now + delay, length, level, pan})
@@ -417,13 +427,14 @@ export class Soundscape {
     return band.preview(which, this.era)
   }
 
-  play(cue: Cue) {
+  play(cue: Cue, response?:'tension'|'resolution') {
     // Standalone previews bypass this path. Muting effects preserves the
     // score's response to confirmed events.
     const band=this.ensemble
     if(band && this.enabled && !document.hidden) {
-      if(['defend','battle','loss'].includes(cue)) this.arrangement.signal(band.ctx.currentTime,'tension')
-      if(['capture','victory','era','arrival','trade','found'].includes(cue))
+      if(response) this.arrangement.signal(band.ctx.currentTime,response)
+      else if(['defend','battle','loss'].includes(cue)) this.arrangement.signal(band.ctx.currentTime,'tension')
+      else if(['capture','victory','era','arrival','trade','found'].includes(cue))
         this.arrangement.signal(band.ctx.currentTime,'resolution')
     }
     this.trigger(cue)
@@ -433,7 +444,7 @@ export class Soundscape {
     const band = this.ensemble
     if (!band || !this.enabled || !this.effectsVolume || document.hidden) return
     const now = band.ctx.currentTime
-    const combat = cue === 'battle' || cue === 'defend' || cue === 'capture'
+    const combat = cue === 'battle' || cue === 'defend' || cue === 'capture' || cue === 'loss'
     const cooldown = cue === 'select' ? .065 : cue === 'move' ? .21 : combat ? .48 : .27
     if (now - (this.lastCue.get(cue) ?? -1) < cooldown) return
     this.lastCue.set(cue, now)

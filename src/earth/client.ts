@@ -13,11 +13,14 @@ import { isSoundtrack, soundtracks, type Soundtrack } from './music.ts'
 import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
 import { displayWorld, validMapSeed } from './geography.ts'
 import type { HoverAction } from './hover.ts'
-import { combatCue, movementCue, readyForOrders as available } from './duty.ts'
+import { movementCue, readyForOrders as available } from './duty.ts'
 import { roster } from './roster.ts'
 import { eventHighlights, freshEvents } from './events.ts'
 import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
+import './captions.css'
+import { captionControls, captionsEnabled, clearCaption, showCaption, toggleCaptions } from './captions.ts'
+import { isMilestone, milestoneBatch } from './milestones.ts'
 import { listeningControls, playingLabel, updateListener } from './sound-panel.ts'
 import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
@@ -263,6 +266,7 @@ function soundPanel() {
     <div class="row sound-tests"><button data-preview="shore">${icon('port')} Shore</button>
       <button data-preview="battle">${icon('treaty')} Battle</button>
       <button data-preview="trade">${icon('coin')} Trade</button></div>
+    ${captionControls()}
     <small id="ready-samples" hidden></small>
     <small>Towns and music change with the era. Sound settings are saved on this device.</small>`)
   showPlaying()
@@ -346,6 +350,7 @@ function renderLobby() {
 }
 function clearWorld() {
   cursor.stop()
+  clearCaption()
   score.setLocation()
   tray.reset()
   closeCity()
@@ -517,12 +522,12 @@ function receive(next:Room,cmd?:Command) {
   const highlights=eventHighlights(fresh)
   // Prefer one urgent cue per update, even after a slow multiplayer poll.
   // The complete seat-local list stays available in the chronicle.
-  const cue=before?combatCue(before.self,v.self):undefined
+  const result=milestoneBatch(before,v,fresh)
   if(v.winner!==null&&before?.winner!==v.winner) {
     closeCity()
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
     outcome()
-    if(v.winner===v.me) score.play('victory')
+    if(result) score.play(result.cue,result.response)
   } else if(!before) score.play('join')
   else {
     const learned=v.self.techs.length>before.self.techs.length
@@ -530,20 +535,20 @@ function receive(next:Room,cmd?:Command) {
     const headline=highlights[0]
     const manual=cmd?.type==='move'||cmd?.type==='goto'||cmd?.type==='seek'
     const move=(changed||manual)?movementCue(before,v):undefined
-    if(cue) score.play(cue)
-    else if(headline?.kind==='trade') score.play('trade')
-    else if(headline?.kind==='contact') score.play('join')
+    if(result) score.play(result.cue,result.response)
     else if(learned) score.play('research')
     else if(recruited) score.play('recruit')
     else if(move) score.move(move.unit,move.to)
     else if(changed) score.play('turn')
     else if(cmd) score.play(cmd.type==='found'?'found':
       ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
-    if(headline && highlights.length>1) {
-      const n=highlights.length-1
-      message(newsText(headline)+' · '+count(n,'more report','more reports','informe más','informes más')+tr(' in Chronicle',' en la crónica'))
-    } else if(learned) message('Discovered '+techs[v.self.techs.at(-1)!].name)
-    else if(headline && headline!==fresh.at(-1)) message(newsText(headline))
+    if(!result || !captionsEnabled()) {
+      if(headline && highlights.length>1) {
+        const n=highlights.length-1
+        message(newsText(headline)+' · '+count(n,'more report','more reports','informe más','informes más')+tr(' in Chronicle',' en la crónica'))
+      } else if(learned) message('Discovered '+techs[v.self.techs.at(-1)!].name)
+      else if(headline && headline!==fresh.at(-1)) message(newsText(headline))
+    }
   }
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
   if(fresh.length) map?.effects(fresh)
@@ -552,6 +557,7 @@ function receive(next:Room,cmd?:Command) {
     const city=citiesOf(v).find(c=>c.tile===s.tile)
     if(city) manageCity(city.id)
   }
+  if(result) showCaption(result)
 }
 function enter(next:Room) {
   history.replaceState(null,'','#'+next.code)
@@ -699,6 +705,7 @@ async function control(key:string) {
       return
     }
     case 'mix':return soundPanel()
+    case 'sound-captions':return toggleCaptions(dialog.querySelector<HTMLElement>('[data-do="sound-captions"]')!)
     case 'pin-sound':score.listener.pin(true);return showPlaying()
     case 'follow-sound':score.listener.pin(false);return showPlaying()
     case 'toggle':sound(!enabled);return soundPanel()
@@ -812,6 +819,7 @@ document.addEventListener('input',e=>{
     } else if(validDifficulty(input.value)) difficulty=input.value
     el('ai-hint').textContent=levelHint(difficulty,bots)
   }
+  if(input.id==='event-motif'&&isMilestone(input.value)) el('preview-motif').dataset.preview=input.value
   if(input.id==='soundtrack' && isSoundtrack(input.value)) {
     soundtrack=input.value
     writePref('soundtrack',soundtrack)
@@ -827,6 +835,7 @@ document.addEventListener('click',e=>{
   const d=button.dataset
   if(e.detail>1 && (d.do==='end'||d.action!==undefined)) return
   void run(async()=>{
+    if(isMilestone(d.preview)) return void score.preview(d.preview)
     if(d.preview==='nature'||d.preview==='march'||d.preview==='recruit'||d.preview==='shore'||d.preview==='battle'||d.preview==='trade') return void score.preview(d.preview)
     if(d.pickUnit) return pickUnit(+d.pickUnit)
     if(d.do) return control(d.do)
