@@ -2,7 +2,7 @@
 import { MAP_VERSION } from './geography.ts'
 import type { Command, Difficulty, Room, RoomSummary } from './types.ts'
 
-export type Checkpoint={difficulty?:Difficulty,mapSeed?:number,id:number,name:string,civ:string,turn:number,saved:number}
+export type Checkpoint={frontier?:true,difficulty?:Difficulty,mapSeed?:number,id:number,name:string,civ:string,turn:number,saved:number}
 
 export class Failure extends Error {
   status:number
@@ -55,8 +55,11 @@ export class Server {
   poll(room:Room) {
     return this.request<Room|{unchanged:true}>('rooms/'+room.code+'?since='+room.revision)
   }
-  change({code,revision}:Room,command?:Command) {
-    return this.request<Room>(command?'rooms/command':'rooms/start',{code,revision,command})
+  start({code,revision}:Room,frontier=false) {
+    return this.request<Room>('rooms/start',{code,revision,...(frontier?{frontier}: {})})
+  }
+  change({code,revision}:Room,command:Command) {
+    return this.request<Room>('rooms/command',{code,revision,command})
   }
   leave({code,revision}:Room) {return this.request('rooms/leave',{code,revision})}
 }

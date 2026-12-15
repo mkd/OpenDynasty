@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { RequestError } from './store.mjs'
+import { recipeError, supportedRecipe } from '../src/earth/frontier.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 
 // Called within the room transaction. Never accept game state from a browser.
@@ -13,7 +14,7 @@ export function openCheckpoints(db) {
   ) STRICT;
   CREATE INDEX IF NOT EXISTS saved_worlds ON checkpoints(user, id DESC);`)
   const list = db.prepare(`SELECT id,name,civ,turn,saved,json_extract(game,'$.mapSeed') AS mapSeed,
-    COALESCE(json_extract(game,'$.difficulty'), 'normal') AS difficulty
+    json_type(game,'$.frontier') AS frontier, COALESCE(json_extract(game,'$.difficulty'), 'normal') AS difficulty
     FROM checkpoints WHERE user=? ORDER BY id DESC`)
   const count = db.prepare('SELECT count(*) AS n FROM checkpoints WHERE user=?')
   const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game) VALUES(?,?,?,?,?,?)')
@@ -21,7 +22,7 @@ export function openCheckpoints(db) {
   const remove = db.prepare('DELETE FROM checkpoints WHERE user=? AND id=?')
   return (method, path, user, body, {create, readGame, write, response}) => {
     if (method === 'GET' && path === '/api/checkpoints') {
-      const saves = list.all(user).map(save => ({ ...save, mapSeed: save.mapSeed ?? undefined }))
+      const saves = list.all(user).map(({frontier, ...save}) => ({ ...save, ...(frontier ? {frontier: true} : {}), mapSeed: save.mapSeed ?? undefined }))
       return { saves }
     }
     if (method !== 'POST') throw new RequestError(404, 'Unknown save operation.')
@@ -53,7 +54,9 @@ export function openCheckpoints(db) {
       return {deleted: true}
     }
     if (path === '/api/checkpoints/restore') {
-      const game = migrateGame(JSON.parse(row.game))
+      const saved = JSON.parse(row.game)
+      if (!supportedRecipe(saved)) throw new RequestError(409, recipeError)
+      const game = migrateGame(saved)
       const copy = create(user, {
         civ: row.civ, bots: game.players.length - 1, mapSeed: game.mapSeed, difficulty: game.difficulty
       })

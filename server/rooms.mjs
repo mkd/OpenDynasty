@@ -4,6 +4,7 @@ import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { validMapSeed } from '../src/earth/geography.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { recipeError, supportedRecipe, frontierRequirement, validFrontier } from '../src/earth/frontier.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { openCheckpoints } from './checkpoints.mjs'
 import { RequestError } from './store.mjs'
@@ -68,10 +69,11 @@ export function openRooms(db) {
       CHECK (difficulty IN ('easy', 'normal', 'hard'))`)
 
   const checkpoints = openCheckpoints(db)
-  const summaries = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed FROM rooms LEFT JOIN room_maps USING (code)'
-  const list = db.prepare(`${summaries} JOIN seats USING (code)
-    WHERE user = ? ORDER BY updated DESC, rooms.code`)
-  const find = db.prepare(`${summaries} WHERE rooms.code = ?`)
+  const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed'
+  const tables = 'FROM rooms LEFT JOIN room_maps USING (code)'
+  const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier
+    ${tables} JOIN seats USING (code) WHERE user = ? ORDER BY updated DESC, rooms.code`)
+  const find = db.prepare(`${summary} ${tables} WHERE rooms.code = ?`)
   const members = db.prepare('SELECT user, civ FROM seats WHERE code = ? ORDER BY seat')
   const findSeat = db.prepare('SELECT seat FROM seats WHERE code = ? AND user = ?')
   const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat) VALUES (?, ?, ?, ?)')
@@ -80,8 +82,8 @@ export function openRooms(db) {
   const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
     revision = revision + 1, game = ?, updated = ? WHERE code = ? AND revision = ?`)
 
-  function summarize(meta) {
-    return { ...meta, mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
+  function summarize({ frontier, ...meta }) {
+    return { ...meta, ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
@@ -92,6 +94,7 @@ export function openRooms(db) {
     if (row.game === null) return null
     const game = JSON.parse(row.game)
     if (game.version !== 1 && game.version !== 2) throw new RequestError(409, 'This world needs a rules migration.')
+    if (!supportedRecipe(game)) throw new RequestError(409, recipeError)
     return migrateGame(game)
   }
   function write(meta, game) {
@@ -102,7 +105,7 @@ export function openRooms(db) {
   }
   function response(code, user, game) {
     const { seat } = findSeat.get(code, user)
-    return { ...summarize(find.get(code)), view: game ? project(game, seat) : null }
+    return { ...summarize(find.get(code)), ...(game?.frontier ? { frontier: true } : {}), view: game ? project(game, seat) : null }
   }
   function create(user, { civ, bots, mapSeed, difficulty = 'normal' }) {
     if (!Number.isInteger(bots) || bots < 0 || bots >= MAX_PLAYERS)
@@ -187,7 +190,9 @@ export function openRooms(db) {
       const humans = members.all(code).map(p => p.civ)
       if (humans.length + room.bots < 2)
         throw new RequestError(409, 'Invite another player to start this world.')
-      game = createGame(humans, room.bots, room.mapSeed ?? undefined, room.difficulty)
+      if (!validFrontier(body.frontier, humans.length, room.bots, room.mapSeed))
+        throw new RequestError(400, frontierRequirement)
+      game = createGame(humans, room.bots, room.mapSeed ?? undefined, room.difficulty, body.frontier)
     } else {
       if (room.status !== 'active') throw new RequestError(409, 'This world is not taking orders.')
       if (typeof body.command?.type !== 'string' || body.command.type === 'retire')

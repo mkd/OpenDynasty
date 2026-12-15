@@ -195,3 +195,22 @@ test('managed games reserve up to fifteen bot seats, lock the host difficulty an
   const {rooms}=(await host('')).data
   assert.equal(rooms.find((r:{code:string})=>r.code===old.data.code).difficulty,'normal')
 })
+
+test('managed solo frontiers require a boolean choice, an immutable seed and exactly one bot',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('river-host')
+  for(const options of [{bots:1},{bots:2,mapSeed:17}]) {
+    const {code,revision}=(await host('',{civ:'finland',...options})).data
+    assert.equal((await host('/start',{code,revision,frontier:true,mapSeed:17})).status,400)
+  }
+  const {code,revision}=(await host('',{civ:'finland',bots:1,mapSeed:17})).data
+  assert.equal((await host('/start',{code,revision,frontier:'yes'})).status,400)
+  const started=await host('/start',{code,revision,frontier:true})
+  assert.equal(started.status,200)
+  assert.equal(started.data.view.frontier.crossing,125962)
+  assert.equal((await host('')).data.rooms.find(r=>r.code===code).frontier,true)
+  const seek=await host('/command',{code,revision:started.data.revision,command:{type:'seek',unit:3}})
+  assert.equal(seek.data.view.units[2].seeking,true)
+  assert.deepEqual((await host('/'+code)).data,seek.data)
+})

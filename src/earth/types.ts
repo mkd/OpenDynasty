@@ -67,6 +67,7 @@ export type Command =
  | {type:'trade',choice:'accept'|'decline'|'close'|'reroute'}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type RoomSummary = {
+  frontier?:true,
   mapSeed?:number, difficulty?:Difficulty,
   code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
   turn:number,status:'lobby'|'active'|'finished'

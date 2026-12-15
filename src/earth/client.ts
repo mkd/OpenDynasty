@@ -499,7 +499,7 @@ async function create() {
   const made=await api.create(id,bots,seed,difficulty)
   seed=undefined
   if(mode==='solo') {
-    try {return enter(await api.change(made))}
+    try {return enter(await api.start(made))}
     catch(error) {enter(made);throw error}
   }
   enter(made)
@@ -521,7 +521,7 @@ async function control(key:string) {
     case 'mix':return soundPanel()
     case 'toggle':sound(!enabled);return soundPanel()
     case 'create':return create()
-    case 'start':return enter(await api.change(room!))
+    case 'start':return enter(await api.start(room!))
     case 'close':return dialog.close()
     case 'menu':return menu()
     case 'help':return help()

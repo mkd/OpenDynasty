@@ -2,6 +2,7 @@
 // Private hosting only. The upstream identity gateway must replace any
 // client-supplied identity header and reject anonymous traffic.
 import { WIDTH, HEIGHT, MAP_VERSION, validMapSeed } from '../src/earth/geography.ts'
+import { recipeError, supportedRecipe, frontierRequirement, validFrontier } from '../src/earth/frontier.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
@@ -49,6 +50,7 @@ function readWorld(raw) {
       for (let b = 0; b < 8; b++) if (flags & (1 << b)) p.explored.push(8 * i + b)
     }
   }
+  check(supportedRecipe(state.game), 409, recipeError)
   state.game = migrateGame(state.game)
   return state
 }
@@ -68,6 +70,7 @@ function player(user, civ, seat) {
 function summary(code, revision, members, state) {
   const { host, bots, turn, status } = state
   return { code, revision, host, bots, turn, status, mapSeed: state.mapSeed ?? undefined,
+    ...(state.game?.frontier || state.frontier ? { frontier: true } : {}),
     difficulty: state.difficulty ?? 'normal',
     players: members.map(({ user, civ }) => ({ user, civ })) }
 }
@@ -83,6 +86,7 @@ async function list(db, user) {
   const rows = await db.prepare(`SELECT code, revision, members,
     json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
     json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status,
+    json_type(state, '$.game.frontier') AS frontier,
     json_extract(state, '$.mapSeed') AS mapSeed, json_extract(state, '$.difficulty') AS difficulty
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
   return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), row)) }
@@ -180,7 +184,8 @@ async function dispatch(request, db) {
     check(state.host === user, 403, 'Only the host can start the game.')
     check(!state.game, 409, 'This world has already started.')
     check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
-    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed, state.difficulty)
+    check(validFrontier(body.frontier, members.length, state.bots, state.mapSeed), 400, frontierRequirement)
+    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed, state.difficulty, body.frontier)
   } else {
     check(state.status === 'active', 409, 'This world is not taking orders.')
     check(typeof body.command?.type === 'string' && body.command.type !== 'retire', 400, 'Choose a valid order.')
