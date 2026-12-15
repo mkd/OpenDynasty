@@ -50,3 +50,41 @@ test('Spanish status and role search leave a custom place name intact',async()=>
     assert.equal(forces(v,'exploración','all')[0].kind,'explorer')
   } finally {setLanguage('en')}
 })
+
+test('empire shortcuts count only my units and eligible city orders',async()=>{
+  const {empireTotals}=await import('../src/earth/directory.ts')
+  const g=createGame(['finland'],1,17,'normal',true,true)
+  const v=project(applyCommand(g,0,{type:'found',unit:1,name:'Pori'}),0)
+  const c=v.cities.find(c=>c.owner===v.me)!
+  c.building='worker'
+  c.production=100
+  const u=v.units.find(u=>u.owner===v.me)!
+  u.hp=30
+  v.units.push({...u,owner:1})
+  let summary=empireTotals(v)
+  assert.equal(summary.population,c.population)
+  assert.equal(summary.wounded,1)
+  assert.equal(summary.ready,forces(v,'','ready').length)
+  assert.equal(summary.due,1)
+  assert.equal(settlements(v,'completion',false,'','due')[0].name,'Pori')
+  v.self.ready=true
+  v.yields[c.id].production=0
+  summary=empireTotals(v)
+  assert.equal(summary.ready,0)
+  assert.equal(summary.concern,1)
+  assert.equal(summary.due,0)
+  assert.equal(settlements(v,'problem',false,'','concern')[0].completion,Infinity)
+})
+
+test('timeline chapters search the private archive or fall back to legacy news',async()=>{
+  const {chronicle}=await import('../src/earth/directory.ts')
+  const v=project(createGame(['finland'],1,17,'normal',true,true),0)
+  const origin={turn:1,kind:'found' as const,text:'Pori'}
+  v.self.news=[origin]
+  delete v.self.history
+  assert.deepEqual(chronicle(v,'pori','cities'),[origin])
+  v.self.history=[{turn:2,kind:'contact',text:'Envoys'},{turn:3,key:'government',text:'Assembly'}]
+  assert.equal(chronicle(v,'','cities').length,0)
+  assert.equal(chronicle(v,'','relations')[0].turn,2)
+  assert.equal(chronicle(v,'','council')[0].turn,3)
+})
