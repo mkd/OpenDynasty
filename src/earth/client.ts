@@ -20,10 +20,12 @@ import { openCity, refreshCity, closeCity } from './city.ts'
 import { openResearch, refreshResearch } from './research.ts'
 import { inspect } from './inspection.ts'
 import { prefs, readPref, writePref } from './preferences.ts'
+import { inspector } from './inspector.ts'
 import { EarthMap } from './map.ts'
 import { availableMoves } from './rules.ts'
 import type {Command, Room, RoomSummary, Unit, View} from './types.ts'
 
+const tray=inspector(el('game'))
 const api=new Server()
 const score=new Soundscape()
 const spin=globe(el('planet') as HTMLCanvasElement)
@@ -228,6 +230,7 @@ function renderLobby() {
   }
 }
 function clearWorld() {
+  tray.reset()
   closeCity()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
   map?.destroy()
@@ -268,6 +271,8 @@ function renderGame(reset=true) {
   const interactive=!p.ready&&!p.eliminated&&v.winner===null
   if(!u||!interactive) s.route=false
   legal=u && interactive && available(u) && !s.route?availableMoves(u,p,v.units,v.cities,v.relations,v.improvements):[]
+  const town=citiesOf(v).find(c=>c.tile===s.tile)
+  tray.describe(s.section!=='land'?sections[s.section]:u?roster[u.kind].name:town?.name??'Map details')
   const offset=el('details').scrollTop
   // A rival's order can refresh the council while a name is being typed.
   const draft=!reset && document.querySelector<HTMLInputElement>('#found-name')
@@ -321,6 +326,7 @@ function pickUnit(id:number) {
   const u=v?.units.find(x=>x.owner===v.me&&x.id===id)
   if(!u) return
   dialog.close()
+  tray.reveal()
   select(u.tile,u.id,true)
   score.play('select')
   renderGame()
@@ -436,6 +442,7 @@ function quickOrder(action:HoverAction) {
   }
   const u=unitsOf(view).find(x=>x.id===action.unit)
   if(!u) return
+  if(action.type==='select') tray.reveal()
   select(u.tile,u.id)
   s.route=action.type==='route'
   renderGame()
@@ -461,6 +468,7 @@ async function onTile(tile:number,cityLabel:boolean) {
     return manageCity(city.id)
   }
   const chosen=here[0]
+  if(chosen) tray.reveal()
   select(tile,chosen?.id??null)
   score.play('select')
   renderGame()
@@ -551,7 +559,7 @@ async function control(key:string) {
       const list=awaiting(v!)
       if(!list.length) return
       const u=list[(list.findIndex(x=>x.id===s.unit)+1)%list.length]
-      if(u) {select(u.tile,u.id,true);renderGame()}
+      if(u) {tray.reveal();select(u.tile,u.id,true);renderGame()}
       return
     }
     case 'economy':return modal('Empire income',summary(v!))
@@ -676,6 +684,7 @@ document.addEventListener('click',e=>{
     }
     if(d.action!==undefined) return send(actions[+d.action])
     if(d.tab) {
+      tray.reveal()
       s.section=d.tab as Section
       if(s.section==='science') openResearch(room!.view!,choice=>void run(()=>send({type:'research',choice})))
     }

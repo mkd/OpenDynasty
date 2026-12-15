@@ -8,6 +8,7 @@
   <title>OpenDynasty · Earth</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./src/earth/earth.css">
+  <link rel="stylesheet" href="./src/earth/command.css">
 </head>
 <body>
   <header>
@@ -18,7 +19,8 @@
         <circle cx="32" cy="12" r="3" fill="currentColor" stroke="none"/>
       </svg><span>OpenDynasty</span>
     </button>
-    <div id="resources"></div>
+    <div id="date"></div>
+    <div id="resources" role="group" aria-label="Empire income"></div>
     <nav>
       <button id="sound" class="plain" data-do="sound" aria-label="Music and sounds" aria-pressed="false" title="Music and sounds"></button>
       <button class="plain" data-do="help" aria-label="How to play" title="How to play">?</button>
@@ -39,7 +41,7 @@
       <div id="settings"></div>
     </section>
   </main>
-  <main id="game" hidden>
+  <main id="game" data-size="half" hidden>
     <div id="board">
       <canvas id="earth" aria-label="Earth map, drag to pan, click a highlighted hex to move"></canvas>
       <div id="report" aria-live="polite" aria-atomic="true"></div>
@@ -50,10 +52,21 @@
         <div class="row"><button data-do="out" aria-label="Zoom out">−</button><button data-do="center">Center</button><button data-do="in" aria-label="Zoom in">+</button></div>
       </div>
     </div>
-    <aside id="panel">
-      <div id="date"></div>
-      <nav id="tabs"></nav>
-      <section id="details"></section>
+    <aside id="panel" aria-label="Inspector">
+      <div id="inspector-bar">
+        <nav id="tabs" aria-label="Council"></nav>
+        <button id="panel-pin" aria-label="Pin inspector" aria-pressed="true" title="Pin inspector">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3h8m-7 0v7l-4 4v1h14v-1l-4-4V3m-3 12v6"/></svg>
+        </button>
+        <button id="sheet-size" aria-label="Enlarge inspector" aria-controls="details">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 17l6-6 6 6M6 11l6-6 6 6"/></svg>
+        </button>
+        <button id="panel-toggle" aria-label="Hide inspector" aria-expanded="true" aria-controls="details tabs" title="Hide inspector">
+          <span id="selection-label"></span>
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+      </div>
+      <section id="details" aria-label="Selection"></section>
       <footer id="footer"></footer>
       <div id="survey" hidden></div>
     </aside>
