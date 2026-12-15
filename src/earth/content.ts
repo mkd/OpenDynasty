@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { numberText, tr } from './i18n.ts'
 import { roster } from './roster.ts'
 // Historical names are an alternate-history premise. Origins refer to modern Earth.
 export type Style = 'stone'|'timber'|'tile'|'adobe'|'step'
@@ -136,5 +137,5 @@ export function year(turn:number) {
   const elapsed=(turn-1)*YEARS_PER_TURN
   // Counting forward from 1 BC goes directly to 1 AD.
   const date=elapsed<10000 ? elapsed-10000 : elapsed-10000+1
-  return Math.abs(date).toLocaleString('en-US')+(date<0?' BC':' AD')
+  return numberText(Math.abs(date))+(date<0?tr(' BC',' a. C.'):tr(' AD',' d. C.'))
 }

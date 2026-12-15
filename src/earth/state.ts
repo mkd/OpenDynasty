@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { commerceBonus, portfolio } from './commerce.ts'
+import { report, type Message } from './messages.ts'
 import { tradeIncome } from './trade.ts'
 import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
@@ -15,10 +16,10 @@ export function check(value:unknown, message:string):asserts value {
 }
 // Seat-local sequence numbers reveal nothing about activity behind the fog.
 // The last ID survives the ring buffer wrapping and database round trips.
-export function news(g:Game,owner:number,text:string,tile?:number,kind:EventKind='report',unit?:number) {
+export function news(g:Game,owner:number,message:string|Message,tile?:number,kind:EventKind='report',unit?:number) {
   const events=g.players[owner].news
   const id=(events.at(-1)?.id??0)+1
-  events.push({id,audience:owner,turn:g.turn,text,kind,
+  events.push({id,audience:owner,turn:g.turn,...(typeof message==='string'?{text:message}:message),kind,
     ...(tile===undefined?{}:{tile}),...(unit===undefined?{}:{unit})})
   if(events.length>80) events.shift()
 }
@@ -69,7 +70,7 @@ export function observe(g:Game,owner:number) {
         scout.target=null
         scout.auto=false
       }
-      news(g,a,'First contact with '+civs[g.players[b].civ].name+'. Diplomacy is open.',undefined,'contact')
+      news(g,a,report('contact',{civ:civs[g.players[b].civ].name}),undefined,'contact')
     }
   }
 }
@@ -116,9 +117,8 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
       const tile=tiles.find(free)??start
       addUnit(game,i,kind,tile)
     }
-    if(sites) news(game,i,'Scouts can seek neighbors at the River Fair.',sites.frontier.crossing)
-    news(game,i,'Settle your first city to begin research. '+(mapSeed===undefined?
-      'Your homeland is '+civs[name].region+'.':'Explore the New World.'),start)
+    if(sites) news(game,i,report('seek'),sites.frontier.crossing)
+    news(game,i,mapSeed===undefined?report('settle',{region:civs[name].region}):report('explore'),start)
   })
   for(let i=0;i<count;i++) observe(game,i)
   return game

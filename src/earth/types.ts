@@ -24,7 +24,7 @@ export type EventKind = 'report' | 'arrival' | 'blocked' | 'recruit' | 'found' |
   | 'battle' | 'defend' | 'capture' | 'loss' | 'contact' | 'trade' | 'diplomacy'
 // Archives created before 0.9 retain their original unnumbered reports.
 export type News = {
-  turn:number, text:string, tile?:number,
+  turn:number, text:string, tile?:number, key?:string, params?:Record<string,string|number>,
   id?:number, audience?:number, kind?:EventKind, unit?:number
 }
 export type Leader = {
