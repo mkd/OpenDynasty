@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { settleExchanges, botCommerce } from './commerce.ts'
+import { report } from './messages.ts'
 import { checkTrade, recordTrade } from './trade.ts'
 import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
@@ -41,9 +42,9 @@ function harvest(g:Game,me:number) {
       if(['migrate','trade'].includes(roster[recruit.kind].skill)) recruit.origin=c.id
     } else if(item.category==='project') {
       p.projects.push(key)
-      for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,civs[p.civ].name+' completed '+item.name+'.',undefined,'build')
+      for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,report('complete',{place:civs[p.civ].name,item:item.name}),undefined,'build')
     } else c.buildings.push(key)
-    news(g,me,c.name+' completed '+item.name+'.',c.tile,recruitId?'recruit':'build',recruitId)
+    news(g,me,report('complete',{place:c.name,item:item.name}),c.tile,recruitId?'recruit':'build',recruitId)
     nextOrder(g,c)
   }
   const target=researchTarget(p)
@@ -51,7 +52,7 @@ function harvest(g:Game,me:number) {
     p.science-=cost(target)
     p.techs.push(target)
     p.era=Math.max(p.era,techs[target].era)
-    news(g,me,'Discovered '+techs[target].name+'. '+techs[target].effect,undefined,'discovery')
+    news(g,me,report('discover',{tech:techs[target].name,effect:techs[target].effect}),undefined,'discovery')
     if(target===p.goal) p.goal='mars'
   }
   p.progress=progress(p)
@@ -75,7 +76,7 @@ function checkSurvival(g:Game) {
     p.eliminated=true
     g.units=g.units.filter(u=>u.owner!==i)
     g.relations.forEach((row,j)=>row[i]=g.relations[i][j]='peace')
-    for(let j=0;j<g.players.length;j++) news(g,j,civs[p.civ].name+' has fallen.')
+    for(let j=0;j<g.players.length;j++) news(g,j,report('defeat',{civ:civs[p.civ].name}))
   })
   finish(g)
   if(g.winner===null&&g.players.every(p=>p.bot||p.eliminated)) {

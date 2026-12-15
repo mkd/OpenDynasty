@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report } from './messages.ts'
 import { roster } from './roster.ts'
 import { announce, atWar, net, ongoing, tradeOrder } from './trade.ts'
 import type { Game, View } from './types.ts'
@@ -28,7 +29,7 @@ export function frontierDiplomacy(g:Game,v:View):'war'|'accept'|'decline'|void {
   if(contested&&relation==='peace'&&!protectedPass&&v.difficulty!=='easy') {
     if(t.warning===undefined) {
       t.warning=turn+(v.difficulty==='hard'?2:3)
-      announce(g,'Withdraw your guard from River Fair before turn '+t.warning+' to avoid war.')
+      announce(g,report('alert',{turn:t.warning}))
     } else if(turn>=t.warning) {
       announce(g,'War declared. River Fair remained occupied after the warning.')
       return 'war'

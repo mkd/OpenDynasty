@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { commerceOrder } from './commerce.ts'
 import { planOrder, setBuild } from './plans.ts'
+import { report } from './messages.ts'
 import { tradeOrder } from './trade.ts'
 import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
@@ -25,7 +26,7 @@ function remove(g:Game,u:Unit) {
 function casualties(g:Game,u:Unit,damage:number) {
   u.hp-=damage
   if(u.hp<=0) {
-    news(g,u.owner,'Lost '+roster[u.kind].name+'.',u.tile,'loss',u.id)
+    news(g,u.owner,report('lost',{unit:roster[u.kind].name}),u.tile,'loss',u.id)
     remove(g,u)
   }
 }
@@ -33,7 +34,7 @@ export function wakeWatch(g:Game) {
   for(const u of g.units) {
     if(u.stance!=='sentry'||!onWatch(u,g.units,g.relations[u.owner])) continue
     delete u.stance
-    news(g,u.owner,roster[u.kind].name+' spotted a hostile unit nearby.',u.tile)
+    news(g,u.owner,report('sight',{unit:roster[u.kind].name}),u.tile)
   }
 }
 function enter(g:Game,u:Unit,tile:number) {
@@ -81,7 +82,7 @@ function enter(g:Game,u:Unit,tile:number) {
     }
     delete city.purchased
     u.moves=0
-    for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile,id===me?'capture':'loss')
+    for(const id of [me,old]) news(g,id,report('capture',{civ:civs[p.civ].name,city:city.name}),tile,id===me?'capture':'loss')
   }
   const trail=u.trail??=[u.tile]
   trail.push(tile)
@@ -89,7 +90,7 @@ function enter(g:Game,u:Unit,tile:number) {
   wakeWatch(g)
   if(u.target===tile) {
     u.target=null
-    news(g,me,meta.name+' reached its destination.',tile,'arrival',u.id)
+    news(g,me,report('arrival',{unit:meta.name}),tile,'arrival',u.id)
   }
   observe(g,me)
 }
@@ -116,7 +117,7 @@ export function march(g:Game,u:Unit,route?:Route) {
       }
     }
     if(!path) {
-      news(g,u.owner,'Route blocked. No clear path remains. Choose a new destination.',u.tile,'blocked',u.id)
+      news(g,u.owner,report('blocked'),u.tile,'blocked',u.id)
       u.target=null
       break
     }
@@ -132,7 +133,7 @@ export function improve(g:Game,u:Unit,choice:Improvement) {
   g.improvements[u.tile]=choice
   u.task=choice
   u.moves=0
-  news(g,u.owner,'Completed a '+choice+'.',u.tile,'build',u.id)
+  news(g,u.owner,report('improve',{work:choice}),u.tile,'build',u.id)
 }
 function found(g:Game,u:Unit,customName?:string) {
   const me=u.owner, p=g.players[me]
@@ -144,7 +145,7 @@ function found(g:Game,u:Unit,customName?:string) {
   g.cities.push({id:g.nextId++,owner:me,founder:me,tile:u.tile,name,founded:g.turn,population:1,food:0,production:0,building:'governor',buildings:[]})
   p.founded++
   remove(g,u)
-  news(g,me,name+' founded. The governor will manage construction.',u.tile,'found')
+  news(g,me,report('found',{city:name}),u.tile,'found')
   observe(g,me)
 }
 function diplomacy(g:Game,me:number,id:number,action:string) {
@@ -175,7 +176,7 @@ function diplomacy(g:Game,me:number,id:number,action:string) {
     }
   }
   if(a[id]==='war') wakeWatch(g)
-  for(const [x,y] of [[me,id],[id,me]]) news(g,x,civs[g.players[y].civ].name+' · '+g.relations[x][y]+'.',undefined,'diplomacy')
+  for(const [x,y] of [[me,id],[id,me]]) news(g,x,report('relation',{civ:civs[g.players[y].civ].name,relation:g.relations[x][y]}),undefined,'diplomacy')
 }
 function completeMission(g:Game,u:Unit) {
   const p=g.players[u.owner],action=mission(u,p,g.units,g.cities)
@@ -195,7 +196,7 @@ function completeMission(g:Game,u:Unit) {
     p.science+=action.science??0
     remove(g,u)
   }
-  news(g,u.owner,roster[u.kind].name+' · '+action.label+'.',u.tile)
+  news(g,u.owner,report('mission',{unit:roster[u.kind].name,task:action.label}),u.tile)
 }
 export function order(g:Game,me:number,c:Command) {
   const p=g.players[me]
@@ -211,7 +212,7 @@ export function order(g:Game,me:number,c:Command) {
       check(g.turn>=p.policyTurn,'The last reform is still in effect.')
       p.government=c.choice
       p.policyTurn=g.turn+8
-      news(g,me,'Adopted '+policy.name+'.')
+      news(g,me,report('government',{policy:policy.name}))
       return
     }
     case 'religion':
@@ -219,7 +220,7 @@ export function order(g:Game,me:number,c:Command) {
       check(p.techs.includes('lore')&&p.faith>=25,'Requires Oral traditions and 25 faith.')
       p.religion=c.choice
       p.faith-=25
-      news(g,me,'Founded '+c.choice+'.')
+      news(g,me,report('religion',{faith:c.choice}))
       return
     case 'rush': case 'festival': {
       const city=g.cities.find(x=>x.id===c.city&&x.owner===me)
@@ -228,7 +229,7 @@ export function order(g:Game,me:number,c:Command) {
         check(p.religion && p.faith>=40 && city.food<growth(city) && city.population<(p.techs.includes('biology')?20:12),'A festival needs a religion, 40 faith and room to grow.')
         p.faith-=40
         city.food=growth(city)
-        news(g,me,city.name+' celebrates. Population will grow at the next harvest.',city.tile)
+        news(g,me,report('festival',{city:city.name}),city.tile)
       } else {
         const key=currentBuild(city,p)
         const item=production[key]
@@ -240,7 +241,7 @@ export function order(g:Game,me:number,c:Command) {
         city.purchased=item.cost-city.production
         city.production=item.cost
         p.gold-=price
-        news(g,me,city.name+' funded '+item.name+'.',city.tile)
+        news(g,me,report('funded',{city:city.name,item:item.name}),city.tile)
       }
       return
     }
@@ -273,7 +274,7 @@ export function order(g:Game,me:number,c:Command) {
       check(city,'Choose your city.')
       const name=cityName(c.name,owned,city.id)
       if(name===city.name) return
-      news(g,me,city.name+' is now called '+name+'.',city.tile)
+      news(g,me,report('rename',{city:city.name,name}),city.tile)
       city.name=name
       return
     }

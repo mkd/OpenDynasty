@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report, type Message } from './messages.ts'
 // One public agreement between two signatories in the River Fair opening.
 import { distance, land, neighbors } from './geography.ts'
 import { check, news } from './state.ts'
@@ -20,9 +21,9 @@ export type Trade={
 }
 type TradeCommand=Extract<Command,{type:'trade'}>
 
-export function announce(g:Game,reason:string) {
+export function announce(g:Game,reason:string|Message) {
   const trade=g.trade??={}
-  trade.reason=reason
+  trade.reason=typeof reason==='string'?reason:reason.text
   for(const seat of [0,1]) news(g,seat,reason,g.frontier!.crossing,'trade')
 }
 
@@ -74,7 +75,7 @@ export function recordTrade(g:Game) {
   r.lastPaid=g.turn
   if(g.turn+1>=r.until) {
     r.status='expired'
-    announce(g,'River Fair agreement ended. New terms need both signatures.')
+    announce(g,report('expired'))
   }
 }
 
@@ -113,7 +114,7 @@ function propose(g:Game,me:number,toll:1|2) {
   check(first.length&&second.length,'Both cities need a land route to River Fair.')
   const ends=[home,other].map(({id,owner,name,tile})=>({id,owner,name,tile}))
   t.offer={from:me,turn:g.turn,ends,toll,carrier:cargoOwner(g.frontier!,home),path:[...first,...second.slice(1)]}
-  announce(g,'River Fair proposal · '+toll+' gold toll for '+term+' harvests.')
+  announce(g,report('proposal',{toll,term}))
 }
 
 export function tradeOrder(g:Game,me:number,c:TradeCommand,reason?:string) {
@@ -132,7 +133,7 @@ export function tradeOrder(g:Game,me:number,c:TradeCommand,reason?:string) {
       delete t.offer
       if(c.choice==='decline') {
         t.cooldown=g.turn+3
-        return announce(g,reason??'Passage declined. Negotiations reopen on turn '+t.cooldown+'.')
+        return announce(g,reason??report('decline',{turn:t.cooldown}))
       }
       check(validEnds(g,offer),'A trading city has changed hands.')
       if(route) t.history=[...(t.history??[]),route].slice(-5)
@@ -140,19 +141,19 @@ export function tradeOrder(g:Game,me:number,c:TradeCommand,reason?:string) {
       t.promiseUntil=g.turn+term
       delete t.warning
       delete t.cooldown
-      return announce(g,reason??'Passage agreed. Both cities gain gold for '+term+' harvests.')
+      return announce(g,reason??report('agreement',{term}))
     case 'close':
       check(route?.status==='open','No open pass to close.')
       route.status='blocked'
       t.brokenUntil=g.turn+5
-      return announce(g,'River Fair closed. Both payments pause until a detour or a new agreement.')
+      return announce(g,report('closed'))
     case 'reroute': {
       check(route?.status==='blocked','Only a blocked route can be diverted.')
       const path=road(route.ends[0].tile,route.ends[1].tile,new Set([g.frontier.crossing]))
       check(path.length,'No overland detour avoids the fair.')
       route.path=path
       route.status='detour'
-      return announce(g,'The bypass pays the carrier 1 gold per harvest. No toll is collected.')
+      return announce(g,report('bypass'))
     }
     default: throw new Error('Choose a trade action.')
   }

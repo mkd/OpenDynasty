@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { newsText } from './i18n.ts'
 import { portrait } from './atlas.ts'
 import { tilePosition } from './grid.ts'
 import { readyForOrders } from './duty.ts'
@@ -28,7 +29,7 @@ function entries(v:View):Entry[] {
     const event=recent.get(unit.id)
     if(unit.trained===v.turn) list.push({unit,group:'New recruits'})
     else if(event?.tile===unit.tile && event.kind==='blocked')
-      list.push({unit,group:'Blocked routes',reason:event.text})
+      list.push({unit,group:'Blocked routes',reason:newsText(event)})
     else if(event?.tile===unit.tile && event.kind==='arrival') list.push({unit,group:'Arrivals'})
     else list.push({unit,group:'Decisions'})
   }
@@ -97,7 +98,7 @@ export function report(v:View,queue:Unit[],dismissed='') {
   if(!units.length || dismissed===key) {
     const story=v.self.news.at(-1)
     if(dismissed===key) return `<button data-do="log">${icon('log')}<span>Chronicle</span></button>`
-    return story?`<button data-do="log">${icon('log')}<span>${escapeHtml(story.text)}</span></button>`:''
+    return story?`<button data-do="log">${icon('log')}<span>${escapeHtml(newsText(story))}</span></button>`:''
   }
   const first=units[0], single=units.length===1
   const action=single?'data-pick-unit="'+first.id+'"':'data-do="orders"'
