@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { unpack } from '../src/earth/transfer.ts'
 import { serve } from '../server/edge.mjs'
 
 // D1's small prepared statement interface backed by real SQLite. The production
@@ -25,8 +26,9 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-6')=>{
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-6',token?:string)=>{
     const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
+    if(token) headers.set('X-OpenDynasty-View',token)
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
     const result=await serve(new Request(base+'/api/'+path,{
@@ -260,4 +262,23 @@ test('managed retries confirm the same purchase and never publish private receip
   assert.equal((await host('/command',{...purchase,command:{type:'end'}})).status,409)
   assert.equal((await other('/command',purchase)).status,409)
   assert.ok(!JSON.stringify((await other('/'+code)).data).includes(purchase.requestId))
+})
+
+test('D1 worker uses private deltas and returns the full projection when the token is unknown',async t=>{
+  const {client,call,db}=server()
+  t.after(()=>db.close())
+  const host=await client('delta')
+  const user=(await call('delta','session')).data.user
+  const {code,revision}=(await host('',{civ:'finland',bots:1})).data
+  const first=(await call('delta','rooms/start',{code,revision},user,undefined,'full')).data
+  assert.ok(first.viewToken&&!('explored' in first.view.self))
+  const base=unpack(first)!
+  const second=await call('delta','rooms/command',{code,revision:base.revision,command:{type:'found',unit:1}},
+    user,undefined,base.viewToken)
+  assert.ok(second.data.delta)
+  const full=(await host('/'+code)).data
+  assert.deepEqual(unpack(second.data,base)!.view,full.view)
+  const fallback=(await call('delta','rooms/'+code,undefined,user,undefined,'missing')).data
+  assert.ok(fallback.view && !fallback.delta)
+  assert.deepEqual(unpack(fallback)!.view,full.view)
 })

@@ -100,4 +100,4 @@ export type RoomSummary = {
   code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
   turn:number,status:'lobby'|'active'|'finished'
 }
-export type Room = RoomSummary & { view:View|null }
+export type Room = RoomSummary & { view:View|null, viewToken?:string }

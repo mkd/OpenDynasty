@@ -8,6 +8,7 @@ import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
+import { viewDelivery } from './views.mjs'
 import { receiptFor, expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
 
 const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
@@ -240,10 +241,13 @@ async function dispatch(request, db) {
   return receipt ? {...result,ack:receipt.ack} : result
 }
 
+const deliver = viewDelivery()
 export async function serve(request, env) {
   const options = { headers: { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }
   try {
-    return Response.json(await dispatch(request, env.DB), options)
+    const room=await dispatch(request, env.DB)
+    return Response.json(deliver(room,request.headers.get('x-opendynasty-user'),
+      request.headers.get('x-opendynasty-view')), options)
   } catch (error) {
     const known = error instanceof Failure
     return Response.json({ error: known ? error.message : 'Unexpected server error.' },

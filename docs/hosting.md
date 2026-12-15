@@ -142,3 +142,44 @@ Each private seat retains its eight most recent server receipts with the committ
 Self-hosted servers return the current guest’s expiration time from SQLite. My games, the game menu and named saves show the remaining access and local expiration date. Register a **new** account while the original guest session is valid. Existing seats and named saves follow that registration and work on another device. Signing in with a different account does not transfer a guest’s worlds. If registration is closed, no upgrade is offered.
 
 A cleared or expired guest cookie cannot be replaced with a room code. The browser remembers an expiration timestamp to explain lost access on return. It is not a recovery credential. The managed host relies on its identity gateway instead of local accounts and guests.
+
+### Revision-based room transfers
+
+The web client requests a compact snapshot with `X-OpenDynasty-View: full`.
+The server includes explored tiles once. Subsequent reads and orders send
+the previous opaque view token. After checking identity and membership, both
+hosts compare the current **seat projection** with the corresponding earlier
+projection. The delta identifies its baseline revision, token and seat.
+Exploration appends and rolling news and history updates retain common
+records, including the first 64 entries of a full archive. Full replacements
+handle reordered arrays. The client keeps its previous view intact.
+
+A restart, a different Worker isolate, an evicted token or an incompatible
+baseline returns a complete snapshot. If the client has lost the named
+baseline, it reads the room again without replaying the order. The most
+recent projections can occupy up to 64 entries or 8 MiB of serialized text
+per process and expire after two minutes. These transient entries confer no
+access rights. Private HTTP responses retain `no-store`. Clients omitting
+the header receive the original complete response. Persistence still writes
+a complete authoritative game per accepted order.
+
+#### Local transfer measurement
+
+Run `node tests/room-benchmark.mts` on Node 24. This creates a temporary
+SQLite database on loopback for each seat count. Finland plays generated
+seed 17 with one human, automated starting workers and scouts, and all
+other seats controlled by bots. The benchmark checks each reconstructed
+view against an independent full read. These results cover turns 81–120
+of the delivery branch during 1.0 development on 15 December 2026.
+
+| Seats | Samples | Mean full JSON bytes | Mean delta JSON bytes | End turn p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 40 | 44,353 | 2,009 | 3.4 ms |
+| 8 | 40 | 45,552 | 2,739 | 10.2 ms |
+| 16 | 40 | 47,243 | 4,021 | 47.6 ms |
+
+All 120 responses used deltas. Bytes count uncompressed UTF-8 response
+bodies, excluding HTTP headers. Time includes the loopback request,
+simulation, commit and client reconstruction. The independent verification
+read runs outside the timing interval. CPU load, network latency, proxy
+compression, campaign rules and D1 latency can change these numbers.

@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import { extname, join } from 'node:path'
 import { lifetime, openStore, RequestError } from './store.mjs'
 import { MAP_VERSION } from '../src/earth/geography.ts'
+import { viewDelivery } from './views.mjs'
 import { openRooms } from './rooms.mjs'
 import { mediaResponse, mediaTypes } from './media.mjs'
 
@@ -57,6 +58,7 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
   }
   const store = openStore(database)
   const rooms = openRooms(store.db)
+  const deliver = viewDelivery()
   // The __Host- prefix requires Path=/. Use a separate cookie on shared hosts.
   const cookie = cookiePath === '/' ? (origin ? '__Host-od' : 'od')
     : (origin ? '__Secure-opendynasty' : 'opendynasty')
@@ -89,7 +91,7 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
       if (req.headers['x-opendynasty-map'] !== MAP_VERSION)
         throw new RequestError(412, 'The game rules have changed. Reload this page before continuing.')
       const since = new URLSearchParams(req.url.split('?')[1]).get('since')
-      return rooms(req.method, path, user, body, since)
+      return deliver(rooms(req.method, path, user, body, since),user,req.headers['x-opendynasty-view'])
     }
 
     switch (req.method + ' ' + path) {

@@ -38,3 +38,20 @@ test('retry after a lost reply and tab refresh keeps the identifier, original re
   assert.equal(resumed.pending(after),undefined)
   assert.equal(storage.size,0)
 })
+
+test('a lost baseline after a write triggers a full GET and keeps the original acknowledgement',async t=>{
+  const room={code:'ABCD1234',revision:4,viewToken:'baseline',view:{me:0,explored:[1],self:{gold:100}}} as Room
+  const requests:string[]=[]
+  t.mock.method(globalThis,'fetch',async (_url:string,options:RequestInit)=>{
+    requests.push(options.method!)
+    if(requests.length===1) return Response.json({code:room.code,revision:5,viewToken:'next',
+      delta:{token:'missing',revision:4},ack:{id:JSON.parse(String(options.body)).requestId,revision:5}})
+    return Response.json({...room,viewToken:'fresh',revision:6,view:{me:0,explored:[1],self:{gold:17}}})
+  })
+  const client=new Server()
+  client.user='host'
+  const result=await client.change(room,{type:'rush',city:8})
+  assert.equal(result.view!.self.gold,17)
+  assert.equal(client.pending(room),undefined)
+  assert.deepEqual(requests,['POST','GET'])
+})
