@@ -321,7 +321,7 @@ function manageCity(id:number) {
   openCity(room!.view!,id,cmd=>void run(()=>send(cmd)),pickUnit)
 }
 function help() {
-  modal(tr('A race to Mars','La carrera a Marte'),fieldGuide(api.managed))
+  modal(tr('How to play','Cómo jugar'),fieldGuide(api.managed))
 }
 function labelMap(v:View) {
   document.title='OpenDynasty · '+mapName(v.mapSeed,!!v.frontier)

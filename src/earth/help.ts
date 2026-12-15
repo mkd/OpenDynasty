@@ -2,40 +2,89 @@
 import { turnDate } from './calendar.ts'
 import { language } from './i18n.ts'
 
+type Topic = [string,...string[]]
+
+function topics(managed:boolean):Topic[] {
+  return language()==='es'?[
+    ['Primeros pasos',
+      'Empiezas con 100 de oro. Selecciona tu colono y pulsa <b>Fundar ciudad</b>. El gobernador se encarga de la producción. Usa <b>Comprar</b> para pagar con oro.',
+      'Funda otra ciudad a tres hexágonos o más. Pulsa <b>Sin órdenes</b> para revisar tus unidades antes de terminar el turno.'],
+    ['Movimiento y órdenes',
+      'Elige una unidad y un hexágono resaltado. Usa <b>Ir a</b> para ver la ruta y los turnos. El signo ≈ indica una estimación. En pantalla táctil, pulsa de nuevo para confirmar.',
+      'Las cifras indican <b>ataque / defensa / movimiento por turno</b>. El movimiento restante se muestra aparte.',
+      '<b>Esperar</b> omite un turno. <b>Vigilar</b> avisa cuando un enemigo se acerca a dos hexágonos. <b>Fortificar</b> mejora la defensa a partir del turno siguiente. <b>Recuperar</b> dura hasta que la unidad se cure. <b>Reactivar</b> devuelve el control manual.',
+      'Pulsa una pila numerada o abre <b>Guarnición</b> en la ciudad. Los exploradores y los trabajadores automáticos actúan al final del turno.'],
+    ['Cómo botar un trirreme',
+      'Investiga Alfarería y Navegación. En una ciudad junto a la costa, abre <b>Unidades</b> y elige Trirreme. Un río no basta. Para entrar en el océano necesitas Navegación oceánica.',
+      'Cuando esté listo, selecciónalo en la guarnición y elige un hexágono de agua adyacente. Usa <b>Ir a</b> para volver a un puerto propio.'],
+    ['Recursos y ciudades',
+      'Cada habitante trabaja un recurso cercano. Empieza con fruta o ciervos. Aprende Navegación para pescar y Albañilería para trabajar piedra y oro.',
+      'Las mejoras sirven a ciudades a dos hexágonos o menos. Una nueva mejora sustituye a la anterior. Los animales del mapa son decorativos.'],
+    ['Investigación y sociedad',
+      'Elige un objetivo para investigar sus requisitos en orden. Si no eliges otro, la investigación empieza con Agricultura y continúa hacia Marte.',
+      'En <b>Sociedad</b> puedes cambiar de gobierno y fundar una religión. En <b>Mundo</b> puedes negociar con tus vecinos.'],
+    ['Eras e infraestructura',
+      'Tu descubrimiento más avanzado determina tu era. Construye dos caminos conectados junto a tu ciudad. Cada tramo necesita un habitante.',
+      'Tras descubrir Máquina de vapor, abre <b>Infraestructura</b> para ver los requisitos del ferrocarril, la red eléctrica y el aeropuerto.',
+      'En una ciudad propia, compara unidades de la misma función. Un modelo de dos eras más avanzado puede tener descuento.'],
+    ['Mapas y rivales',
+      'Tierra usa territorios históricos. Nuevo Mundo genera continentes. Puedes jugar con hasta 15 rivales. En Fácil prefieren la paz. En Difícil se expanden e investigan antes.',
+      'En Fronteras vivas, funda una ciudad en el puerto o ve al interior. Ordena a tu explorador <b>Buscar vecinos</b> y revisa el acuerdo en <b>Mundo</b>.'],
+    ['Cómo ganar',
+      'Completa el astillero orbital, el núcleo de fusión y el hábitat. Investiga Ingeniería planetaria y termina la colonia de Marte.',
+      'También ganas si eres la última civilización independiente. Pierdes si te quedas sin ciudades ni colonos.'],
+    ['Nombre y partidas guardadas',
+      'Escribe tu nombre antes de empezar. Puedes cambiarlo desde el menú sin cambiar tu cuenta. En <b>Guardar</b> ponle un título a tu partida. Vuelve desde <b>Mis partidas</b>.',
+      managed?'El servidor guarda tus mundos en tu cuenta.':'Regístrate durante los 14 días de la sesión de invitado para conservar tus partidas.'],
+    ['Jugar con amigos',
+      'Elige <b>Crear sala</b> y comparte el enlace. Cada persona necesita su propio navegador o dispositivo. Inicia la partida cuando veas sus nombres.',
+      'Todos juegan a la vez. Sin límite, el turno avanza cuando todos terminan. Con límite, puedes jugar durante el período de cortesía. Después, las unidades sin órdenes esperan y conservas tu plaza.'],
+    ['Teclado y mapa',
+      'Arrastra para moverte por el mapa. Usa la rueda o dos dedos para acercar la vista. Pulsa M para activar el mapa y Q W, A D o Z X para mover el cursor. Intro confirma.',
+      'F funda una ciudad. G traza una ruta. N selecciona la siguiente unidad. U muestra las unidades sin órdenes. R abre Investigación. I abre Imperio. E termina el turno.']
+  ]:[
+    ['First turn',
+      'Start with 100 gold. Select your settler and choose <b>Found city</b>. The governor handles production. Use <b>Buy</b> to spend gold on the current order.',
+      'Found your next city at least three hexes away. Check <b>Awaiting orders</b> before you end your turn.'],
+    ['Movement and orders',
+      'Select a unit and a highlighted hex. Use <b>Go to</b> to preview a route. The ≈ symbol marks an estimate. On touchscreens, tap again to confirm.',
+      'The three numbers show <b>attack / defense / moves per turn</b>. Moves left this turn appear separately.',
+      '<b>Wait</b> skips a turn. <b>Sentry</b> wakes when an enemy comes within two hexes. <b>Fortify</b> raises defense next turn. <b>Recover</b> rests until healed. <b>Wake</b> returns control to you.',
+      'Select a numbered stack or open the city’s <b>Garrison</b>. Automated workers and explorers act at the end of each turn.'],
+    ['How to launch a Trireme',
+      'Learn Pottery and Sailing. Open <b>Units</b> in a city directly beside coastal water and choose Trireme. A river alone won’t work. Deep ocean requires Ocean navigation.',
+      'Once it’s ready, select the ship in the garrison and choose an adjacent water hex. Use <b>Go to</b> to return to a friendly port.'],
+    ['Resources and cities',
+      'Each citizen works a nearby resource. Start with fruit or deer. Learn Sailing to fish and Masonry to work stone and gold.',
+      'Improvements supply cities within two hexes. A new improvement replaces the old one. Wildlife is decorative.'],
+    ['Research and society',
+      'Choose a goal to research its prerequisites in order. By default, research starts with Agriculture and works toward Mars.',
+      'Use <b>Society</b> to change government or found a religion. Open <b>World</b> to negotiate with neighbors.'],
+    ['Ages and infrastructure',
+      'Your most advanced discovery sets your age. Connect two road sections in or near a city. Each section needs a resident.',
+      'After Steam power, open <b>Infrastructure</b> for rail, power and airport requirements.',
+      'Compare upgrades in a friendly city. A better model in the same role at least two ages ahead may earn a discount.'],
+    ['Maps and rivals',
+      'Earth uses historical homelands. New World generates continents. Choose up to 15 rivals. Easy rivals favor peace. Hard rivals expand and research early.',
+      'In Living Frontiers, settle at the harbor or walk inland. Tell your explorer to <b>Seek neighbors</b>. Review the offer in <b>World</b>.'],
+    ['How to win',
+      'Build an orbital shipyard, fusion core and living habitat. Learn Planetary engineering and finish the Mars colony.',
+      'You also win as the last independent civilization. Losing all cities and settlers ends your campaign.'],
+    ['Names and saves',
+      'Enter a player name before starting. You can change it from the menu without changing your account. Choose <b>Save</b> to name a game. Return through <b>My games</b>.',
+      managed?'This server saves your worlds to your account.':'Register during your 14-day guest session to keep your games.'],
+    ['Play with friends',
+      'Choose <b>Host</b> and share the invite link. Each friend needs a separate browser or device. Start when their names appear.',
+      'Everyone plays at once. With unlimited time, the turn advances when everyone finishes. With a timer, you can still play during extra time. Then idle units wait and you keep your seat.'],
+    ['Keyboard and map',
+      'Drag to pan. Pinch or scroll to zoom. Press M to focus the map, then Q W, A D or Z X to move the cursor. Enter confirms.',
+      'F founds a city. G previews a route. N selects the next unit. U lists idle units. R opens research. I opens Empire. E ends the turn.']
+  ]
+}
+
 export function fieldGuide(managed:boolean) {
-  return language()==='es'?`
-    <h3>${turnDate(1)}</h3><p>En Tierra, cada civilización empieza en su territorio histórico. Nuevo Mundo genera continentes con puntos de partida equilibrados junto a ríos. Genera otro mapa si quieres ver una distribución diferente. En multijugador, el anfitrión elige el mapa. Cada civilización comienza con 100 de oro. Puedes elegir hasta 15 rivales. En Fácil prefieren la paz, en Normal equilibran el crecimiento y la diplomacia, y en Difícil invierten pronto en expansión y ciencia. Selecciona tu colono y pulsa Fundar ciudad. El gobernador empezará a construir a medida que descubras nuevas tecnologías. Forma otro colono para expandirte al menos tres hexágonos más allá.</p>
-    <h3>Cómo moverte por el mundo</h3><p>Selecciona una unidad y pulsa uno de los seis hexágonos vecinos resaltados. Arrastra el mapa para desplazarlo. Acerca o aleja la vista con la rueda del ratón o con dos dedos. Usa Ir a para viajes largos o para entrar en un hexágono ocupado por una ciudad o unidad propia. Navegación permite cruzar aguas costeras y Navegación oceánica abre el mar.</p>
-    <p>Automatiza trabajadores y exploradores para que actúen al final del turno. Las mejoras abastecen a las ciudades situadas a dos hexágonos o menos. Una nueva mejora sustituye a la anterior. Descansa para recuperar salud.</p>
-    <h3>Recursos</h3><p>Cada habitante trabaja un recurso en el hexágono de la ciudad o uno adyacente. La fruta y los ciervos aportan alimento desde el principio. Investiga Navegación para pescar y Albañilería para extraer piedra y oro. Consulta el rendimiento de cada recurso en Recursos locales de la ciudad.</p>
-    <p>Coloca el puntero sobre un recurso o elige su hexágono para ver los detalles en el panel lateral. Abre Estilo del mapa y elige Naturaleza para ver animales y árboles o ajustar la densidad de fauna. Los animales se ocultan al llegar una unidad y no afectan a la cosecha.</p>
-    <h3>Órdenes de las unidades</h3><p>Junto a Fin del turno, pulsa Sin órdenes para revisar las unidades disponibles. Los reclutas aparecen primero. Selecciona una pila numerada para ver todas las unidades del hexágono. En Guarnición puedes revisar las unidades de una ciudad. Pasa el puntero sobre una unidad o ciudad para acceder a sus órdenes rápidas. Acerca la vista para ver la postura de cada unidad y el distintivo de su orden. Ir a muestra la ruta y el tiempo de viaje. El primer turno aprovecha el movimiento restante. El símbolo ≈ indica una estimación fuera de tu campo de visión.</p>
-    <p>Vigilar activa la unidad si un enemigo se acerca a dos hexágonos. Fortificar requiere todo el movimiento y aumenta la defensa desde el siguiente turno. Recuperar permite descansar hasta recuperar toda la salud. Esperar omite un turno. Reactivar devuelve el control manual.</p>
-    <p>En Unidades, dentro de una ciudad, verás las fuerzas terrestres, navales y aéreas y las unidades civiles. Construye barcos en ciudades costeras. Usa Ir a para regresar a un puerto propio. Las aeronaves pueden disputar hexágonos ocupados, pero no conquistar ciudades. Las unidades de un solo uso se retiran tras un combate.</p>
-    <h3>Investigación y gobierno</h3><p>Elige una tecnología avanzada como objetivo para investigar sus requisitos automáticamente. El primer objetivo es Agricultura. Después tus investigadores intentarán llegar a Marte, salvo que elijas otro objetivo. Abre Sociedad para fundar una religión o cambiar de gobierno. Puedes gastar oro y fe en las ciudades.</p>
-    <h3>Eras e infraestructura</h3><p>Tu descubrimiento más avanzado determina tu era. En los mundos nuevos, traza un camino en tu ciudad o junto a ella y añade otro tramo conectado. Cada tramo necesita un habitante. Tras descubrir Máquina de vapor, abre Infraestructura en la ciudad para consultar los requisitos del tren de mercancías, la red eléctrica y el aeropuerto.</p>
-    <p>Lleva una unidad a una ciudad tuya y compara las mejoras. Los modelos de la misma función que la superen en al menos dos eras y mejoren sus capacidades sin perder prestaciones pueden tener descuento. Los modelos anteriores siguen disponibles en Unidades.</p>
-    <h3>Fronteras vivas</h3><p>Elige Fronteras vivas en el modo Individual para conocer a un rival en un cruce fluvial. Funda una ciudad en el puerto o ve al interior para estar más cerca de la feria. Selecciona un explorador y pulsa Buscar vecinos. Se detendrá al establecer contacto. Abre Mundo para estudiar un acuerdo.</p>
-    <h3>Otras civilizaciones</h3><p>Explora para conocer a tus vecinos. Desde Mundo puedes proponer alianzas o declarar la guerra. Un guerrero que entra en un hexágono enemigo disputa su control. Si conquistas una ciudad indefensa, conservarás sus edificios. Una civilización sin ciudades ni colonos desaparece.</p>
-    <h3>Cómo ganar</h3><p>Construye un astillero orbital, un núcleo de fusión y un hábitat. Después termina la colonia de Marte. También puedes ganar si eres la última civilización independiente. Los primeros turnos abarcan siglos. A partir del turno 101, cada turno abarca un año. No hay límite de turnos.</p>
-    <h3>Crear una sala</h3><p>Pulsa Crear sala, elige una civilización, crea la sala y envía el enlace de invitación a tus amigos. Cada jugador necesita una cuenta o un navegador distinto. Cuando aparezcan sus nombres, inicia la partida. Si te desconectas, vuelve desde Mis partidas.</p>
-    <h3>Turnos compartidos</h3><p>El servidor aplica las órdenes. La cosecha llega cuando todos los jugadores humanos terminan el turno. Si hay un reloj, cuando se agoten el plazo y el período de cortesía, las unidades sin órdenes esperarán y conservarás tu plaza. Después actúa la IA. Si cierras la ventana, conservas tu plaza. ${managed?'El servidor guarda tus mundos en tu cuenta.':'Regístrate durante los 14 días de la sesión de invitado para poder recuperar tus mundos.'}</p>
-    <h3>Teclado y pantalla táctil</h3><p>Pulsa M para activar el mapa y Q W, A D o Z X para mover el cursor. Mayús y las flechas desplazan la vista. Intro confirma la acción del panel. Usa G para ver una ruta y R para investigar.</p>
-    <p>N selecciona la unidad siguiente, U muestra las unidades sin órdenes, F funda una ciudad y E termina el turno. En una pantalla táctil, pulsa una vez para ver la ruta y otra para confirmarla.</p>`:`
-    <h3>${turnDate(1)}</h3><p>Earth uses historical homelands. New World generates continents with balanced river starts. Shuffle the map to see another layout. The host chooses the map for everyone. Each civilization starts with 100 gold. Choose up to 15 rivals. Easy rivals favor peace, Normal rivals balance growth and diplomacy, and Hard rivals invest early in expansion and science. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three hexes away.</p>
-    <h3>Move across the world</h3><p>Select a unit and one of its six neighboring hexes highlighted for movement. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
-    <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
-    <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
-    <p>Hover over a resource or select its hex to see details in the side panel. Open Map style and choose Nature to browse animals and trees or change how often wildlife appears. Wild animals leave the hex when a unit arrives. They have no effect on harvests.</p>
-    <h3>Unit orders</h3><p>Choose Awaiting orders next to End turn to review idle units. New recruits appear first. Select a numbered stack to see every unit on its hex. Open Garrison in a city to review its defenders. Hover over a unit or city for details and quick orders. Zoom in to see a unit on watch or holding its ground. A badge shows its orders. Go to previews the path and travel time. The first turn uses remaining movement. A ≈ marks an estimate beyond sight. Sentry wakes if an enemy comes within two hexes. Fortify holds a fresh combat unit in place and raises its defense next turn. Recover rests until fully healed. Wait skips one turn. Use Wake to resume manual control.</p>
-    <p>Look in a city’s Units tab for land, naval, air and civilian roles. Train ships in a coastal city. Fleets return to friendly ports with Go to. Aircraft can contest occupied hexes but cannot capture cities. A single-use unit retires after one clash.</p>
-    <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
-    <h3>Ages and infrastructure</h3><p>Your most advanced discovery sets your age. In new worlds, lay a road in or beside a city, then connect a second road. Each link needs a resident. After discovering Steam power, open Infrastructure in the city to check the requirements for rail freight, the power grid and airports.</p>
-    <p>Bring a unit into one of your cities to compare upgrades. Look for a discount on models in the same role at least two ages ahead that improve capabilities without reducing any. Earlier models stay available under Units.</p>
-    <h3>Living Frontiers</h3><p>In Solo, choose Living Frontiers to meet one AI at a river crossing. Settle at the harbor or walk inland for a shorter trip to the fair. Select an explorer and choose Seek neighbors. The explorer stops on contact. Open World to consider an agreement.</p>
-    <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
-    <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. Early turns cover centuries. From turn 101 onward, each turn covers one year. There is no turn limit.</p>
-    <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. The harvest follows once all human players finish. In timed worlds, unissued orders wait when the deadline and grace period expire. You keep your seat. Bots act at the end of the turn. Closing this window keeps your seat. ${managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
-    <p>Press M to focus the map. Move the cursor with Q W, A D and Z X. Shift and the arrows pan the view. Enter confirms the action shown in the inspector. Press G to preview a route or R to research.</p>
-    <p>Keyboard shortcuts include N for the next unit, U for units awaiting orders, F to found a city, G for Go to and E to end the turn. On touchscreens, tap once to preview a route and again to confirm.</p>`
+  return '<div class="field-guide">'+topics(managed).map(([title,...lines],i)=>
+    '<details'+(i===0?' open':'')+'><summary>'+title+(i===0?' · '+turnDate(1):'')+'</summary>'+
+    lines.map(line=>'<p>'+line+'</p>').join('')+'</details>'
+  ).join('')+'</div>'
 }

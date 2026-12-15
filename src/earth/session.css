@@ -12,3 +12,10 @@
 
 #timer-hint { display:block; margin-top:4px; line-height:1.35; color:#cee1d9 }
 [data-time-left] { font-variant-numeric:tabular-nums }
+
+#content .field-guide {display:grid;gap:4px}
+#content .field-guide details {border-bottom:1px solid #e7d4a533;line-height:1.55}
+#content .field-guide summary {padding:12px 4px;color:var(--gold);font-weight:600;cursor:pointer}
+#content .field-guide summary:hover {color:#ffebbe}
+#content .field-guide p {margin:0 6px 12px}
+#content .field-guide b {color:#f5dcaa}
