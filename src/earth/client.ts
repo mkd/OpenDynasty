@@ -27,7 +27,7 @@ import { Soundscape } from './audio.ts'
 import './captions.css'
 import { captionControls, captionsEnabled, clearCaption, refreshCaption, showCaption, toggleCaptions } from './captions.ts'
 import { isMilestone, milestoneBatch } from './milestones.ts'
-import { listeningControls, playingLabel, updateListener } from './sound-panel.ts'
+import { scorePreviews, listeningControls, playingLabel, updateListener } from './sound-panel.ts'
 import { civs, techs } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { frontierSites } from './frontier.ts'
@@ -291,11 +291,13 @@ function soundPanel() {
       <button data-preview="battle">${icon('treaty')} ${term('Battle')}</button>
       <button data-preview="trade">${icon('coin')} ${term('Trade')}</button></div>
     ${captionControls()}
+    ${scorePreviews()}
     <small id="ready-samples" hidden></small>
     <small>${tr('Towns and music change with the era. Sound settings are saved on this device.','Las ciudades y la música cambian con la época. Los ajustes de sonido se guardan en este dispositivo.')}</small>`)
   showPlaying()
 }
 function manageCity(id:number) {
+  score.city(room!.view!,id)
   openCity(room!.view!,id,cmd=>void run(()=>send(cmd)),pickUnit)
 }
 function help() {
@@ -541,6 +543,7 @@ function receive(next:Room,cmd?:Command) {
   score.setFrontier(!!v.frontier)
   score.setEra(v.self.era)
   const fresh=freshEvents(before,v)
+  score.prepare(v,before,fresh)
   const highlights=eventHighlights(fresh)
   // Prefer one urgent cue per update, even after a slow multiplayer poll.
   // The complete seat-local list stays available in the chronicle.
@@ -868,7 +871,7 @@ document.addEventListener('click',e=>{
   const d=button.dataset
   if(e.detail>1 && (d.do==='end'||d.action!==undefined)) return
   void run(async()=>{
-    if(isMilestone(d.preview)) return void score.preview(d.preview)
+    if(isMilestone(d.preview)||d.preview==='city'||d.preview==='research'||d.preview==='launch') return void score.preview(d.preview)
     if(d.preview==='nature'||d.preview==='march'||d.preview==='recruit'||d.preview==='shore'||d.preview==='battle'||d.preview==='trade') return void score.preview(d.preview)
     if(d.pickUnit) return pickUnit(+d.pickUnit)
     if(d.do) return control(d.do)
