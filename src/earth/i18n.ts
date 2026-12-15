@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { es } from './es.ts'
 import { messages, interpolate } from './messages.ts'
 import { readPref, writePref } from './preferences.ts'
 import type { News } from './types.ts'
@@ -21,17 +22,10 @@ export function count(n:number,enOne:string,enMany:string,esOne:string,esMany:st
   return numberText(n)+' '+(one?tr(enOne,esOne):tr(enMany,esMany))
 }
 
-const labels:Record<string,string>={
-  Settler:'Colono',Worker:'Trabajador',Explorer:'Explorador',Warrior:'Guerrero',Archer:'Arquero',
-  Granary:'Granero',Library:'Biblioteca',Walls:'Murallas',Market:'Mercado',Factory:'Fábrica',
-  farm:'granja',road:'camino',mine:'mina',peace:'paz',war:'guerra',allied:'alianza',
-  Agriculture:'Agricultura',Masonry:'Albañilería',Pottery:'Alfarería',Sailing:'Navegación',Writing:'Escritura',
-  'Oral traditions':'Tradiciones orales','The wheel':'La rueda'
-}
 // Only pass authored game vocabulary here. City names and other free text
 // must remain literal even when a player names their capital "Library".
 export function term(text:string) {
-  return active==='es'&&Object.hasOwn(labels,text)?labels[text]:text
+  return active==='es'&&Object.hasOwn(es,text)?es[text]:text
 }
 const terms=new Set(['unit','item','tech','effect','work','task','relation','policy','faith','region'])
 export function newsText(event:Pick<News,'key'|'params'|'text'>) {
