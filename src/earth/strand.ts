@@ -23,7 +23,7 @@ export function breakers(depth:Uint8Array) {
     for(const level of [119.5,162.5]){
       if(low>level || high<level) continue
       const inner=level>150
-      if(!inner && wind<-.12) continue
+      if(inner?wind<-.94:wind<-.12) continue
       const line=inner?lip:foam
       let first=true
       function point(dx:number,dy:number) {
@@ -47,8 +47,8 @@ export function paintStrand(c:Brush,paths:ReturnType<typeof breakers>,x:number,y
   c.scale(w/GRAIN,h/GRAIN)
   c.globalAlpha=Math.min(1,(w-100)/65)
   c.lineCap=c.lineJoin='round'
-  c.strokeStyle='#72493280'; c.lineWidth=1.48; c.stroke(paths.lip)
-  c.strokeStyle='#fef8dccc'; c.lineWidth=.54; c.stroke(paths.lip)
+  c.strokeStyle='#3a877874'; c.lineWidth=1.25; c.stroke(paths.lip)
+  c.strokeStyle='#fffbd8af'; c.lineWidth=.5; c.stroke(paths.lip)
   c.strokeStyle='#b9ffef92'; c.lineWidth=1.06; c.stroke(paths.foam)
   c.strokeStyle='#ffffe3c9'; c.lineWidth=.36; c.stroke(paths.light)
   c.restore()
