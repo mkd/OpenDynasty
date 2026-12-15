@@ -289,6 +289,36 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
   doc.hidden = false
   doc.dispatchEvent(new Event('visibilitychange'))
   assert.equal(resumed,3)
+  now+=40
+  const site={civ:'finland',era:5,techs:['flight','mars'],news:[],projects:['orbit','reactor','habitat']}
+  const v={me:0,turn:40,self:site,explored:[tile],visible:[tile],units:[],cities:[
+    {owner:0,id:1,population:5,tile,buildings:[],building:'colony'}
+  ],winner:null} as unknown as View
+  sound.prepare(v,undefined,[])
+  starts.length=0
+  sound.city(v,1)
+  assert.ok(starts.length>=4)
+  starts.length=0
+  sound.city(v,1)
+  sound.city(v,7)
+  assert.equal(starts.length,0,'rapid city opens and unknown towns remain silent')
+  for(const name of ['city','launch','research'] as const) {
+    now++
+    starts.length=0
+    assert.ok(sound.preview(name))
+    assert.ok(starts.length>=4 && starts.every(at=>at>=now))
+  }
+  assert.ok(!faders.has(.252),'launch preview leaves the music volume alone')
+  now+=10
+  starts.length=0
+  sound.move({kind:'warrior',tile:tile-1},tile)
+  assert.equal(starts.length,2,'a moving formation has both family and material sounds')
+  starts.length=0
+  sound.prepare({...v,winner:0,self:{...v.self,projects:[...site.projects,'colony']}},v,[])
+  sound.play('victory')
+  assert.ok(faders.has(.252),'a Mars victory clears space for the launch and landing')
+  assert.ok(starts.length>=20 && starts.every(at=>at>=now && at<now+9))
+  sound.setLocation()
   sound.setEnabled(false)
   sound.resume()
   assert.equal(resumed,3)

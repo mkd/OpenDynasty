@@ -3,6 +3,14 @@ import type { Soundscape } from './audio.ts'
 import { tilePosition } from './grid.ts'
 import { tr } from './i18n.ts'
 
+export function scorePreviews() {
+  return `<div class="row sound-tests">
+    <button data-preview="city">${tr('City','Ciudad')}</button>
+    <button data-preview="research">${tr('Discovery','Descubrimiento')}</button>
+    <button data-preview="launch">${tr('Mars launch','Lanzamiento a Marte')}</button>
+  </div>`
+}
+
 export function listeningControls() {
   return `<div class="row sound-tests">
     <button data-do="pin-sound" aria-describedby="listening">${tr('Pin selected hex','Fijar hexágono seleccionado')}</button>

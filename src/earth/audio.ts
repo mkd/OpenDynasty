@@ -7,10 +7,12 @@ import { campaignBar, CampaignScore } from './arrangement.ts'
 import { FieldPlayer, MapListener } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import { isMilestone, motifs, type Milestone } from './milestones.ts'
-import type { Unit, View } from './types.ts'
+import { describeUpdate, sceneNotes, echoTheme, type Details } from './cuebook.ts'
+import { ageIndex } from './ages.ts'
+import type { News, Unit, View } from './types.ts'
 
-export type Preview = Milestone | 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
-export type Cue = Milestone | 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
+export type Preview = Milestone | 'launch' | 'city' | 'research' | 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
+export type Cue = Milestone | 'launch' | 'city' | 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
   'battle' | 'defend' | 'capture' | 'join' | 'recruit' | 'trade'
 
 // The convolver runs at the output device's rate. Its first reflections arrive
@@ -43,6 +45,7 @@ class Ensemble {
   private readonly headroom: GainNode
   readonly effects: GainNode
   readonly field: FieldPlayer
+  private finalBus?:GainNode
   private lastPreview?: { at: number, bus: GainNode }
   private readonly master: GainNode
   private readonly recordings = new Map<string, Recording>()
@@ -184,9 +187,25 @@ class Ensemble {
     source.stop(end + .01)
   }
 
+  private lowerScore(now:number,level:number,hold:number) {
+    const fader=this.headroom.gain
+    fader.cancelScheduledValues(now)
+    fader.setTargetAtTime(level,now,.018)
+    fader.setTargetAtTime(1,now+hold,.24)
+  }
+
+  leaveWorld() {
+    // A long victory phrase must not ring into a different campaign.
+    const now=this.ctx.currentTime
+    this.finalBus?.gain.setTargetAtTime(0,now,.045)
+    this.finalBus=undefined
+    this.headroom.gain.cancelScheduledValues(now)
+    this.headroom.gain.setTargetAtTime(1,now,.12)
+  }
+
   // The settings panel can audition a sound without consuming gameplay
   // cooldowns or changing the listener's selected tile.
-  preview(which: Preview, era: number) {
+  preview(which: Preview, era: number, current?:Details) {
     const now = this.ctx.currentTime
     if (this.lastPreview) {
       if (now - this.lastPreview.at < .22) return false
@@ -203,19 +222,52 @@ class Ensemble {
       bus.connect(this.effects)
       if (which === 'march')
         this.cue('move', era, 0, {name:'march', level:.49, speed:1, pan:.29}, bus)
+      else if(which==='research'||which==='city'||which==='launch')
+        this.cue(which,era,0,undefined,bus,{civ:current?.civ??'finland',age:current?.age??7,
+          tech:current?.tech??'flight',mars:true})
       else this.cue(which, era, 0, undefined, bus)
     }
     return true
   }
 
-  cue(cue: Cue, era: number, wait: number, motion?: MovementSound, bus = this.effects) {
+  cue(cue: Cue, era: number, wait: number, motion?: MovementSound, bus = this.effects,
+      details?:Details,position?:{pan:number,gain:number}) {
     const now = this.ctx.currentTime + .024 + wait
     if(cue==='defend'||cue==='battle'||cue==='capture'||cue==='loss') {
       // Lower music by 4 dB without changing the saved music fader.
-      const level=this.headroom.gain
-      level.cancelScheduledValues(now)
-      level.setTargetAtTime(.631,now,.018)
-      level.setTargetAtTime(1,now+.84,.24)
+      this.lowerScore(now,.631,.84)
+    }
+    if(position && (position.pan || position.gain!==1)) {
+      const room=this.ctx.createGain(),pan=this.ctx.createStereoPanner()
+      room.gain.value=position.gain
+      pan.pan.value=position.pan
+      room.connect(pan).connect(bus)
+      bus=room
+    }
+
+    // One foreground phrase per confirmed update. A missing detail, e.g.
+    // on an old save without event ids, falls through to the generic cue.
+    const notes=details && sceneNotes(cue,details)
+    if(notes && details) {
+      const banks=this.field.banks
+      void banks.request('keys')
+      void banks.request('tides')
+      if(cue==='victory') {
+        this.finalBus?.gain.setTargetAtTime(0,now,.03)
+        const finale=this.ctx.createGain()
+        this.finalBus=finale
+        finale.connect(bus)
+        bus=finale
+        this.lowerScore(now,.252,details.mars?7.34:5.48)
+      }
+      if(cue==='launch'||cue==='victory'&&details.mars)
+        this.field.play(bus,'ignition',now,.33,1,-.38,.29)
+      if(cue==='found') this.field.play(bus,'found',now,.38,1,-.16)
+      if(cue==='recruit') this.perform({voice:'drum',key:62,at:now,length:.48,level:.176,pan:0},
+        undefined,undefined,bus)
+      for(const note of notes)
+        this.perform({...note,at:now+note.at},banks.get('tides'),banks.get('keys'),bus)
+      return
     }
     if(isMilestone(cue)) {
       const banks=this.field.banks
@@ -325,6 +377,7 @@ export class Soundscape {
   readonly listener = new MapListener()
   private combatUntil = 0
   private researchUntil = 0
+  private details?:Details
   private lastCue = new Map<Cue, number>()
 
   // Allocate the audio context from a user gesture.
@@ -412,8 +465,29 @@ export class Soundscape {
 
   setLocation(view?: View, tile?: number) {
     if (view) this.setEra(view.self.era)
-    else this.arrangement = new CampaignScore()
+    else {
+      this.details=undefined
+      this.lastCue.clear()
+      this.combatUntil=this.researchUntil=0
+      this.arrangement = new CampaignScore()
+      this.ensemble?.leaveWorld()
+    }
     this.listener.setLocation(view,tile)
+  }
+
+  prepare(v:View,before:View|null|undefined,fresh:News[]) {
+    this.details=describeUpdate(v,before,fresh)
+    // The map redraw follows the sound. Use the same fresh projection now
+    // so the listener never uses the previous visibility for a new event.
+    this.listener.setLocation(v)
+  }
+
+  city(view:View,id:number) {
+    const town=view.cities.find(c=>c.id===id && c.owner===view.me)
+    if(!town || !this.ensemble || !this.enabled || document.hidden) return
+    const now=this.ensemble.ctx.currentTime
+    if(now-(this.lastCue.get('found')??-10)<1.9) return
+    this.trigger('city',undefined,{civ:view.self.civ,age:ageIndex(view.self),where:{city:town.tile}})
   }
 
   setEra(era: number) {
@@ -431,7 +505,7 @@ export class Soundscape {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return false
     if (!(which === 'nature' || which === 'shore' ? this.ambienceVolume : this.effectsVolume)) return false
-    return band.preview(which, this.era)
+    return band.preview(which,this.era,this.details)
   }
 
   play(cue: Cue, response?:'tension'|'resolution') {
@@ -447,12 +521,12 @@ export class Soundscape {
     this.trigger(cue)
   }
 
-  private trigger(cue: Cue, motion?: MovementSound) {
+  private trigger(cue: Cue, motion?: MovementSound, details=this.details) {
     const band = this.ensemble
     if (!band || !this.enabled || !this.effectsVolume || document.hidden) return
     const now = band.ctx.currentTime
     const combat = cue === 'battle' || cue === 'defend' || cue === 'capture' || cue === 'loss'
-    const cooldown = cue === 'select' ? .065 : cue === 'move' ? .21 : combat ? .48 : .27
+    const cooldown = cue === 'city' ? .74 : cue === 'select' ? .065 : cue === 'move' ? .21 : combat ? .48 : .27
     if (now - (this.lastCue.get(cue) ?? -1) < cooldown) return
     this.lastCue.set(cue, now)
     if (combat) this.combatUntil = now + (cue === 'capture' ? .94 : .69)
@@ -460,7 +534,8 @@ export class Soundscape {
       cue === 'turn' || cue === 'research' ? this.combatUntil : 0
     const delay = Math.max(0, after - now)
     if (cue === 'research') this.researchUntil = now + delay + .79
-    band.cue(cue, this.era, delay, motion)
+    const position=this.listener.perspective(details?.where?.[cue])
+    band.cue(cue,this.era,delay,motion,band.effects,details,position)
   }
 
   private schedule = () => {
@@ -485,6 +560,7 @@ export class Soundscape {
         const settled=!this.listener.active || (location?.market??0)>.02
         const change=this.arrangement.measure(Math.max(now,this.barStart),settled)
         this.pending=campaignBar(this.bar,this.era,this.soundtrack,change)
+        if(this.details && change.to!=='tension') echoTheme(this.bar,this.pending,this.details)
       }
       const measure = this.pending
       const note = measure.notes[0]
