@@ -7,6 +7,7 @@ import { drawStatus } from './status.ts'
 import { HoverCard, type HoverAction } from './hover.ts'
 import { Travel } from './travel.ts'
 import { onArt } from './atlas.ts'
+import { unitLayout } from './map-scale.ts'
 import { illustration } from './figures.ts'
 import { border, deposit, hex } from './hexpaint.ts'
 import { animalAt, type Animal } from './habitats.ts'
@@ -503,10 +504,14 @@ export class EarthMap {
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[u.owner],nation=civs[owner.civ]
       const inTown=cities.has(id)
-      const size=w*(inTown?.61:prefs.display==='tactical'?.72:.98)
-      if(inTown) p.x+=w*.275
       const facing=pose?pose.dx<0?-1:1:this.facing.get(u.id)??1
       const surface=terrain[pose?.tile??id]
+      // Ease into and out of the side of a town rather than jumping from
+      // the centre of the departure hex to a garrison-sized moving figure.
+      const garrison=pose&&m ? (cities.has(m.path[0])?1-pose.pct:0)+(inTown?pose.pct:0) : Number(inTown)
+      const layout=unitLayout(w,u.kind,surface,prefs.formation,prefs.display==='tactical',garrison)
+      const {size}=layout
+      p.x+=layout.shift
       if(pose && roster[u.kind].domain!=='air')
         drawTrail(c,p.x,p.y,size,pose,surface==='coast'||surface==='ocean')
       if(prefs.display==='sculpted' ||
@@ -514,16 +519,12 @@ export class EarthMap {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,surface,
           this.quiet||strategic&&!m?0:t,!!m,facing,0,nation.style,prefs.formation,u,this.dpr)
       }
-      // On the narrowest phones the label below a city overlaps a full-size
-      // shield on its eastern neighbour. Keep both marks above the nameplate.
-      const compact=w<40
-      drawCrest(c,p.x-(compact?w*.247:size*.292),p.y+(compact?-2:size*(inTown?.034:.146)),clamp(w*.124,compact?12:13,22),
+      drawCrest(c,p.x+layout.crestX,p.y+layout.crestY,layout.crest,
         nation.color,u.owner,view.me,view.relations[u.owner],u.hp,prefs.contrast||this.contrast.matches||prefs.display==='tactical')
-      if(u.owner===view.me)
-        drawStatus(c,p.x+(compact?w*.24:size*(inTown?.2:.264)),p.y-size*.16,clamp(w*.146,compact?12:14,22),u)
+      if(u.owner===view.me) drawStatus(c,p.x+layout.statusX,p.y+layout.statusY,layout.status,u)
       if(stack.length>1) {
         const {x,y}=this.screen(id)
-        stackBadge(c,x-w*(inTown?.2:.215),y-w*.173,w,stack.length)
+        stackBadge(c,x+w*(inTown&&w>=76?.235:-.215),y-w*(inTown?.29:.228),w,stack.length)
       }
     }
     this.labels=[]

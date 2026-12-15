@@ -20,18 +20,23 @@ export const trees={
 export type Mammal=keyof typeof landAnimals
 export type Swimmer=keyof typeof oceanAnimals
 const names:Record<Animal,string>={...landAnimals,...oceanAnimals}
-const sizes:Record<Mammal,number>={
-  elephant:.49,zebra:.392,tiger:.41,kangaroo:.36,bison:.435,bear:.41,
-  fox:.337,boar:.345,ibex:.345,llama:.347,polar:.444,yak:.41
+// Atlas cells vary in aspect. Frame each species by its body length
+// rather than scaling a fox and an elephant into equally large stickers.
+const lengths:Record<Mammal,number>={
+  elephant:.185,zebra:.108,tiger:.101,kangaroo:.093,bison:.123,bear:.104,
+  fox:.044,boar:.063,ibex:.071,llama:.1,polar:.124,yak:.11
+}
+export function animalSize(width:number,id:Mammal) {
+  return 12+width*lengths[id]
 }
 
 export function paintAnimal(c:CanvasRenderingContext2D,x:number,y:number,w:number,tile:number,
   id:Mammal,water:{hasWater(tile:number,dx:number,dy:number):boolean}) {
-  const size=w*sizes[id]
+  const size=animalSize(w,id)
   const feet=water.hasWater(tile,0,.18)?0:.14
   const hash=Math.imul(tile+7,0x9e3779b1)>>>0
   c.save()
-  c.translate(x,y+feet*w*.74)
+  c.translate(x,y+Math.min(feet*w*.74,size*.32))
   // Vary the animals' headings without changing their shape or footing.
   c.scale(hash&16?1:-1,1)
   c.imageSmoothingQuality='high'

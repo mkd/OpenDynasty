@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { hexNeighbor } from './geography.ts'
 import { stamp } from './atlas.ts'
+import { depositSize } from './map-scale.ts'
 import { contact } from './figures.ts'
 import { type ResourceId } from './resources.ts'
 
@@ -35,8 +36,8 @@ export function border(c:Brush,x:number,y:number,w:number,h:number,tile:number,
 export function deposit(c:Brush,x:number,y:number,w:number,id:ResourceId,busy:boolean,road=false) {
   if(id==='fish') return
   // Leave a clear path between the town and the first rail station.
-  const size=road?.225*w:busy?.31*w:id==='fruit'?.49*w:.425*w
-  const cx=x+(busy?-.307*w:0),cy=y+w*(road?-.053:busy?.105:.175)
+  const size=depositSize(w,id,busy,road)
+  const cx=x+(busy?-.307*w:0),cy=y+(busy?w*(road?-.053:.105):size*.39)
   c.save()
   contact(c,cx,cy-.076*size,size)
   c.imageSmoothingQuality='high'

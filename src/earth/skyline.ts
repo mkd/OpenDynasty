@@ -39,10 +39,14 @@ function scatter(c:Brush,seed:number,w:number,h:number,color:string) {
   }
 }
 
+// Give the first roofs enough room to read as a settlement. Later
+// population gains keep expanding within the same perimeter.
+export const campScale=(footprint:number)=>footprint*.57+.62
+
 function encampment(c:Brush,city:City,style:Style,scale:number) {
   const [canvas,shade,edge]=colors[style]
   c.save()
-  const size=scale*.75+.37
+  const size=campScale(scale)
   c.scale(size,size)
   scatter(c,city.id,31,17,'#b59266ab')
   scatter(c,city.id+7,27,15,'#3523156c')
