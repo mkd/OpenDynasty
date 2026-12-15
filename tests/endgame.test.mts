@@ -21,13 +21,16 @@ function ending(mars:boolean) {
 // dependency on a browser for the title, controls and archive regression tests.
 function cover(v:View,live:boolean) {
   const descriptor=Object.getOwnPropertyDescriptor(globalThis,'document')
-  const screen={innerHTML:'',style:{setProperty(){}},addEventListener(){},querySelector(){return null}}
+  let background=''
+  const screen={innerHTML:'',style:{setProperty(key:string,value:string){if(key==='--od-image')background=value}},addEventListener(){},querySelector(){return null}}
   const box={setAttribute(){},addEventListener(){},append(){},showModal(){}}
-  const doc={createElement:(tag:string)=>tag==='dialog'?box:screen,body:{append(){}}}
+  const doc={baseURI:'https://example.invalid/games/opendynasty/',createElement:(tag:string)=>tag==='dialog'?box:screen,body:{append(){}}}
   const api={user:'me',async list(){return []},async read(){throw new Error('unexpected network request')}}
   Object.defineProperty(globalThis,'document',{configurable:true,value:doc})
   try {
     openOutcome(v,api,live?()=>{}:undefined)
+    const asset=v.self.projects.includes('colony')?'panoramas/mars.webp':'concepts/living-antiquity.png'
+    assert.equal(background,'url("'+doc.baseURI+asset+'")')
     return screen.innerHTML
   } finally {
     if(descriptor) Object.defineProperty(globalThis,'document',descriptor)
