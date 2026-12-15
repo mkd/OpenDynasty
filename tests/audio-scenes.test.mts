@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ages, cities, themes, construction, discoveries, recruits, endings,
   describeUpdate, sceneNotes, echoTheme, phraseNotes } from '../src/earth/cuebook.ts'
-import { scorePreviews, soundLibrary } from '../src/earth/sound-panel.ts'
+import type { Audition, Soundscape } from '../src/earth/audio.ts'
+import { scorePreviews, soundLibrary, updateListener } from '../src/earth/sound-panel.ts'
 import { setLanguage, term } from '../src/earth/i18n.ts'
 import { civs, techs, production } from '../src/earth/content.ts'
 import { createGame, project, applyCommand } from '../src/earth/engine.ts'
@@ -117,4 +118,55 @@ test('all 150 sounds are available by name in English and Spanish',t=>{
       }
     }
   }
+})
+
+test('selecting a library group changes its fader and refresh keeps the chosen sound',t=>{
+  class Item {
+    text:string
+    constructor(label:string){this.text=label}
+  }
+  const original=Object.getOwnPropertyDescriptor(globalThis,'Option')
+  Object.defineProperty(globalThis,'Option',{value:Item,configurable:true})
+  t.after(()=>{
+    if(original) Object.defineProperty(globalThis,'Option',original)
+    else Reflect.deleteProperty(globalThis,'Option')
+  })
+  class List {
+    options:Item[]=[]
+    selectedIndex=0
+    add(value:Item){this.options.push(value)}
+    replaceChildren(){this.options=[];this.selectedIndex=0}
+    onchange=()=>{}
+  }
+  const group=new List(),cue=new List()
+  const play={onclick:()=>{},disabled:false}
+  const controls:Record<string,object>={
+    '#sound-group':group,'#sound-cue':cue,'#sound-audition':play,'#sound-channel':{},
+    '#listening':{},'[data-do="pin-sound"]':{setAttribute(){}},'[data-do="follow-sound"]':{setAttribute(){}}
+  }
+  const panel={querySelector:(key:string)=>controls[key]} as unknown as HTMLElement
+  const played:Audition[]=[]
+  let ambient=true
+  const score={
+    listener:{},canPreview:(sound:Audition)=>sound.ambient===ambient,
+    preview:(sound:Audition)=>played.push(sound)
+  } as unknown as Soundscape
+  updateListener(panel,score)
+  assert.equal(group.options.length,9)
+  assert.equal(cue.options.length,20)
+  assert.equal(play.disabled,false)
+  play.onclick()
+  assert.deepEqual(played,[soundLibrary()[0].clips[0].sound])
+  group.selectedIndex=2
+  group.onchange()
+  assert.equal(cue.options.length,25)
+  assert.equal(play.disabled,true)
+  ambient=false
+  cue.selectedIndex=8
+  updateListener(panel,score)
+  assert.equal(play.disabled,false)
+  assert.equal(cue.selectedIndex,8)
+  assert.equal(group.options.length,9)
+  play.onclick()
+  assert.deepEqual(played[1],soundLibrary()[2].clips[8].sound)
 })
