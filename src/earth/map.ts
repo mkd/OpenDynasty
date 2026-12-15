@@ -17,7 +17,7 @@ import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
 import { Landscape, screenScale, mapDetail, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
-import { cityArt, cityLabel, improvement } from './pieces.ts'
+import { cityArt, cityLabel, cityStandard, improvement, type CityFlag } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { drawFormation } from './models.ts'
 import { workingArea, paintWorkArea } from './workarea.ts'
@@ -78,6 +78,7 @@ export class EarthMap {
   private view?:View
   private seen=new Set<number>()
   private visible=new Set<number>()
+  private standards:CityFlag[]=[]
   private towns=new Set<number>()
   private troops=new Set<number>()
   private area?:ReturnType<typeof workingArea>
@@ -444,6 +445,8 @@ export class EarthMap {
     const light=this.dusk===undefined?{night:0,sunset:0}:lightCycle(this.quiet?30000:t-this.dusk+14000)
     this.weather.paint(c,t,left,top,w,h,this.width,this.height,light,
       this.quiet,!strategic&&prefs.graphics!=='low'&&prefs.display!=='tactical'&&!this.contrast.matches&&!prefs.contrast)
+    // Keep ownership numbers and contrast above the tint and lit facades.
+    for(const flag of this.standards)cityStandard(c,flag)
     if(this.area) paintWorkArea(c,this.area,tile=>this.screen(tile),w,h,this.width,this.height)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
@@ -558,12 +561,13 @@ export class EarthMap {
     shade.addColorStop(.35,'#ffd89106');shade.addColorStop(1,'#071e2e64')
     c.fillStyle=shade;c.fillRect(0,0,this.width,this.height)
     this.shoals=[]
+    this.standards=[]
     this.swimmers=[]
     this.sightings.clear()
     this.foreground.clear()
     const occupied=new Set([...view.units,...view.cities].map(item=>item.tile))
     const network=this.network!, age=ageIndex(view.self)
-    this.weather.locate(view,tile=>this.screen(tile),this.width,this.height,w,h,this.terrain)
+    this.weather.locate(view,tile=>this.screen(tile),this.width,this.height,w,h,this.terrain,this.visible,prefs.dayNight)
     this.rides=drawRoads(c,network,tile=>this.screen(tile),this.terrain,w,h,this.width,this.height)
     const tactical=prefs.display==='tactical'
     for(let row=Math.max(0,fy);row<Math.min(HEIGHT,bottom+1);row++) {
@@ -613,7 +617,7 @@ export class EarthMap {
       const owner=view.players[city.owner]
       const development=city.owner===view.me?age:publicAge(owner.era)
       drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain,development)
-      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,development)
+      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,development,this.standards)
       const services=network.services.get(city.id)
       if(services) terminus(c,p.x,p.y,w,services,network.exports.get(city.id)??0,this.terrain,city.tile)
     }

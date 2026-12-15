@@ -91,11 +91,13 @@ export function improvement(c:Brush,x:number,y:number,w:number,tile:number,impro
 
 // The pole belongs to the city. Both cloth and number follow the latest
 // owner while the masonry and founder’s original tower remain unchanged.
-function cityStandard(c:Brush,w:number,owner:number,color:string,base:number) {
+export type CityFlag={x:number,y:number,w:number,owner:number,color:string,base:number}
+export function cityStandard(c:Brush,flag:CityFlag) {
+  const {w,owner,color,base}=flag
   const size=Math.max(14,Math.min(w*.114,21))
   const left=-w*.15, y=base*w/100
   c.save()
-  c.translate(left,y)
+  c.translate(flag.x+left,flag.y+y)
   c.lineCap=c.lineJoin='round'
   c.beginPath(); c.moveTo(0,0); c.lineTo(0,-size*1.52)
   c.strokeStyle='#302016'; c.lineWidth=3.6; c.stroke()
@@ -113,7 +115,7 @@ function cityStandard(c:Brush,w:number,owner:number,color:string,base:number) {
 }
 
 export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style,color:string,era:number,
-  shore?:Pick<Landscape,'hasWater'>,dpr=1,age=publicAge(era)) {
+  shore?:Pick<Landscape,'hasWater'>,dpr=1,age=publicAge(era),standards?:CityFlag[]) {
   c.save(); c.translate(x,y); c.scale(w/100,w/100)
   const shape=cityShape(city,era), scale=shape.footprint/100
   const shadow=c.createRadialGradient(6,9,1,6,9,45)
@@ -128,9 +130,9 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
     for(const lot of additions) drawWard(c,lot.id,lot.x,lot.y,lot.width)
     c.restore()
     if(!strategic) {
-      c.save(); c.translate(x,y)
-      cityStandard(c,w,city.owner,color,shape.base-shape.core*.58)
-      c.restore()
+      const flag={x,y,w,owner:city.owner,color,base:shape.base-shape.core*.58}
+      if(standards)standards.push(flag)
+      else cityStandard(c,flag)
     }
   }
   if(cityCore(c,city,style,age,scale,w>=112,shore)) {

@@ -5,16 +5,16 @@ import { production } from './content.ts'
 import { currentBuild } from './rules.ts'
 import { ageIndex, publicAge } from './ages.ts'
 import { neighbors, riverTiles, terrain } from './geography.ts'
-import { ellipse, polygon, type Brush, type Landscape } from './paint.ts'
+import { ellipse, type Brush, type Landscape } from './paint.ts'
 import { random } from './relief.ts'
-import { districtScale } from './skyline.ts'
+import { cityWindows, districtScale, padOffset } from './skyline.ts'
 import type { View } from './types.ts'
 
 type Spot={x:number,y:number}
 type Screen=(tile:number)=>Spot
 type Light={night:number,sunset:number}
 type Fall=Spot & {drop:number,seed:number}
-type Town=Spot & {age:number,seed:number,size:number,building:boolean}
+type Town=Spot & {age:number,seed:number,size:number,building:boolean,pad:number,windows:ReturnType<typeof cityWindows>}
 const tau=2*Math.PI
 const clamp=(v:number)=>Math.max(0,Math.min(1,v))
 const smooth=(v:number)=>{const a=clamp(v);return a*a*(3-2*a)}
@@ -92,8 +92,8 @@ function settle(c:Brush,town:Town,w:number,t:number,night:number,still:boolean) 
     vapour(c,still?0:n,-6,-43,.89)
     vapour(c,still?610:n+610,15,-34,.66)
   } else if(age===7) {
-    ellipse(c,24,-33,.99,.99,!still&&n%2400<610?'#fffbef':'#e56a49')
-    if(building)vapour(c,still?0:n,24,-4,.56)
+    ellipse(c,town.pad+6,-31,.99,.99,!still&&n%2400<610?'#fffbef':'#e56a49')
+    if(building)vapour(c,still?0:n,town.pad+4,-4,.56)
   }
   if(building&&age>=4&&age<7&&w>112){
     // A tower crane only appears for a visible local construction order.
@@ -112,12 +112,9 @@ function settle(c:Brush,town:Town,w:number,t:number,night:number,still:boolean) 
       lamp(c,u,v,electric?4.7:5.8,i%5!==0||!electric)
     }
     if(electric) {
-      // A regular pattern tracks the front faces of the central high-rises.
-      for(let j=0;j<12;j++) for(let i=-5;i<5;i++){
-        const a=rnd()
-        if(a<.61)continue
-        c.fillStyle=a<.73?'#fff5b4':i%2?'#e7fffb':'#8adbfa'
-        c.fillRect(i*2.35,-39+j*3,1.34,.83)
+      for(const win of town.windows) {
+        c.fillStyle=win.color
+        c.fillRect(win.x-.67,win.y,1.34,.83)
       }
       if(age===7)lamp(c,0,3,16,false)
     }
@@ -129,11 +126,11 @@ export class Weather {
   private cloud?:HTMLCanvasElement
   private towns:Town[]=[]
   private falls:Fall[]=[]
-  locate(view:View,screen:Screen,width:number,height:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
+  locate(view:View,screen:Screen,width:number,height:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>,
+    inSight:ReadonlySet<number>=new Set(view.visible),night=true) {
     this.towns=[];this.falls=[]
     if(w<76)return
     const localAge=ageIndex(view.self)
-    const inSight=new Set(view.visible)
     const visible=(p:Spot)=>p.x>-w&&p.x<width+w&&p.y>-h&&p.y<height+h
     for(const city of view.cities) {
       const p=screen(city.tile)
@@ -143,7 +140,8 @@ export class Weather {
       const age=mine?localAge:publicAge(view.players[city.owner].era)
       const order=mine&&city.production>0?production[currentBuild(city,view.self)]:undefined
       const building=order?.category==='city'||order?.category==='project'
-      this.towns.push({...p,age,seed:city.id,size:districtScale(city.population),building})
+      this.towns.push({...p,age,seed:city.id,size:districtScale(city.population),building,
+        windows:night?cityWindows(city,age,shore):[],pad:age===7?padOffset(city,shore):0})
     }
     if(w<110)return
     const busy=new Set([...view.units,...view.cities].map(item=>item.tile))

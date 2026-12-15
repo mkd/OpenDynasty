@@ -202,11 +202,56 @@ function spaceport(c:Brush) {
 }
 
 export const districtScale=(population:number)=>Math.min(1,.6+.05*population)
+
+function foundations(city:City,shore?:Shore) {
+  const scale=districtScale(city.population)
+  return (x:number,y:number)=>!shore||!shore.hasWater(city.tile,x*scale/100,y*scale/74)
+}
+
+export function padOffset(city:City,shore?:Shore) {
+  return foundations(city,shore)(20,3)?20:9
+}
+
+// The art and the night layer share the same dry sites, floor heights and
+// setbacks. A wet lot must never acquire a floating grid of lighted windows.
+function towers(city:City,age:number,shore?:Shore) {
+  const dry=foundations(city,shore),rand=random(city.id*317)
+  const sites=[]
+  for(const [i,[x,y,h,w]] of [[-26,-4,19,12],[-12,-11,29,14],[18,-8,32,12],
+      [1,-8,35,16],[11,-4,23,12],[-9,2,22,10]].entries()) {
+    if(dry(x,y))sites.push({i,x,y,w,height:h+(age-5)*4+rand()*5})
+  }
+  return sites
+}
+
+export function cityWindows(city:City,age:number,shore?:Shore) {
+  const windows:{x:number,y:number,color:string}[]=[]
+  if(age<5)return windows
+  const sites=towers(city,age,shore),rand=random(city.id*919)
+  const pad=age===7?padOffset(city,shore):Infinity
+  for(const {x,y,w,height,i} of sites) {
+    // At ground level, market halls, the spaceport and the front row of
+    // apartments obscure the lower storeys of the office buildings.
+    const bottom=Math.min(y-3,-10)
+    for(const side of [-1,1]) for(let j=0;j<3;j++) {
+      const px=x+side*(j+.5)*w/6
+      const top=y-height+w*.063-Math.abs(px-x)*.51
+      for(let py=top+3;py<bottom;py+=3) {
+        const a=rand()
+        if(a<.68||px>pad-5)continue
+        if(sites.some(next=>next.i>i&&Math.abs(next.x-px)<next.w*.5&&py>next.y-next.height))continue
+        windows.push({x:px,y:py,color:a<.77?'#ffeab1':side===1?'#e7fffb':'#8adbfa'})
+      }
+    }
+  }
+  return windows
+}
+
 // A roofline, pigment and physical fragment of the first settlement survive
 // redevelopment. New construction is layered back to front in the same hex.
 function metropolis(c:Brush,city:City,style:Style,age:number,detail:boolean,shore?:Shore) {
   const [material,roof,accent]=colors[style],scale=districtScale(city.population)
-  const dry=(x:number,y:number)=>!shore||!shore.hasWater(city.tile,x*scale/100,y*scale/74)
+  const dry=foundations(city,shore)
   const rand=random(city.id*317)
   c.save();c.scale(scale,scale)
   scatter(c,city.id,38,19,'#27302779')
@@ -229,10 +274,7 @@ function metropolis(c:Brush,city:City,style:Style,age:number,detail:boolean,shor
     drawWard(c,'works',5,9,47)
   } else {
     // Spaced tower groups leave the rail cutting and historic square open.
-    for(const [i,[x,y,h,w]] of [[-26,-4,19,12],[-12,-11,29,14],[18,-8,32,12],
-      [1,-8,35,16],[11,-4,23,12],[-9,2,22,10]].entries()) {
-      if(!dry(x,y)) continue
-      const height=h+(age-5)*4+rand()*5
+    for(const {i,x,y,height,w} of towers(city,age,shore)) {
       highRise(c,x,y,w,height,age,i+city.id,detail)
       if(i===2 && style==='tile') {
         for(let j=0;j<3;j++) {
@@ -271,7 +313,7 @@ function metropolis(c:Brush,city:City,style:Style,age:number,detail:boolean,shor
   if(city.buildings.includes('institute')&&age<7&&dry(21,8))drawWard(c,'observatory',21,8,21)
   if(age===7) {
     dome(c,1,11,35)
-    c.save();c.translate(dry(20,3)?20:9,3);spaceport(c);c.restore()
+    c.save();c.translate(padOffset(city,shore),3);spaceport(c);c.restore()
   } else if(age===6) {
     highRise(c,0,12,16,25,6,2,detail)
     if(dry(-16,9))drawWard(c,'orbital',-16,9,19)

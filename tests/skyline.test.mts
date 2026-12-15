@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cityCore, cityLandmark, districtScale } from '../src/earth/skyline.ts'
+import { cityCore, cityLandmark, cityWindows, districtScale } from '../src/earth/skyline.ts'
 import type { Brush } from '../src/earth/paint.ts'
 import { applyCommand, createGame } from '../src/earth/engine.ts'
 
@@ -49,4 +49,15 @@ test('coastal town expansion checks water at the new footprint and retains a com
   assert.ok(commands.includes('translate 9,3'))
   assert.ok(districtScale(1)<districtScale(5))
   assert.equal(districtScale(20),1)
+})
+
+test('night windows occupy actual high rises only, including at the shoreline',()=>{
+  const inland=cityWindows(city,6)
+  assert.ok(inland.length>20)
+  assert.deepEqual(cityWindows(city,6),inland)
+  assert.deepEqual(cityWindows(city,4),[])
+  assert.deepEqual(cityWindows(city,6,{hasWater:()=>true}),[])
+  const coast=cityWindows(city,6,{hasWater:(_tile,x)=>x<=0})
+  assert.ok(coast.length<inland.length)
+  assert.ok(coast.every(p=>p.x>-7))
 })
