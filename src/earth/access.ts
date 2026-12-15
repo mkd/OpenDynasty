@@ -11,6 +11,7 @@ let large=readPref('largeTargets')==='true'
 export function applyDisplay() {
   const root=document.documentElement
   root.lang=language()
+  translateShell()
   root.toggleAttribute('data-quiet',prefs.reduceMotion)
   root.toggleAttribute('data-contrast',prefs.contrast)
   root.toggleAttribute('data-large',large)
@@ -57,4 +58,33 @@ export function displayControls(refresh:()=>void) {
     refresh()
     document.querySelector<HTMLElement>('[data-display="'+name+'"]')?.focus()
   })
+}
+
+// Static shell elements survive a mid-turn switch. Dynamic controls use the
+// same vocabulary when their own render functions run.
+export function translateShell() {
+  const name=(selector:string,en:string,es:string)=>{
+    const node=document.querySelector<HTMLElement>(selector)!
+    node.setAttribute('aria-label',tr(en,es))
+    if(node.hasAttribute('title')) node.title=tr(en,es)
+  }
+  name('.brand','OpenDynasty menu','Menú de OpenDynasty')
+  name('#sound','Music and sounds','Música y sonidos')
+  name('#menu','Game menu','Menú del juego')
+  name('#resources','Empire income','Ingresos del imperio')
+  name('#tabs','Council','Consejo')
+  name('#details','Selection','Selección')
+  name('#hex-controls','Map keys','Teclas del mapa')
+  name('.neighbors','Six neighbors','Seis vecinos')
+  name('#modal [data-do=close]','Close','Cerrar')
+  name('header [data-do=help]','How to play','Cómo jugar')
+  name('#navigation [data-do=in]','Zoom in','Acercar')
+  name('#navigation [data-do=out]','Zoom out','Alejar')
+  document.querySelector('#save')!.textContent=tr('Save game','Guardar partida')
+  document.querySelector('#register')!.textContent=tr('Create account','Crear cuenta')
+  document.querySelector('#navigation [data-do=center]')!.textContent=tr('Center','Centrar')
+  document.querySelector('#mapstyle')!.lastChild!.textContent=tr(' Map style',' Estilo del mapa')
+  document.querySelector('#map-instructions')!.textContent=tr(
+    'M for map keys. Q W, A D and Z X move the cursor. Shift + arrows pan. Home returns to your selection. Enter confirms. Escape cancels.',
+    'M activa las teclas del mapa. Q W, A D y Z X mueven el cursor. Mayús + flechas desplazan el mapa. Inicio vuelve a tu selección. Intro confirma y Esc cancela.')
 }

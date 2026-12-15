@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term, tr, count, newsText } from './i18n.ts'
 import {version} from '../../package.json'
 import './hover.css'
 import './session.css'
@@ -162,7 +163,7 @@ function profile() {
   syncPending()
   document.body.classList.toggle("playing",!!room?.view)
   const guest=api.guest
-  el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??'Sign in'
+  el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??tr('Sign in','Iniciar sesión')
   el('profile').dataset.do=guest?'login':'account'
   el('register').hidden=!api.registrationOpen||!!room?.view||!!(api.user&&!guest)
   el('save').hidden=!canSave()
@@ -285,11 +286,17 @@ function help() {
     <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
     <p>Keyboard shortcuts include N for the next unit, U for units awaiting orders, F to found a city, G for Go to and E to end the turn. On touchscreens, tap once to preview a route and again to confirm.</p>`)
 }
+function labelMap(v:View) {
+  document.title='OpenDynasty · '+mapName(v.mapSeed,!!v.frontier)
+  el('earth').setAttribute('aria-label',mapName(v.mapSeed,!!v.frontier)+tr(
+    ' map, drag to pan, click a highlighted hex to move',' · Mapa. Arrastra para desplazarlo o pulsa M para usar el teclado.'))
+}
 function displayMenu() {
   modal(accessTitle(),accessSettings())
 }
 displayControls(()=>{
   if(room?.view) {
+    labelMap(room.view)
     renderGame(false)
     map?.refresh()
   } else renderLobby()
@@ -298,21 +305,21 @@ displayControls(()=>{
 function menu() {
   modal('OpenDynasty',`
     <button data-do="display">${accessTitle()}</button>
-    ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
+    ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">Turn clock · '+remaining(room.clock,api.now())+'</button>':''}
-    ${canSave()?'<button data-do="save">Save game</button>':''}
-    ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
-    ${room?.view?`<button data-do="log">Chronicle</button>
-    <button data-do="motion" aria-pressed="${prefs.reduceMotion}">Reduce map motion · ${prefs.reduceMotion?'On':'Off'}</button>
-    <button data-do="contrast" aria-pressed="${prefs.contrast}">High-contrast crests · ${prefs.contrast?'On':'Off'}</button>
-    <button data-do="keys">Map keys · M</button>
-    <button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
+    ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}
+    ${!api.managed&&api.user?'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>':''}
+    ${room?.view?`<button data-do="log">${tr('Chronicle','Crónica')}</button>
+    <button data-do="motion" aria-pressed="${prefs.reduceMotion}">${tr('Reduce map motion','Reducir movimiento')} · ${prefs.reduceMotion?tr('On','Sí'):tr('Off','No')}</button>
+    <button data-do="contrast" aria-pressed="${prefs.contrast}">${tr('High-contrast crests','Emblemas de alto contraste')} · ${prefs.contrast?tr('On','Sí'):tr('Off','No')}</button>
+    <button data-do="keys">${tr('Map keys','Teclas del mapa')} · M</button>
+    <button data-do="inspect">${tr('Unit formations · 3D view','Formaciones · Vista 3D')}</button><button data-do="grid">${prefs.grid?tr('Hide hex grid','Ocultar cuadrícula'):tr('Show hex grid','Mostrar cuadrícula')}</button>`:''}
     ${guestNote()}
-    <button data-do="account">${api.managed?'Profile':api.guest&&api.registrationOpen?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
-    ${room?.view?.frontier?'<button data-do="reset-tips">Show frontier tips</button>':''}
-    <button data-do="help">How to play</button>
-    <button data-do="mix">Music and sound settings</button>
-    ${room?'<button data-do="leave">Leave this world permanently</button>':''}
+    <button data-do="account">${api.managed?'Profile':api.guest&&api.registrationOpen?tr('Keep my worlds · Register','Conservar mis mundos · Registrarme'):api.user?tr('Account · ','Cuenta · ')+api.user:tr('Sign in','Iniciar sesión')}</button>
+    ${room?.view?.frontier?'<button data-do="reset-tips">'+tr('Show frontier tips','Mostrar consejos de frontera')+'</button>':''}
+    <button data-do="help">${tr('How to play','Cómo jugar')}</button>
+    <button data-do="mix">${tr('Music and sound settings','Ajustes de música y sonido')}</button>
+    ${room?'<button data-do="leave">'+tr('Leave this world permanently','Abandonar este mundo definitivamente')+'</button>':''}
     <div class="between"><a href="./source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
     <small>OpenDynasty ${version} · AGPL-3.0-only code · CC BY-SA 4.0 original art and music</small>`)
 }
@@ -384,13 +391,13 @@ function renderGame(reset=true) {
   if(!u||!interactive) s.route=false
   legal=u && interactive && available(u) && !s.route?availableMoves(u,p,v.units,v.cities,v.relations,v.improvements):[]
   const town=citiesOf(v).find(c=>c.tile===s.tile)
-  tray.describe(s.section!=='land'?sections[s.section]:u?roster[u.kind].name:town?.name??'Map details')
+  tray.describe(s.section!=='land'?term(sections[s.section]):u?term(roster[u.kind].name):town?.name??tr('Map details','Detalles del mapa'))
   const details=el('details')
   const restore=reset?undefined:rememberPanel(details,actions)
   actions=[]
   el('resources').innerHTML=resources(v)
   el('date').innerHTML=dateCard(v)
-  el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${label}</button>`).join('')
+  el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${term(label)}</button>`).join('')
   const priorStrip=el('details').querySelector('.unitlist')?.scrollLeft??0
   const content=council(v,s,actions,map?.selectedWildlife(v,s.tile))
   // Preserve native typing, selection and IME composition on unrelated polls.
@@ -414,10 +421,10 @@ function renderGame(reset=true) {
     '<button data-do="back">Civilization lost · Worlds</button>':p.ready?
     '<div class="between"><b>Orders submitted</b><small>Waiting for '+others.length+' · '+others.map(x=>civs[x.civ].name).join(', ')+'</small></div>':
     `<div class="order-tools">
-       <button data-do="orders" aria-label="Units awaiting orders · ${open}" title="Units awaiting orders (U)">
-         <b>${open}</b><span>${open?'Awaiting<br>orders':'All orders<br>given'}</span></button>
-       <button data-do="next" aria-label="Next unit" title="Next unit (N)" ${open?'':'disabled'}>${icon('next')}</button>
-     </div><button data-do="end" class="gold">End turn ${icon('next')}</button>`
+       <button data-do="orders" aria-label="${term('Units awaiting orders')} · ${open}" title="${term('Units awaiting orders')} (U)">
+         <b>${open}</b><span>${open?tr('Awaiting<br>orders','Sin<br>órdenes'):tr('All orders<br>given','Órdenes<br>dadas')}</span></button>
+       <button data-do="next" aria-label="${term('Next unit')}" title="${term('Next unit')} (N)" ${open?'':'disabled'}>${icon('next')}</button>
+     </div><button data-do="end" class="gold">${term('End turn')} ${icon('next')}</button>`
   const story=report(v,queue,dismissedOrders)
   if(story!==lastReport) {
     lastReport=story
@@ -445,7 +452,7 @@ function pickUnit(id:number) {
 }
 function showRoster(v:View,tile?:number) {
   const content=tile===undefined?orderList(v,s.unit):stackList(v,tile,s.unit)
-  modal(tile===undefined?'Units awaiting orders':'Units on this hex',`<div class="unit-review" data-group="${tile??'orders'}">${content}</div>`)
+  modal(tile===undefined?term('Units awaiting orders'):tr('Units on this hex','Unidades en este hexágono'),`<div class="unit-review" data-group="${tile??'orders'}">${content}</div>`)
 }
 function refreshRoster(v:View) {
   if(!dialog.open) return
@@ -490,7 +497,7 @@ function receive(next:Room,cmd?:Command) {
     dialog.close()
     el('lobby').hidden=true
     el('game').hidden=false
-    el('earth').setAttribute('aria-label',mapName(v.mapSeed,!!v.frontier)+' map, drag to pan, click a highlighted hex to move')
+    labelMap(v)
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
       (tile,label)=>void run(()=>onTile(tile,label)),el('survey'),action=>void run(()=>quickOrder(action)))
     map.onCamera=(x,y,size)=>score.listener.setCamera(x,y,size)
@@ -534,9 +541,9 @@ function receive(next:Room,cmd?:Command) {
       ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
     if(headline && highlights.length>1) {
       const n=highlights.length-1
-      message(headline.text+' · '+n+(n===1?' more report':' more reports')+' in Chronicle')
+      message(newsText(headline)+' · '+count(n,'more report','more reports','informe más','informes más')+tr(' in Chronicle',' en la crónica'))
     } else if(learned) message('Discovered '+techs[v.self.techs.at(-1)!].name)
-    else if(headline && headline!==fresh.at(-1)) message(headline.text)
+    else if(headline && headline!==fresh.at(-1)) message(newsText(headline))
   }
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
   if(fresh.length) map?.effects(fresh)
