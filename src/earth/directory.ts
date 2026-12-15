@@ -104,7 +104,7 @@ export function chronicle(v:View,q:string,chapter:Chapter):Memory[] {
     if(chapter==='cities'&&!['found','build','capture','loss'].includes(e.kind??''))return false
     if(chapter==='relations'&&!['contact','trade','diplomacy'].includes(e.kind??''))return false
     if(chapter==='council'&&e.kind!=='discovery'&&
-      !['government','religion','victory','finalRace','era','tradition','patron','program'].includes(e.key??''))return false
+      !['government','religion','victory','finalRace','age','era','tradition','patron','program'].includes(e.key??''))return false
     if(chapter==='conflict'&&!['battle','defend','capture','loss'].includes(e.kind??''))return false
     return search(newsText(e)+' '+turnDate(e.turn),q)
   })

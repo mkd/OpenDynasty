@@ -3,15 +3,70 @@ body:not(.playing) #open-empire {display:none}
 .playing header nav #open-empire {width:auto;display:inline-flex;align-items:center;gap:6px;color:var(--gold);font-size:14px}
 @media(max-width:1300px){#open-empire span{display:none}}
 @media(max-width:740px){.playing header nav [data-do=help]{display:none}}
-dialog.empire {width:min(960px,96vw);height:min(710px,93dvh);max-height:96dvh;overflow:hidden}
+dialog.empire {
+  width:min(1130px,96vw);height:min(860px,95dvh);max-height:96dvh;overflow:hidden;
+  background:linear-gradient(160deg,#143741,#0b222d);border-color:#d6bb8073
+}
+.empire .ed-summary {
+  background:linear-gradient(105deg,#071922f5 4%,#061620b0 37%,#07192252 60%,#071922f5 88%),var(--age-art) 50% 54%/cover;
+  min-height:clamp(90px,13dvh,140px);padding:16px 23px;align-items:center;
+  text-shadow:0 2px 6px #000b;border-bottom:1px solid #e8c78880
+}
+.ed-summary small {color:#ebf1e7;line-height:1.55}
+.ed-summary h2 .icon {color:var(--gold);width:1.2em;stroke-width:1.4}
+.ed-summary button {align-self:flex-start;border-radius:50%;background:#10242f99}
+.ed-figures {display:flex;align-items:center;gap:26px;margin-left:auto;text-align:right;font:26px var(--serif);color:var(--gold)}
+.ed-figures small {font-family:system-ui,sans-serif}
+.ed-shortcuts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:var(--line);background:#051b24c2}
+.ed-shortcuts button {
+  display:flex;align-items:center;gap:8px;outline-offset:-3px;border:0;border-right:var(--line);border-radius:0;text-align:left;
+  min-width:0;padding:13px 20px;font-size:14px;color:var(--dim);background:transparent
+}
+.ed-shortcuts button:last-child {border-right:none}
+.ed-shortcuts button .icon {width:23px;height:23px}
+.ed-shortcuts button b {margin-left:auto;font:24px/1.1 var(--serif);font-variant-numeric:lining-nums tabular-nums}
+.ed-shortcuts button.ed-active {color:var(--ink)}
+.ed-shortcuts .ed-active :is(b,.icon) {color:var(--mint)}
+.ed-shortcuts :is([data-spot=concern],[data-spot=wounded]).ed-active :is(b,.icon) {color:#ffbf98}
+.ed-shortcuts [aria-pressed=true] {background:#e8c78817;color:var(--gold);box-shadow:inset 0 -2px var(--gold)}
+.ed-shortcuts button:hover:enabled {background:#ffffff0d}
+.ed-unit {
+  width:58px;height:58px;flex-shrink:0;display:grid;place-items:center;
+  background:radial-gradient(circle at 50% 38%,#425e5d,#0c212a);border:1px solid #d6bb805c;border-radius:50%
+}
+.ed-unit svg.unit-portrait {width:50px;height:50px}
+.ed-ident {flex:1;min-width:0;overflow-wrap:anywhere}
+.ed-ident b {font:20px/1.1 var(--serif)}
+.ed-ident small {margin-top:5px}
+.ed-status {display:inline-flex;align-items:center;gap:4px;padding-left:9px;color:var(--dim);font-size:.92em}
+.ed-status[data-ready=true] {color:var(--mint)}
+.ed-status .icon {width:1em}
+.ed-vitals {text-align:right;color:var(--mint);max-width:40%;font-variant-numeric:tabular-nums;font-size:.9em}
+.ed-vitals[data-wounded=true] {color:#ffbf98}
+.ed-vitals [aria-hidden=true] {
+  display:block;margin:5px 0 5px auto;width:7em;max-width:100%;height:4px;border-radius:4px;
+  background:linear-gradient(to right,currentColor var(--health),#ffffff1f var(--health))
+}
+.ed-list>button>.icon {color:var(--gold)}
+.ed-list progress {display:block;width:8em;max-width:100%;height:5px;accent-color:var(--mint);margin:6px 0 4px}
+.ed-list tr:has(:checked) {background:#94e0bd0e;box-shadow:inset 3px 0 var(--mint)}
+.ed-list tr:has(:checked) td:first-child {background:#143f43}
+.ed-list article>div {line-height:1.5}
+.ed-list article small {margin-bottom:4px}
+.ed-list :is(button,input):focus-visible {outline-offset:-3px}
 .empire .between h2 {display:flex;align-items:center;gap:10px;font-size:1.55rem}
 .ed-tools,.ed-tabs {display:flex;padding:12px 18px;gap:8px;align-items:center;flex-wrap:wrap}
 .ed-tabs {padding-bottom:0}
 .ed-tabs button {flex:auto;font-weight:600}
 .ed-tabs [aria-pressed=true] {border-color:#e8c78880;background:#e8c78819;color:var(--gold)}
 .ed-tools input,.ed-tools select {flex:1 1 36%;min-width:80px;max-width:100%}
-.ed-tools small {color:var(--mint);font-variant-numeric:tabular-nums}
-.ed-list {flex:1;overflow:auto;overscroll-behavior:contain;background:#061b2273}
+.ed-tools small {
+  color:var(--mint);font-variant-numeric:tabular-nums;font-size:15px;
+  min-width:2em;padding:4px;text-align:center;border-radius:5px;background:#67d8bc0f
+}
+.ed-tools select:enabled {flex:0 1 36%}
+.ed-tools input {background-color:#071923c2}
+.ed-list {flex:1;scrollbar-color:#456770 #091b25;overflow:auto;overscroll-behavior:contain;background:#061b2273}
 .ed-list>p {padding:16px 20px;color:var(--dim)}
 .ed-list table {border-collapse:separate;border-spacing:0;width:100%;text-align:left;font-variant-numeric:tabular-nums}
 .ed-list td,.ed-list th {padding:8px 10px;white-space:nowrap;border-bottom:var(--line)}
@@ -31,20 +86,46 @@ dialog.empire {width:min(960px,96vw);height:min(710px,93dvh);max-height:96dvh;ov
 .ed-batch {max-height:38%;overflow:auto;border-top:var(--line)}
 .ed-review {padding:0 18px 14px;overflow-wrap:anywhere}
 .ed-review b {color:var(--mint)}
+@media(max-width:930px){
+  .ed-shortcuts button {padding:10px;gap:5px;font-size:13px}
+  .ed-shortcuts button .icon {width:18px;height:18px}
+}
+@media(max-width:720px){
+  .ed-shortcuts button {display:grid;grid-template-columns:min-content auto;justify-content:center;text-align:center;gap:3px 6px;padding:8px 4px;align-content:start}
+  .ed-shortcuts button b {margin:0;grid-area:1/2;font-size:20px}
+  .ed-shortcuts button span {grid-column:1/-1;font-size:12px}
+  .ed-figures {font-size:21px;gap:14px}
+}
 @media(max-width:620px){
+  dialog.empire {width:100vw;height:100dvh;max-width:100vw;max-height:100dvh;border:0;border-radius:0}
+  .empire .ed-summary {min-height:77px;padding:10px 12px}
+  .ed-summary small {line-height:1.35;font-size:12px}
+  .ed-figures {font-size:17px}
+  .ed-figures span:first-child {display:none}
+  .ed-unit {width:44px;height:44px}
+  .ed-unit svg.unit-portrait {width:38px;height:38px}
+  .ed-ident b {font-size:18px}
+  .ed-status {display:flex;padding:5px 0 0}
+  .ed-list>button {gap:9px}
+  .ed-tools select:enabled {flex-basis:40%}
   .ed-tools,.ed-tabs,.empire>.between {gap:5px;padding:8px}
   .ed-tools button,.ed-tools select,.ed-tabs button {font-size:.92rem;padding:9px 5px}
   .ed-list>button,.ed-list article {padding:12px 10px}
   .ed-list article>svg {width:39px}
   .ed-tabs {padding-bottom:0}
-  .ed-batch .ed-tools select {flex-basis:100%}
+  .ed-batch .ed-tools select:enabled {flex-basis:100%}
 }
 @media(max-height:500px){
-  .empire>.between {padding-block:3px}
+  .empire>.between {min-height:48px;padding-block:4px}
+  .ed-figures {font-size:18px}
+  .ed-shortcuts button {display:flex;align-items:center;padding:4px 8px;font-size:12px}
+  .ed-shortcuts button b {font-size:16px}
+  .ed-shortcuts button .icon {display:none}
   .ed-tools,.ed-tabs {padding:3px 6px}
   .ed-tools button,.ed-tabs button,.ed-tools input {padding:4px 6px}
   .ed-list td,.ed-list th {padding-block:2px}
   .ed-batch {max-height:30%}
+  dialog.empire {height:100dvh;max-height:100dvh}
 }
 
 /* Keep every figure and the sort choices reachable on a narrow device.
@@ -66,7 +147,7 @@ dialog.empire {width:min(960px,96vw);height:min(710px,93dvh);max-height:96dvh;ov
   .ed-list thead {position:static}
 }
 
-html[data-scale] .empire :is(.ed-list,.ed-tools,.ed-tabs,.ed-review) {
+html[data-scale] .empire :is(.ed-list,.ed-tools,.ed-tabs,.ed-review,.ed-shortcuts) {
   font-size:calc(14px * var(--read-scale)); overflow-wrap:anywhere
 }
 html[data-scale] .empire :is(button,input,select) {font-size:inherit}
@@ -81,3 +162,24 @@ html[data-scale] .empire .ed-list {min-height:8rem}
 html[data-scale] .empire {overflow:auto}
 html[data-scale] .empire .ed-batch {flex-shrink:0}
 html[data-large] .ed-list input[type=checkbox] {width:32px;height:32px}
+
+html[data-scale] .empire .ed-shortcuts {display:flex;overflow:auto;flex-shrink:0}
+html[data-scale] .empire .ed-shortcuts button {flex:1 0 auto}
+html[data-scale] .empire .ed-shortcuts :is(span,b),html[data-scale] .empire .ed-ident b {font-size:inherit}
+html[data-scale] .empire .ed-summary {min-height:fit-content}
+html[data-scale] .empire .ed-tools {flex-shrink:0}
+html[data-scale] .ed-summary .ed-figures {display:none}
+html[data-scale] .ed-summary>div:first-child {flex:1}
+html[data-scale] .ed-vitals {max-width:100%}
+html[data-contrast] .ed-summary {background:#061a21}
+@media(max-width:370px){
+  .ed-figures {display:none}
+  .ed-tabs,.ed-shortcuts {display:flex;flex-flow:row nowrap;overflow:auto;flex-shrink:0}
+  .ed-tabs button {flex-shrink:0}
+  .ed-shortcuts button {flex:1 0 84px}
+}
+@media(max-height:500px){
+  dialog.empire {overflow:auto}
+  .ed-list {min-height:125px}
+  .ed-summary,.ed-batch,.ed-shortcuts,.ed-tabs,.ed-tools {flex-shrink:0}
+}

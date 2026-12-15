@@ -83,8 +83,8 @@ test('timeline chapters search the private archive or fall back to legacy news',
   v.self.news=[origin]
   delete v.self.history
   assert.deepEqual(chronicle(v,'pori','cities'),[origin])
-  v.self.history=[{turn:2,kind:'contact',text:'Envoys'},{turn:3,key:'government',text:'Assembly'}]
+  v.self.history=[{turn:2,kind:'contact',text:'Envoys'},{turn:3,key:'government',text:'Assembly'},{turn:4,key:'age',text:'Modern age'}]
   assert.equal(chronicle(v,'','cities').length,0)
   assert.equal(chronicle(v,'','relations')[0].turn,2)
-  assert.equal(chronicle(v,'','council')[0].turn,3)
+  assert.deepEqual(chronicle(v,'','council').map(e=>e.turn),[3,4])
 })

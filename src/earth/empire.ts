@@ -1,18 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { turnDate } from './calendar.ts'
+import { turnDate, duration } from './calendar.ts'
 import './empire.css'
-import { fields, forces, places, search, settlements, type Filter, type Sort } from './directory.ts'
-import { newsText, tr, term } from './i18n.ts'
+import {
+  chronicle, empireTotals, fields, forces, places, settlements,
+  type Chapter, type CityFilter, type Filter, type Sort
+} from './directory.ts'
+import { newsText, tr, term, numberText } from './i18n.ts'
 import { tilePosition } from './geography.ts'
 import { WIDTH } from './grid.ts'
 import { escapeHtml as esc } from './names.ts'
 import { plans, planPreview } from './plans.ts'
-import { production } from './content.ts'
+import { production, civs } from './content.ts'
+import { portrait } from './atlas.ts'
+import { ageIndex, ageName } from './ages.ts'
+import { mediaPath } from './media.ts'
 import { icon } from './icons.ts'
 import type { Command, View } from './types.ts'
 import type { Memory } from './history.ts'
 
 const filters:Filter[]=['all','ready','travel','sentry','upgrade','wounded','foreign']
+const cityFilters:CityFilter[]=['all','due','concern']
+const chapters:Chapter[]=['all','cities','relations','council','conflict']
 type Page='cities'|'units'|'places'|'timeline'
 const pages:Page[]=['cities','units','places','timeline']
 const paint:Record<string,string>={coast:'#5895aa',ocean:'#235273',grass:'#91ad63',forest:'#417852',
@@ -31,11 +39,12 @@ let active:HTMLDialogElement|undefined
 let current:View|undefined
 let refresh:(()=>void)|undefined
 let by:Sort='name',desc=false,filter:Filter='all',page:Page='cities',plan=0,offset=0
+let cityFilter:CityFilter='all',chapter:Chapter='all'
 let picked=new Set<number>(),query={cities:'',units:'',places:'',timeline:''}
 export function closeEmpire(){
   active?.close()
   picked.clear()
-  by='name';desc=false;filter='all';page='cities';offset=0;plan=0
+  by='name';desc=false;filter='all';cityFilter='all';chapter='all';page='cities';offset=0;plan=0
   query={cities:'',units:'',places:'',timeline:''}
 }
 export function refreshEmpire(v:View) {
@@ -45,7 +54,7 @@ export function refreshEmpire(v:View) {
 }
 export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd:Command)=>void,timeline=false){
   if(active?.open)return
-  if(timeline){page='timeline';offset=0;query.timeline=''}
+  if(timeline){page='timeline';offset=0;query.timeline='';chapter='all'}
   current=v
   const dlg=active=document.createElement('dialog')
   dlg.className='empire'
@@ -55,18 +64,52 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
     tr('Priority','Prioridad'),tr('Finish','Fin'),tr('Problem','Problema')]
   const modes=[tr('All units','Todas'),tr('Awaiting orders','Sin órdenes'),tr('Traveling','En camino'),tr('Sentry','Vigía'),
     tr('Can upgrade','Mejorables'),tr('Wounded','Heridas'),tr('Other nations','Otras naciones')]
+  const priorities=[tr('All cities','Todas las ciudades'),tr('Due next turn','Acaban en un turno'),tr('Needs attention','Necesitan atención')]
+  const sections=[tr('All events','Todos los eventos'),tr('Settlement','Fundación y ciudades'),tr('Diplomacy and trade','Diplomacia y comercio'),
+    tr('Milestones','Hitos'),tr('Conflict','Conflictos')]
+  const shortcuts=[
+    ['due','wood',tr('Due next turn','En un turno')],
+    ['concern','city',tr('City issues','Problemas')],
+    ['ready','route',tr('Need orders','Sin órdenes')],
+    ['wounded','guard',tr('Wounded','Heridas')]
+  ] as const
   const hints=[tr('City, order or priority','Ciudad, orden o prioridad'),tr('Unit, role or destination','Unidad, tarea o destino'),
     tr('Name, nation or coordinates','Nombre, nación o coordenadas'),tr('Event or turn','Evento o turno')]
-  dlg.innerHTML='<div class="between"><h2 id="empire-title">'+icon('city')+' '+tr('Empire','Imperio')+'</h2>'+
-    '<button data-exit class="plain" aria-label="'+tr('Close empire','Cerrar imperio')+'">×</button></div>'+
-    '<div class="ed-tabs">'+pages.map((k,i)=>'<button data-page="'+k+'">'+names[i]+'</button>').join('')+'</div>'+
-    '<div class="ed-tools"><input type="search" maxlength="96"><select aria-label="'+tr('Unit filter','Filtrar unidades')+'">'+
-    modes.map((label,i)=>'<option value="'+filters[i]+'">'+label+'</option>').join('')+'</select><small aria-live="polite"></small></div>'+
-    '<div class="ed-list"></div><div class="ed-batch"></div>'
+  dlg.innerHTML=`
+    <div class="between ed-summary">
+      <div><h2 id="empire-title">${icon('city')} ${tr('Empire','Imperio')}</h2><small></small></div>
+      <div class="ed-figures"></div>
+      <button data-exit class="plain" aria-label="${tr('Close empire','Cerrar imperio')}">×</button>
+    </div>
+    <div class="ed-shortcuts" role="group" aria-label="${tr('Filter by priority','Filtrar por prioridad')}">
+      ${shortcuts.map(([key,glyph,label])=>`<button data-spot="${key}">${icon(glyph)}<span>${label}</span> <b></b></button>`).join('')}
+    </div>
+    <div class="ed-tabs">${pages.map((k,i)=>`<button data-page="${k}">${names[i]}</button>`).join('')}</div>
+    <div class="ed-tools">
+      <input type="search" maxlength="96">
+      <select></select>
+      <small aria-live="polite"></small>
+    </div>
+    <div class="ed-list"></div><div class="ed-batch"></div>`
   document.body.append(dlg)
-  const input=dlg.querySelector('input')!, choose=dlg.querySelector('select')!, total=dlg.querySelector('small')!
+  const input=dlg.querySelector('input')!, choose=dlg.querySelector('select')!, total=dlg.querySelector<HTMLElement>('.ed-tools small')!
   const list=dlg.querySelector<HTMLElement>('.ed-list')!,batch=dlg.querySelector<HTMLElement>('.ed-batch')!
-  const duration=(n:number)=>isFinite(n)?n+' t':'—'
+  const header=dlg.querySelector<HTMLElement>('.ed-summary')!
+  const spots=Array.from(dlg.querySelectorAll<HTMLButtonElement>('[data-spot]'))
+  const turns=(n:number)=>isFinite(n)?'<span title="'+duration(n,current!.turn)+'">'+numberText(n)+' t</span>':'—'
+  function summary(){
+    const v=current!,counts=empireTotals(v)
+    header.style.setProperty('--age-art',"url('"+mediaPath('panoramas/age-'+ageIndex(v.self)+'.webp')+"')")
+    header.querySelector('small')!.textContent=term(civs[v.self.civ].name)+' · '+ageName(v.self)+' · '+turnDate(v.turn)
+    header.querySelector('.ed-figures')!.innerHTML=`
+      <span><small>${tr('Population','Población')}</small>${numberText(counts.population)}</span>
+      <span><small>${tr('Mars','Marte')}</small>${v.self.progress}%</span>`
+    spots.forEach((button,i)=>{
+      const count=counts[shortcuts[i][0]]
+      button.querySelector('b')!.textContent=numberText(count)
+      button.classList.toggle('ed-active',!!count)
+    })
+  }
   const pin=(tile:number,label:string,id?:number)=>'<button data-jump="'+tile+'" '+(id===undefined?'':'data-unit="'+id+'"')+'>'+label+'</button>'
   const name=(key:string)=>esc(term(production[key].name))
   const ids=()=>Array.from(picked)
@@ -87,47 +130,74 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
   }
   function draw(){
     const v=current!,q=input.value
+    const activeFilter=page==='cities'?cityFilter:page==='units'?filter:undefined
+    for(const button of spots)button.setAttribute('aria-pressed',String(button.dataset.spot===activeFilter))
     const mine=new Set(v.cities.filter(c=>c.owner===v.me).map(c=>c.id))
     picked=new Set(ids().filter(id=>mine.has(id)))
     let n=0,html=''
     if(page==='cities'){
-      const rows=settlements(v,by,desc,q)
+      const rows=settlements(v,by,desc,q,cityFilter)
       n=rows.length
       const can=!!v.modern&&!v.self.ready&&!v.self.eliminated&&v.winner===null
       html='<table><thead><tr>'+fields.map((f,i)=>'<th scope="col" aria-sort="'+(by!==f?'none':desc?'descending':'ascending')+'"><button data-sort="'+f+'">'+labels[i]+(f===by?desc?' ↓':' ↑':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
         rows.map(c=>'<tr><td>'+(can?'<input type="checkbox" aria-label="'+esc(tr('Plan for ','Plan para ')+c.name)+'" data-pick="'+c.id+'" '+(picked.has(c.id)?'checked':'')+'>':'')+
-        pin(c.tile,esc(c.name))+'</td><td data-label="'+labels[1]+'">'+c.population+'</td><td data-label="'+labels[2]+'">'+duration(c.growth)+'</td><td data-label="'+labels[3]+'">'+esc(c.work)+' · +'+c.production+
-        (c.queue?' <small>(+'+c.queue+')</small>':'')+'</td><td data-label="'+labels[4]+'">'+esc(c.priority)+'</td><td data-label="'+labels[5]+'">'+duration(c.completion)+'</td><td data-label="'+labels[6]+'">'+esc(c.problem||'—')+'</td></tr>').join('')+
+        pin(c.tile,esc(c.name))+'</td><td data-label="'+labels[1]+'">'+c.population+'</td><td data-label="'+labels[2]+'">'+turns(c.growth)+'</td><td data-label="'+labels[3]+'">'+esc(c.work)+' · +'+c.production+
+        (c.queue?' <span>(+'+c.queue+')</span>':'')+
+        (c.cost?`<progress aria-label="${esc(c.work+' · '+c.name)}" max="${c.cost}" value="${Math.min(c.earned,c.cost)}"></progress>
+          <small>${numberText(c.earned)} / ${numberText(c.cost)}</small>`:'')+
+        '</td><td data-label="'+labels[4]+'">'+esc(c.priority)+'</td><td data-label="'+labels[5]+'">'+turns(c.completion)+
+        '</td><td data-label="'+labels[6]+'">'+esc(c.problem||'—')+'</td></tr>').join('')+
         '</tbody></table>'+(can?'<p>'+tr('Select cities to preview a shared production plan. Times are in turns.','Marca ciudades para ver un plan de producción común. Los plazos se indican en turnos.')+'</p>':'')
     }else if(page==='units'){
       const rows=forces(v,q,filter)
       n=rows.length
-      html=rows.map(u=>pin(u.tile,'<span><b>'+esc(u.name)+'</b> · '+esc(u.order)+'<small>'+esc(u.owner)+' · '+esc(u.role)+' · '+u.hp+'%</small></span><small>'+tilePosition(u.tile)+(u.destination?' → '+u.destination:'')+'</small>',u.own?u.id:undefined)).join('')
+      html=rows.map(u=>pin(u.tile,`
+        <span class="ed-unit">${portrait(u.kind)}</span>
+        <span class="ed-ident"><b>${esc(u.name)}</b>
+          <span class="ed-status" data-ready="${u.awaiting}">${u.glyph}${esc(u.order)}</span>
+          <small>${esc(u.owner)} · ${esc(u.role)}</small>
+        </span>
+        <span class="ed-vitals" data-wounded="${u.hp<100}">
+          <span>${tr('Health','Salud')} · ${u.hp}%</span>
+          <span aria-hidden="true" style="--health:${u.hp}%"></span>
+          <small>${tilePosition(u.tile)}${u.destination?' → '+u.destination:''}</small>
+        </span>`,u.own?u.id:undefined)).join('')
     }else if(page==='places'){
       const rows=places(v,q)
       n=rows.length
-      html=rows.map(r=>pin(r.tile,'<span><b>'+esc(r.name)+'</b> · '+esc(r.owner)+'</span><small>'+tilePosition(r.tile)+'</small>')).join('')
+      html=rows.map(r=>pin(r.tile,icon('compass')+'<span class=ed-ident><b>'+esc(r.name)+'</b> · '+esc(r.owner)+'</span><small>'+tilePosition(r.tile)+'</small>')).join('')
     }else{
-      const events=(v.self.history??v.self.news).filter(e=>search(newsText(e)+' '+turnDate(e.turn),q))
+      const events=chronicle(v,q,chapter)
       n=events.length
       html=events.map((e:Memory)=>'<article>'+miniature(e)+'<div><small>'+turnDate(e.turn)+
         (e.ground?' · '+esc(term(e.ground[0].toUpperCase()+e.ground.slice(1))):'')+(e.landmark==='harbor'?tr(' · Harbor',' · Puerto'):e.landmark==='inland'?tr(' · Inland',' · Interior'):'')+
         '</small><div>'+esc(newsText(e))+'</div></div></article>').join('')
     }
     total.textContent=String(n)
-    list.innerHTML=n?html:'<p>'+(!q&&page==='cities'?tr('Found your first city to manage production.','Funda tu primera ciudad para gestionar la producción.'):
-       !q&&page==='timeline'?tr('Your first settlement will appear here.','Aquí aparecerá tu primera ciudad.'):tr('No matches','Sin resultados'))+'</p>'
+    list.innerHTML=n?html:'<p>'+(!q&&page==='cities'&&cityFilter==='all'?tr('Found your first city to manage production.','Funda tu primera ciudad para gestionar la producción.'):
+       !q&&page==='timeline'&&chapter==='all'?tr('Your first settlement will appear here.','Aquí aparecerá tu primera ciudad.'):tr('No matches','Sin resultados'))+'</p>'
     edit()
   }
   function navigate(){
     dlg.querySelectorAll('button[data-page]').forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-page')===page)))
-    choose.hidden=page!=='units';choose.value=filter
+    choose.hidden=page==='places'
+    const [keys,options,selected,label]=page==='units'?[filters,modes,filter,tr('Unit filter','Filtrar unidades')] as const:
+      page==='cities'?[cityFilters,priorities,cityFilter,tr('City filter','Filtrar ciudades')] as const:
+      [chapters,sections,chapter,tr('Timeline filter','Filtrar cronología')] as const
+    choose.setAttribute('aria-label',label)
+    choose.innerHTML=keys.map((key,i)=>'<option value="'+key+'">'+options[i]+'</option>').join('')
+    choose.value=selected
     input.value=query[page];input.placeholder=hints[pages.indexOf(page)];input.setAttribute('aria-label',input.placeholder)
     draw()
     list.scrollTop=offset
   }
   input.oninput=()=>{query[page]=input.value;draw();list.scrollTop=0}
-  choose.onchange=()=>{filter=choose.value as Filter;draw();list.scrollTop=0}
+  choose.onchange=()=>{
+    if(page==='cities')cityFilter=choose.value as CityFilter
+    else if(page==='units')filter=choose.value as Filter
+    else chapter=choose.value as Chapter
+    draw();list.scrollTop=0
+  }
   list.onchange=e=>{
     const box=e.target as HTMLInputElement
     const id=Number(box.dataset.pick)
@@ -141,6 +211,16 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
     if(!b)return
     const d=b.dataset
     if(d.exit!==undefined)return dlg.close()
+    if(d.spot){
+      const on=b.getAttribute('aria-pressed')==='true'
+      if(d.spot==='due'||d.spot==='concern'){
+        page='cities';cityFilter=on?'all':d.spot
+      }else{
+        page='units';filter=on?'all':d.spot as Filter
+      }
+      query[page]='';offset=0
+      return navigate()
+    }
     if(d.page){page=d.page as Page;offset=0;return navigate()}
     if(d.jump!==undefined){offset=list.scrollTop;dlg.close();return jump(+d.jump,d.unit===undefined?undefined:+d.unit)}
     if(d.sort){
@@ -158,7 +238,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
     dlg.remove()
   }
   list.onscroll=()=>{if(dlg.open)offset=list.scrollTop}
-  refresh=draw
-  navigate();dlg.showModal();list.scrollTop=offset
+  refresh=()=>{summary();draw()}
+  summary();navigate();dlg.showModal();list.scrollTop=offset
   if(matchMedia('(pointer: fine)').matches)input.focus()
 }
