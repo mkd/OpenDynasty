@@ -25,9 +25,9 @@ Open [the server](http://127.0.0.1:8080/) using that exact hostname. The main ga
 
 Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its automatic save. Named saves remain available. Closing a tab preserves the seat. With unlimited turns, a disconnected player can hold up the game until they return.
 
-### Optional turn clock
+### Time per turn
 
-In Host, select Unlimited, 5 minutes, 1 hour or 24 hours. Every player sees the choice in the lobby. A clock requires two human participants. Five-minute turns have one minute of grace. Longer turns have five. Players can still act through grace. The host can pause or resume the countdown from the clock on the map. Players may continue voluntarily during a pause. The clock stops if only one active human remains.
+In Host, choose **Time per turn**. Unlimited waits for everyone to end the turn. Optional limits are 5 minutes, 1 hour or 24 hours. Every player sees the choice in the lobby. A clock requires two human participants. Five-minute turns have one minute of grace. Longer turns have five. Players can still act through grace. The host can pause or resume the countdown from the clock on the map. Players may continue voluntarily during a pause. The clock stops if only one active human remains.
 
 The host stores UTC deadlines and paused time in the room. When grace ends, the next authenticated room visit, automatic poll or order resolves at most one round. Unissued orders wait, existing routes and automation continue, and players keep their seats. The chronicle explains why the turn advanced. A late order is rejected so it cannot affect the following turn. The next interval starts when the round resolves. An idle server never catches up multiple rounds at once. The clock survives restarts and host transfers on both adapters. It is separate from the simulation and from named solo saves.
 

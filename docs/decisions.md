@@ -115,3 +115,11 @@ Date a completed colony on its winning harvest. Wait for the session and saved w
 - Load each panorama as needed. Derive city statistics from a private view. Use recorded terrain for [replay](endgame.md). Keep the Hall of Fame scoped to accessible worlds.
 - Give the regular preview an independent cookie, directory and port. The optional [last-turn exhibit](release-1.1.md#try-the-last-turn-first) runs a separate, disposable guest world locally. Its launcher is absent from the production server runtime.
 - Keep media sources and performance notes in [art](art.md) and [audio](audio.md). Check both the Automatic graphics budget and Ultra sampling at 1920 × 1080.
+
+## 2026-12-15 · OD-018 · Player controls (1.1.1)
+
+- Keep public player names and private game titles on separate seat fields, independent of authentication, invitations and simulation orders. Existing rooms and saves accept missing names.
+- Put **Save** in the game menu. Keep the live game under **My games** and separate solo turn copies under **Load**. Do not fork shared games.
+- Describe the optional multiplayer deadline as **Time per turn** and let hosts pause it. Preserve the existing grace periods.
+- Use the battle rules for **Attack / Defense / Moves**, show remaining moves separately and expose only base values for rivals. Keep ship requirements, prices and production timing unchanged. Explain blocked ships in the city and offer legal sailing directions in port.
+- See the [player guide](release-1.1.1.md) for examples and upgrade notes.

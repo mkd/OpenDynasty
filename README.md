@@ -2,7 +2,9 @@
 
 An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
-## 1.1 · The Living World
+## 1.1.1 · The Living World
+
+[See what changed in 1.1.1](docs/release-1.1.1.md). Choose a player name, name a saved game, compare units and launch a Trireme.
 
 Start a **new world** to see cities grow through eight ages, connect roads and rail, and race a rival to Mars. Existing campaigns keep their own rules. The [1.1 guide](docs/release-1.1.md) includes a last-turn preview and upgrade notes. [1.0 Final](docs/release-1.0.md) includes the 0.10 campaign changes.
 
@@ -42,7 +44,7 @@ Drag the map, zoom with the wheel or pinch, and use the overview to jump between
 
 A guest session lasts 14 days. Register before it expires to recover your games on another device. **Return to worlds** preserves your seat. **Leave this world permanently** hands the seat to a bot and removes the world when the last human leaves.
 
-On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
+Choose **Player name** before you begin or **Game menu → Change player name** later. **Game menu → Save** gives the game a private title in **My games**. In active solo games on self-hosted servers it also keeps a copy of the turn. **Load** opens a copy in an independent world. Shared games and the managed preview resume from the latest autosave.
 
 ## Campaign controls
 
@@ -74,13 +76,13 @@ Open **Map style → Nature** to see seven kinds of aquatic life, twelve land an
 
 Type a name before founding a city, or accept the suggested name and use **Rename** later. New neighborhoods appear as the population grows. Open a city to see the current order, stored production, rate per turn, turns left and expected completion turn or year. The estimate includes growth and citizen requirements. New orders, discoveries and policy changes can alter it.
 
-**Fund now** buys the remaining work for three gold per point. The city shows how much you have, any shortfall and the earliest delivery date. A funded order completes at the next harvest, or when there are enough citizens to train the unit. Changing orders before delivery refunds the gold and carries earned production over. Space projects use earned production only. Research shows the empire’s progress toward the next discovery.
+**Buy** buys the remaining work for three gold per point. The city shows how much you have, any shortfall and the earliest delivery date. A funded order completes at the next harvest, or when there are enough citizens to train the unit. Changing orders before delivery refunds the gold and carries earned production over. Space projects use earned production only. Research shows the empire’s progress toward the next discovery.
 
-The alternate-history campaign has 28 technologies across six eras, five governments, four founding beliefs and [90 unit types](docs/units.md). The **Units** tab in a city lets you search by unit or discovery and filter by role or availability. Coastal cities can launch ships after Sailing when adjacent water is navigable. Land units embark automatically. City architecture follows the original founder across five provisional styles.
+The alternate-history campaign has 28 technologies across six eras, five governments, four founding beliefs and [90 unit types](docs/units.md). Ratings show **Attack / Defense / Moves**. The **Units** tab in a city lets you search by unit or discovery and filter by role or availability. Coastal cities can launch ships after Sailing when adjacent water is navigable. Land units embark automatically. City architecture follows the original founder across five provisional styles.
 
 Small badges on the map and in the unit list show current orders. **Sentry** wakes when an enemy comes within two hexes. Eligible units with full movement can **Fortify** for extra defense from the next turn. **Wait** skips one turn. **Recover** rests a wounded unit until it heals. **Wake** returns a unit to manual control. Battles, defenses and captures have separate cues.
 
-Private rooms support up to 16 participants including bots. Host reserves at least one place for a friend and allows up to 14 bots. Turns are unlimited by default. When at least two people play, the host can choose five-minute, one-hour or 24-hour turns. See [turn clocks](docs/hosting.md#optional-turn-clock) for pauses and grace periods. The previous valley experiment survives only in legacy save support and separate art studies. Its saves cannot become Earth campaigns.
+Private rooms support up to 16 participants including bots. Host reserves at least one place for a friend and allows up to 14 bots. Turns are unlimited by default. When at least two people play, the host can choose five-minute, one-hour or 24-hour turns. See [Time per turn](docs/hosting.md#time-per-turn) for pauses and grace periods. The previous valley experiment survives only in legacy save support and separate art studies. Its saves cannot become Earth campaigns.
 
 | Responsibility | Source |
 | --- | --- |

@@ -10,7 +10,7 @@ Run these checks before switching an existing server to a new release. Use the f
 | Docker or the prebuilt subpath package | Same Node host and accounts, automatic saves in the persistent world volume | Up to 40 per player | Matching release and world volume, or a verified SQLite snapshot in a clean volume |
 | Managed Worker | Trusted sign-in gateway, automatic room saves in D1 | Unavailable | The managed database and original identity mapping |
 
-The self-hosted distributions support named saves only in an active solo world. Restoring one creates a separate world with a new room code. Shared rooms resume from the latest committed order, including a player who already ended a turn while waiting for another player. A named save lives in the same database as the room. Losing that database loses both.
+A private title in **My games** identifies a live game on any host. Only self-hosted active solo games also keep a separate copy of the turn under **Load**. Restoring one creates a separate world with a new room code. Shared rooms resume from the latest committed order, including a player who already ended a turn while waiting for another player. A named save lives in the same database as the room. Losing that database loses both.
 
 ## Run the disposable drills
 
