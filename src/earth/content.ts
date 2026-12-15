@@ -62,7 +62,7 @@ export const techs:Record<string,Tech> = {
   wheel:tech('The wheel',0,22,'Lay roads. Connected routes boost movement and income.','pottery'),
   writing:tech('Writing',1,32,'Build libraries.','pottery','lore'),
   sailing:tech('Sailing',1,24,'Build ships in coastal cities and cross coastal water.','pottery'),
-  metal:tech('Metallurgy',1,34,'Warriors gain 3 strength.','stone'),
+  metal:tech('Metallurgy',1,34,'Warriors gain 3 attack and defense.','stone'),
   law:tech('Written law',1,45,'Adopt monarchy and build markets.','writing','farming'),
   geometry:tech('Geometry',1,42,'Mines yield an additional production.','writing','stone'),
   republic:tech('Civic assemblies',2,74,'Adopt a republic.','law'),
@@ -107,7 +107,7 @@ export const projects=['orbit','reactor','habitat','colony']
 type Law = {name:string,requires:string,effect:string}
 export const governments:Record<string,Law> = {
   clan:{name:'Clan council',requires:'',effect:'+1 food per city'},
-  monarchy:{name:'Monarchy',requires:'law',effect:'+2 production per city, +2 combat strength'},
+  monarchy:{name:'Monarchy',requires:'law',effect:'+2 production per city, +2 attack and defense for combat units'},
   republic:{name:'Republic',requires:'republic',effect:'+2 science and +2 gold per city'},
   democracy:{name:'Democracy',requires:'parliament',effect:'+35% science in each city'},
   planned:{name:'Planned economy',requires:'parliament',effect:'+40% production in each city'}

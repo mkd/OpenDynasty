@@ -72,7 +72,7 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
   const {deposits}=totals
   const defense=typeof site==='number'?totals.defense:cityDefense(site,v.self)
   const walls=defense-totals.defense
-  const garrison=defense?tr('Defending units gain ','Las unidades defensoras ganan ')+defense+tr(' strength',' de fuerza')+
+  const garrison=defense?tr('Garrison +','Guarnición +')+defense+tr(' defense',' de defensa')+
     (walls?tr(', including ',', incluidos ')+walls+tr(' from walls',' de las murallas'):'')+'.':''
   const legend=v.modern&&controls?
     '<p>'+tr('Map · Dashed gold shows reach. Turquoise marks your city border. Green rings show worked deposits.',
