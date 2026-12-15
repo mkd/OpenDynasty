@@ -496,9 +496,9 @@ function refreshRoster(v:View) {
 function outcome() {
   const v=room!.view!
   if(v.winner===null) return
-  modal(v.winner===v.me?'Victory':'The campaign ends',`<h3>${civs[v.players[v.winner].civ].name} · ${turnDate(v.turn)}</h3>
-    <p>${v.reason}</p>${v.players.map(x=>`<div class="between line"><b>${civs[x.civ].name}</b><span>${x.eliminated?'Fallen':x.progress+'% toward Mars'}</span></div>`).join('')}
-    <button data-do="back" class="gold">Return to worlds</button><button data-do="close">Inspect Earth</button>`)
+  modal(v.winner===v.me?tr('Victory','Victoria'):tr('The campaign ends','Fin de la campaña'),`<h3>${civs[v.players[v.winner].civ].name} · ${turnDate(v.turn)}</h3>
+    <p>${escapeHtml(term(v.reason))}</p>${v.players.map(x=>`<div class="between line"><b>${civs[x.civ].name}</b><span>${x.eliminated?term('Fallen'):x.progress+tr('% toward Mars','% hacia Marte')}</span></div>`).join('')}
+    <button data-do="back" class="gold">${tr('Return to worlds','Volver a tus mundos')}</button><button data-do="close">${tr('Inspect Earth','Ver el mapa')}</button>`)
 }
 function receive(next:Room,cmd?:Command) {
   const before=room?.code===next.code?room.view:null
@@ -768,7 +768,7 @@ async function control(key:string) {
       if(u) {tray.reveal();select(u.tile,u.id,true);renderGame()}
       return
     }
-    case 'economy':return modal('Empire income',summary(v!))
+    case 'economy':return modal(tr('Empire income','Ingresos del imperio'),summary(v!))
     case 'empire':
     case 'timeline':
       if(!v)return

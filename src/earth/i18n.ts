@@ -25,7 +25,14 @@ export function count(n:number,enOne:string,enMany:string,esOne:string,esMany:st
 // Only pass authored game vocabulary here. City names and other free text
 // must remain literal even when a player names their capital "Library".
 export function term(text:string) {
-  return active==='es'&&Object.hasOwn(es,text)?es[text]:text
+  if(active==='en') return text
+  if(Object.hasOwn(es,text)) return es[text]
+  // Production and improvement rules share short technology requirements.
+  if(text.startsWith('Requires ')) {
+    const tech=text.slice('Requires '.length)
+    if(Object.hasOwn(es,tech)) return 'Requiere '+es[tech]
+  }
+  return text
 }
 const terms=new Set(['unit','item','tech','effect','work','task','relation','policy','faith','region','path','era','reason','cargo'])
 export function newsText(event:Pick<News,'key'|'params'|'text'>) {

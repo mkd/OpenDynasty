@@ -42,7 +42,7 @@ function improvementHint(v:View,tile:number,choice:Improvement) {
     const result=changes.length?changes.join(', ')+tr(' per turn',' por turno'):tr('No change at this population','Sin cambio con esta población')
     lines.push('<bdi>'+escapeHtml(city.name)+'</bdi> · '+result)
   }
-  if(choice==='road') lines.push('Travel between road hexes costs half a move.')
+  if(choice==='road') lines.push(tr('Travel between road hexes costs half a move.','Viajar entre hexágonos con camino cuesta medio punto de movimiento.'))
   return lines.join('<br>')
 }
 export function resources(v:View) {
@@ -69,11 +69,18 @@ export function dateCard(v:View) {
 export function citiesOf(v:View){return v.cities.filter(c=>c.owner===v.me)}
 export function unitsOf(v:View){return v.units.filter(u=>u.owner===v.me)}
 export function summary(v:View) {
-  const list=citiesOf(v)
-  return `<p>Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.</p>
-    ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>Found a city to begin earning resources.</p>'}
-    <p>Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.</p>
-    <p>${v.partnership?'Alliances add '+v.partnership.science+' science and '+(2*v.partnership.allies)+' gold. Exchange income adds '+v.partnership.trade.gold+' gold and '+v.partnership.trade.science+' science.':'Alliances add 10% science and 2 gold per partner.'} Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
+  const list=citiesOf(v),p=v.partnership
+  const partners=p?tr(
+    `Alliances add ${p.science} science and ${2*p.allies} gold. Exchange income adds ${p.trade.gold} gold and ${p.trade.science} science.`,
+    `Las alianzas aportan ${p.science} de ciencia y ${2*p.allies} de oro. Los intercambios añaden ${p.trade.gold} de oro y ${p.trade.science} de ciencia.`
+  ):tr('Alliances add 10% science and 2 gold per partner.','Cada alianza aporta un 10 % de ciencia y 2 de oro.')
+  return `<p>${tr('Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.',
+      'Cada cosecha aporta ciencia, oro y fe al imperio. Las ciudades usan alimentos para crecer y producción para construir.')}</p>
+    ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>'+tr('Found a city to begin earning resources.','Funda una ciudad para obtener recursos.')+'</p>'}
+    <p>${tr('Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.',
+      'Cada habitante aprovecha un recurso en la ciudad o en un hexágono adyacente. Estos beneficios se incluyen en los ingresos de la ciudad. La defensa refuerza la guarnición.')}</p>
+    <p>${partners} ${tr('Spend gold to finish city production early. Establish a faith to hold festivals.',
+      'Usa oro para acelerar la producción. Funda una religión para celebrar festivales.')}</p>`
 }
 export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   const p=v.self
@@ -92,7 +99,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       <ol>${chain.map(t=>'<li>'+term(techs[t].name)+'</li>').join('')}</ol></details>`:''
     return heading(p.techs.length+tr(' of ',' de ')+Object.keys(techs).length+tr(' discovered',' descubiertos'),tr('Research goal','Objetivo de investigación'))+
       (now?`<p>${tr('Working toward','Objetivo')} <b>${term(techs[p.goal].name)}</b>. ${tr('Your scholars learn prerequisites automatically.','Tus investigadores estudian los requisitos automáticamente.')}</p>
-      <div class="highlight"><div><b>${term(techs[now].name)}</b> · ${eta?count(eta,'turn','turns','turno','turnos'):tr('Found a city','Funda una ciudad')}</div><small>${term(techs[now].effect)}</small>${plan}</div>`:'<p>'+idleResearch(p.techs)+'. Build your space projects to reach Mars.</p>')+
+      <div class="highlight"><div><b>${term(techs[now].name)}</b> · ${eta?count(eta,'turn','turns','turno','turnos'):tr('Found a city','Funda una ciudad')}</div><small>${term(techs[now].effect)}</small>${plan}</div>`:'<p>'+idleResearch(p.techs)+tr('. Build your space projects to reach Mars.','. Construye tus proyectos espaciales para llegar a Marte.')+'</p>')+
       '<button class="gold" data-tab="science">'+tr('Open research tree','Abrir árbol de investigación')+'</button>'+
       (p.techs.length?'<h3>'+term('Discovered')+'</h3><p>'+p.techs.map(id=>term(techs[id].name)).join(' · ')+'</p>':'')
   }
@@ -100,9 +107,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     return heading(tr('Politics & belief','Política y creencias'),term(governments[p.government].name))+civicPanel(v,act)+programPanel(v,act)+
       '<p>'+term(governments[p.government].effect)+tr('. Reforms stand for eight turns.','. Las reformas duran ocho turnos.')+'</p>'+
       Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,term(f.effect)+reformHint(v,id),p.government===id?'In force':
-        f.requires&&!p.techs.includes(f.requires)?term('Requires')+' '+term(techs[f.requires].name):p.policyTurn>v.turn?'Next reform on turn '+p.policyTurn:'')).join('')+
+        f.requires&&!p.techs.includes(f.requires)?term('Requires')+' '+term(techs[f.requires].name):p.policyTurn>v.turn?tr('Next reform on turn ','Próxima reforma en el turno ')+p.policyTurn:'')).join('')+
       '<h3>'+tr('Religion · ','Religión · ')+p.faith+tr(' faith',' de fe')+'</h3>'+
-      (p.religion?`<div class="highlight"><b>${p.religion}</b><small>${religions[p.religion]}</small></div><p>Spend 40 faith in a city to hold a festival.</p>`:
+      (p.religion?`<div class="highlight"><b>${term(p.religion)}</b><small>${term(religions[p.religion])}</small></div><p>${tr('Spend 40 faith in a city to hold a festival.','Usa 40 de fe en una ciudad para celebrar un festival.')}</p>`:
         '<p>'+tr('Choose your civilization’s enduring belief for 25 faith. A shrine adds 3 faith per turn.','Elige la religión de tu civilización por 25 de fe. Un santuario aporta 3 de fe por turno.')+'</p>'+
         Object.entries(religions).map(([id,effect])=>act({type:'religion',choice:id},id,effect,
           !p.techs.includes('lore')?'Requires Oral traditions':p.faith<25?'Requires 25 faith':'')).join(''))
@@ -111,28 +118,28 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     function projectStatus(key:string) {
       if(p.projects.includes(key)) return 'Complete'
       const active=mine.find(c=>c.building===key)
-      if(active) return 'In progress · '+active.name+' · '+forecast(v,active)[key]+' turns'
+      if(active) return tr('In progress · ','En curso · ')+active.name+' · '+count(forecast(v,active)[key],'turn','turns','turno','turnos')
       const queued=mine.find(c=>c.queue?.includes(key))
-      if(queued) return 'Queued · '+queued.name
+      if(queued) return tr('Queued · ','En cola · ')+queued.name
       if(!mine.length) return 'Found a city first'
       return buildError(mine[0],key,p,mine)||'Available'
     }
     return tradePanel(v,act)+exchangePanel(v,act)+heading(tr('Planetary race','Carrera espacial'),tr('Road to Mars','Rumbo a Marte'))+
       '<p>'+tr('Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.','Descubre la ingeniería planetaria y completa cuatro proyectos en tus ciudades. Gana la primera colonia permanente.')+'</p>'+
       projects.map(key=>`<div class="between line"><span>${term(production[key].name)}</span><small>${escapeHtml(term(projectStatus(key)))}</small></div>`).join('')+
-      (v.milestones?'<div class="highlight"><b>Public milestones</b>'+v.milestones.map((list,i)=>
-        '<small>'+civs[v.players[i].civ].name+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>production[id].name).join(' · '):'')+
-        (list.length===3?' · <strong>Final launch window</strong>':'')+'</small>').join('')+'</div>':'')+
+      (v.milestones?'<div class="highlight"><b>'+tr('Public milestones','Hitos públicos')+'</b>'+v.milestones.map((list,i)=>
+        '<small>'+civs[v.players[i].civ].name+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>term(production[id].name)).join(' · '):'')+
+        (list.length===3?' · <strong>'+tr('Final launch window','Última ventana de lanzamiento')+'</strong>':'')+'</small>').join('')+'</div>':'')+
       '<h3>'+tr('Diplomacy','Diplomacia')+'</h3><p>'+tr('Make contact by exploring. Allies share knowledge and earn gold.','Explora para conocer a tus vecinos. Los aliados comparten conocimientos y ganan oro.')+'</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]
         const d=(choice:'war'|'offer'|'accept'|'decline'|'cancel',label:string)=>
           act({type:'diplomacy',player:i,choice},label,'',choice==='offer'&&(v.trade?.allianceAfter??0)>v.turn?
-            'Wait until turn '+v.trade!.allianceAfter:'')
+            tr('Wait until turn ','Espera al turno ')+v.trade!.allianceAfter:'')
         const detail=i===v.me?'You':other.eliminated?'Fallen':!p.contacts.includes(i)?'No contact':rel
         return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${civs[other.civ].name}</b>
           <small>${other.bot?tr('AI','IA'):tr('Human','Humano')} · ${term(detail)}</small></div>
-          ${bar(other.progress,100)}<small>${other.progress}% ${tr('toward Mars','hacia Marte')} · ${term(governments[other.government].name)}${other.religion?' · '+other.religion:''}</small>
+          ${bar(other.progress,100)}<small>${other.progress}% ${tr('toward Mars','hacia Marte')} · ${term(governments[other.government].name)}${other.religion? ' · '+term(other.religion):''}</small>
           ${i!==v.me&&p.contacts.includes(i)&&!other.eliminated ? '<div class="row">'+
             (rel.endsWith('offered')?d('accept','Accept')+d('decline','Decline'):rel==='peace'||rel==='war'?
               d('offer',rel==='war'?'Offer peace':'Offer alliance'):d('cancel',rel==='allied'?'End alliance':'Cancel offer'))+
@@ -145,9 +152,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const price=rushCost(c,target)
     const cap=p.techs.includes('biology')?20:12
     return heading(tr('City · ','Ciudad · ')+c.population+tr(' population',' habitantes'),escapeHtml(c.name))+
-      '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+displayDate(c.founded)+'</small>'+
+      '<div>'+localYield(y)+'</div><small>'+tr('Growth ','Crecimiento ')+(c.population>=cap?tr('at capacity','al máximo'):c.food+' / '+growth(c))+tr(' · Founded ',' · Fundación ')+displayDate(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${term(b?.name??'Research')}</b><small>${c.building==='governor'?term('Governor'):tr('Your order','Tu orden')}</small></div>
-      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+' gold to fund':' · Funded')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
+      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+tr(' gold to fund',' de oro para financiar'):tr(' · Funded',' · Financiado'))+'</small>':'<small>'+tr('Half of production becomes science.','La mitad de la producción se convierte en ciencia.')+'</small>'}</div>`+
       `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+district(v,c)
   }
   function unit(u:Unit) {

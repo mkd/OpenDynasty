@@ -61,3 +61,21 @@ test('River Fair terms and receipts change language while city names and orders 
     assert.match(show(),/Desviar la ruta/)
   } finally {setLanguage('en')}
 })
+
+test('income, technology requirements and launch milestones use Spanish while city names stay literal',async()=>{
+  await import('./ignore-css.mts')
+  const {council,summary}=await import('../src/earth/council.ts')
+  const game=createGame(['finland'],1,17,'normal',true,true)
+  const v=project(applyCommand(game,0,{type:'found',unit:1,name:'Library'}),0)
+  v.milestones=[[],['orbit','reactor','habitat']]
+  setLanguage('es')
+  try {
+    assert.match(summary(v),/Library/)
+    assert.match(summary(v),/Las alianzas aportan/)
+    const world=council(v,{section:'world',tile:0,unit:null,route:false},[])
+    assert.match(world,/Requiere Ingeniería planetaria/)
+    assert.match(world,/Hitos públicos/)
+    assert.match(world,/Astillero orbital · Núcleo de fusión · Hábitat/)
+    assert.match(world,/Última ventana de lanzamiento/)
+  } finally {setLanguage('en')}
+})
