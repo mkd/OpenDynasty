@@ -10,7 +10,7 @@ export function validDifficulty(value:unknown):value is Difficulty {
 export type Improvement = 'farm' | 'mine' | 'road'
 export type Unit = {
   id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
-  auto:boolean, target:number|null, asleep:boolean, trained?:number,
+  auto:boolean, target:number|null, asleep:boolean, trained?:number, trail?:number[],
   stance?:'fortifying'|'fortified'|'sentry'|'recover',
   task?:'farm'|'mine'|'road'|'clash'|'repair'|'wait', origin?:number
 }
@@ -18,7 +18,13 @@ export type City = {
   id:number, owner:number, founder:number, tile:number, name:string, population:number,
   food:number, production:number, purchased?:number, building:string, buildings:string[], founded:number
 }
-export type News = { turn:number, text:string, tile?:number }
+export type EventKind = 'report' | 'arrival' | 'blocked' | 'recruit' | 'found' | 'discovery' | 'build'
+  | 'battle' | 'defend' | 'capture' | 'loss' | 'contact' | 'trade' | 'diplomacy'
+// Archives created before 0.9 retain their original unnumbered reports.
+export type News = {
+  turn:number, text:string, tile?:number,
+  id?:number, audience?:number, kind?:EventKind, unit?:number
+}
 export type Leader = {
   civ:string, bot:boolean, ready:boolean, eliminated:boolean, era:number,
   government:string, religion:string, progress:number

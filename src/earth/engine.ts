@@ -29,16 +29,18 @@ function harvest(g:Game,me:number) {
     if(usesCitizen(key) && c.population===1) {c.production=item.cost;continue}
     c.production-=item.cost
     delete c.purchased
+    let recruitId:number|undefined
     if(item.category==='unit') {
       if(usesCitizen(key)) c.population--
       const recruit=addUnit(g,me,key as Kind,c.tile)
+      recruitId=recruit.id
       recruit.trained=g.turn+1
       if(['migrate','trade'].includes(roster[recruit.kind].skill)) recruit.origin=c.id
     } else if(item.category==='project') {
       p.projects.push(key)
-      for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,civs[p.civ].name+' completed '+item.name+'.')
+      for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,civs[p.civ].name+' completed '+item.name+'.',undefined,'build')
     } else c.buildings.push(key)
-    news(g,me,c.name+' completed '+item.name+'.',c.tile)
+    news(g,me,c.name+' completed '+item.name+'.',c.tile,recruitId?'recruit':'build',recruitId)
     c.building='governor'
   }
   const target=researchTarget(p)
@@ -46,7 +48,7 @@ function harvest(g:Game,me:number) {
     p.science-=cost(target)
     p.techs.push(target)
     p.era=Math.max(p.era,techs[target].era)
-    news(g,me,'Discovered '+techs[target].name+'. '+techs[target].effect)
+    news(g,me,'Discovered '+techs[target].name+'. '+techs[target].effect,undefined,'discovery')
     if(target===p.goal) p.goal='mars'
   }
   p.progress=progress(p)
@@ -111,6 +113,8 @@ function resolveCommand(state:Game,me:number,input:unknown):Game {
   check(input && typeof input==='object' && !Array.isArray(input),'Choose an order.')
   const c=input as Command
   const g=structuredClone(state)
+  // Only moves in this update are animated. Enemy projections omit the trail.
+  for(const u of g.units) if(u.trail) delete u.trail
   const p=g.players[me]
   check(p && !p.bot,'This seat is not controlled by a player.')
   if(c.type==='retire') p.bot=true

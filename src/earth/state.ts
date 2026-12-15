@@ -6,14 +6,18 @@ import { campaignRecipe, frontierRequirement, frontierSites, recipeError, suppor
 import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
-import type { Game, Empire, Kind, Leader, Unit, View, Yield } from './types.ts'
+import type { Game, Empire, EventKind, Kind, Leader, Unit, View, Yield } from './types.ts'
 
 export function check(value:unknown, message:string):asserts value {
   if(!value) throw new Error(message)
 }
-export function news(g:Game,owner:number,text:string,tile?:number) {
+// Seat-local sequence numbers reveal nothing about activity behind the fog.
+// The last ID survives the ring buffer wrapping and database round trips.
+export function news(g:Game,owner:number,text:string,tile?:number,kind:EventKind='report',unit?:number) {
   const events=g.players[owner].news
-  events.push(tile===undefined ? {turn:g.turn,text} : {turn:g.turn,text,tile})
+  const id=(events.at(-1)?.id??0)+1
+  events.push({id,audience:owner,turn:g.turn,text,kind,
+    ...(tile===undefined?{}:{tile}),...(unit===undefined?{}:{unit})})
   if(events.length>80) events.shift()
 }
 export function addUnit(g:Game,owner:number,kind:Kind,tile:number) {
@@ -58,7 +62,7 @@ export function observe(g:Game,owner:number) {
     if(other===owner||!sight.has(position.tile)||p.contacts.includes(other)) continue
     for(const [a,b] of [[owner,other],[other,owner]]) {
       g.players[a].contacts.push(b)
-      news(g,a,'First contact with '+civs[g.players[b].civ].name+'. Diplomacy is open.')
+      news(g,a,'First contact with '+civs[g.players[b].civ].name+'. Diplomacy is open.',undefined,'contact')
     }
   }
 }
@@ -145,7 +149,7 @@ function playerView(g:Game,me:number):View {
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
     ...(g.frontier?{frontier:{...g.frontier}}:{}),
-    self:{...self,progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,
+    self:{...self,news:self.news.slice(),progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}
 }
 export function researchTarget(p:Empire) {

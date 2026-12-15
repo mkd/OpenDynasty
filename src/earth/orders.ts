@@ -20,7 +20,7 @@ function remove(g:Game,u:Unit) {
 function casualties(g:Game,u:Unit,damage:number) {
   u.hp-=damage
   if(u.hp<=0) {
-    news(g,u.owner,'Lost '+roster[u.kind].name+'.',u.tile)
+    news(g,u.owner,'Lost '+roster[u.kind].name+'.',u.tile,'loss',u.id)
     remove(g,u)
   }
 }
@@ -49,8 +49,8 @@ function enter(g:Game,u:Unit,tile:number) {
     p.battles=(p.battles??0)+1
     const opponent=g.players[enemy.owner]
     opponent.defenses=(opponent.defenses??0)+1
-    news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.',tile)
-    news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.',tile)
+    news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.',tile,'battle',u.id)
+    news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.',tile,'defend',enemy.id)
     casualties(g,enemy,Math.ceil(56*attack/defense))
     if(meta.skill==='strike') {remove(g,u);return}
     casualties(g,u,Math.ceil(35*defense/attack))
@@ -66,11 +66,16 @@ function enter(g:Game,u:Unit,tile:number) {
     city.production=0
     delete city.purchased
     u.moves=0
-    for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile)
+    for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile,id===me?'capture':'loss')
   }
+  const trail=u.trail??=[u.tile]
+  trail.push(tile)
   u.tile=tile
   wakeWatch(g)
-  if(u.target===tile) u.target=null
+  if(u.target===tile) {
+    u.target=null
+    news(g,me,meta.name+' reached its destination.',tile,'arrival',u.id)
+  }
   observe(g,me)
 }
 
@@ -96,7 +101,7 @@ export function march(g:Game,u:Unit,route?:Route) {
       }
     }
     if(!path) {
-      news(g,u.owner,'Route blocked. Choose a new destination.',u.tile)
+      news(g,u.owner,'Route blocked. Choose a new destination.',u.tile,'blocked',u.id)
       u.target=null
       break
     }
@@ -112,7 +117,7 @@ export function improve(g:Game,u:Unit,choice:Improvement) {
   g.improvements[u.tile]=choice
   u.task=choice
   u.moves=0
-  news(g,u.owner,'Completed a '+choice+'.',u.tile)
+  news(g,u.owner,'Completed a '+choice+'.',u.tile,'build',u.id)
 }
 function found(g:Game,u:Unit,customName?:string) {
   const me=u.owner, p=g.players[me]
@@ -124,7 +129,7 @@ function found(g:Game,u:Unit,customName?:string) {
   g.cities.push({id:g.nextId++,owner:me,founder:me,tile:u.tile,name,founded:g.turn,population:1,food:0,production:0,building:'governor',buildings:[]})
   p.founded++
   remove(g,u)
-  news(g,me,name+' founded. The governor will manage construction.',u.tile)
+  news(g,me,name+' founded. The governor will manage construction.',u.tile,'found')
   observe(g,me)
 }
 function diplomacy(g:Game,me:number,id:number,action:string) {
@@ -140,7 +145,7 @@ function diplomacy(g:Game,me:number,id:number,action:string) {
     a[id]=b[me]=current.startsWith('truce')?'war':'peace'
   } else throw new Error('That agreement is unavailable.')
   if(a[id]==='war') wakeWatch(g)
-  for(const [x,y] of [[me,id],[id,me]]) news(g,x,civs[g.players[y].civ].name+' · '+g.relations[x][y]+'.')
+  for(const [x,y] of [[me,id],[id,me]]) news(g,x,civs[g.players[y].civ].name+' · '+g.relations[x][y]+'.',undefined,'diplomacy')
 }
 function completeMission(g:Game,u:Unit) {
   const p=g.players[u.owner],action=mission(u,p,g.units,g.cities)
