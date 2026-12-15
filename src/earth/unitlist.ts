@@ -70,7 +70,7 @@ export function orderList(v:View,selected:number|null) {
   const rows=groups.map(group=>{
     const members=list.filter(row=>row.group===group)
     if(!members.length) return ''
-    return `<section class="queue-group" aria-label="${term(group)}">
+    return `<section class="queue-group" data-queue="${groups.indexOf(group)}" aria-label="${term(group)}">
       <h3>${term(group)} <span>${members.length}</span></h3>
       <div class="unit-rows">${members.map(({unit,reason})=>
         unitRow(v,unit,selected===unit.id,position(v,unit)+(reason?' · '+reason:''))).join('')}</div>
