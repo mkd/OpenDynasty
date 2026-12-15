@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Soundscape } from '../src/earth/audio.ts'
 
-test('45 minutes of playback never cross a recorded note slot or re-fetch a bank',async t=>{
+test('75 minutes of playback never cross a recorded note slot or re-fetch a bank',async t=>{
   let time=0,tick=()=>{},count=0,latest=0,longestGap=0
   const files:string[]=[],pieces=new Map<string,Set<number>>()
   const original=globalThis.fetch
@@ -75,16 +75,16 @@ test('45 minutes of playback never cross a recorded note slot or re-fetch a bank
   await new Promise(resolve=>setImmediate(resolve))
   assert.deepEqual(score.readySamples(),['Orchestra','Piano & percussion'])
   score.setEffectsVolume(0)
-  for(let i=1;i<22500;i++) {
+  for(let i=1;i<37500;i++) {
     time=.12*i
-    score.setEra(Math.floor(time/450))
+    score.setEra(Math.floor(time/750))
     if(i%1200===500) score.play('battle')
     if(i%1800===400) score.play('era')
     tick()
   }
   assert.deepEqual(files,['./audio/tides.mp3','./audio/keys.mp3'])
-  assert.equal(pieces.size,3)
+  assert.equal(pieces.size,14)
   for(const [title,banks] of pieces) assert.equal(banks.size,2,title)
-  assert.ok(count>10000 && longestGap<4.4)
+  assert.ok(count>15000 && longestGap<4.4)
   t.diagnostic('Played '+count+' bounded recorded notes. Longest gap between attacks '+longestGap.toFixed(2)+' s.')
 })

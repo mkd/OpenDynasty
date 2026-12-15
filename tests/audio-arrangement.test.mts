@@ -1,23 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CampaignScore, campaignBar, minimumHold, type Mood } from '../src/earth/arrangement.ts'
-import { scoreBar, currentTrack } from '../src/earth/music.ts'
+import { CampaignScore, campaignBar, leadPan, minimumHold, type Mood } from '../src/earth/arrangement.ts'
+import { scoreBar, currentTrack, playlist } from '../src/earth/music.ts'
 import { sampleKey,record } from '../src/earth/instruments.ts'
 import { keyboardNote, orchestralNote } from '../src/earth/samples.ts'
 
-test('all 18 scores keep the same melody grid across tension and release',()=>{
-  const leads={tides:.1,crowns:-.09,stars:-.11}
+test('all 84 scores keep the same melody grid across tension and release',()=>{
   const keys=new Set<number>()
-  for(const piece of ['crowns','tides','stars'] as const) {
+  for(const piece of playlist) {
     let count=0,recorded=0
     for(let era=0;era<6;era++) for(let i=0;i<96;i++) {
       const plain=scoreBar(i,era,piece)
-      const melody=plain.notes.filter(n=>n.pan===leads[piece])
+      const melody=plain.notes.filter(n=>n.pan===leadPan(piece))
       for(const mood of ['quiet','full','tension','resolution'] as const) {
         const {length,notes}=campaignBar(i,era,piece,{from:'full',to:mood,mix:1})
         assert.equal(length,plain.length)
-        assert.deepEqual(notes.filter(n=>n.pan===leads[piece]),melody)
+        assert.deepEqual(notes.filter(n=>n.pan===leadPan(piece)),melody)
         assert.ok(notes.every((n,j)=>n.at<length && n.at>=(notes[j-1]?.at??0) &&
           n.level>=0 && n.level<1 && n.key>0 && n.key<110 && n.length>0))
         if(mood==='full') assert.deepEqual(notes,plain.notes)
@@ -52,7 +51,7 @@ test('camera and cue bursts cannot restart or shorten held passages',()=>{
   assert.equal(conductor.measure(39,false).to,'quiet')
 })
 
-test('45 minutes of simulated play track readied notes, changes, repeated phrases and peak voices',t=>{
+test('75 minutes of simulated play track readied notes, changes, repeated phrases and peak voices',t=>{
   const director=new CampaignScore()
   const pieces=new Map<string,number>(),ends:number[]=[]
   const seen=new Set<string>()
@@ -62,8 +61,8 @@ test('45 minutes of simulated play track readied notes, changes, repeated phrase
   const cache=new Map<string,Float32Array>()
   const footprints:number[]=[]
   let nextFight=32,nextCity=104
-  while(time<2700) {
-    const era=Math.floor(time/450)
+  while(time<4500) {
+    const era=Math.floor(time/750)
     if(time>=nextFight) {
       director.signal(time,'tension')
       nextFight+=143
@@ -88,7 +87,7 @@ test('45 minutes of simulated play track readied notes, changes, repeated phrase
     if(seen.has(fingerprint)) repeated++
     seen.add(fingerprint)
     for(const n of notes) {
-      if(!n.level || time+n.at>=2700) continue
+      if(!n.level || time+n.at>=4500) continue
       noteCount++
       if(keyboardNote(n.voice,n.key)||orchestralNote(n.voice,n.key)) sampled++
       else {
@@ -108,8 +107,8 @@ test('45 minutes of simulated play track readied notes, changes, repeated phrase
     bar++
     time+=length
   }
-  assert.ok(peak<32 && changes>20 && pieces.size===3 && moods.size===4)
+  assert.ok(peak<32 && changes>20 && pieces.size===playlist.length && moods.size===4)
   assert.ok(sampled/noteCount>.65)
-  assert.ok(footprints.length===3 && footprints.at(-1)!<110)
+  assert.ok(footprints.length===5 && footprints.at(-1)!<110)
   t.diagnostic(JSON.stringify({footprints,bar,noteCount,sampled,peak,changes,repeated,starts:Object.fromEntries(pieces)}))
 })

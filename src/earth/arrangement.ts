@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Campaign variations © OpenDynasty contributors, CC BY-SA 4.0.
+import { metre, soloPan } from './passages.ts'
 import { currentTrack, scoreBar, tidesLevel, type Note, type Soundtrack } from './music.ts'
 
 export type Mood='quiet'|'full'|'tension'|'resolution'
@@ -46,11 +47,14 @@ export class CampaignScore {
   }
 }
 
-const leadPan={crowns:-.09,tides:.1,stars:-.11}
-const pulses={crowns:12,tides:8,stars:6}
+export const leadPan=(id:Piece)=>id==='crowns'?-.09:id==='tides'?.1:id==='stars'?-.11:soloPan
+const pulses=(id:Piece)=>id==='crowns'?12:id==='tides'?8:id==='stars'?6:metre(id)
+const tensionPattern:Record<number,number[]>={
+  6:[0,2,4,5],7:[0,2,4,6],8:[1,3,5,7],12:[1,4,7,10]
+}
 const pulseVoices=new Set(['drum','brush','timpani','spiccato','cymbal'])
 function level(piece:Piece,n:Note,mood:Mood) {
-  if(mood==='full'||n.pan===leadPan[piece]) return 1
+  if(mood==='full'||n.pan===leadPan(piece)) return 1
   if(mood==='tension') return n.voice==='harp'||n.voice==='glass'?.62:.91
   if(mood==='resolution') return pulseVoices.has(n.voice)?.17:.88
   if(piece==='tides') return tidesLevel(n,false)
@@ -70,16 +74,16 @@ export function campaignBar(index:number,era:number,track:Soundtrack,change:Chan
   if((!tension&&!release)||index%96===95) return bar
 
   // Draw only from the chord actually sounding, including inversions in
-  // Atlas. All three scores put their low sustained strings in the first
+  // Atlas. All scores put their low sustained strings in the first
   // pulse and reserve the centre soloist's pan for the melody.
-  const beat=length/pulses[piece]
+  const beat=length/pulses(piece)
   const chord=notes.filter(n=>n.voice==='strings' && n.at<beat &&
-    n.pan!==leadPan[piece]).map(n=>n.key).sort((a,b)=>a-b)
+    n.pan!==leadPan(piece)).map(n=>n.key).sort((a,b)=>a-b)
   const bass=chord[0],inner=chord[1]??bass+12,top=chord.at(-1)!
   if(tension) {
     // The 12/8 march uses paired upbeats. The nocturne groups its six
     // eighth notes in twos. Tides answers on the offbeat of each pair.
-    const strokes={crowns:[1,4,7,10],stars:[0,2,4,5],tides:[1,3,5,7]}[piece]
+    const strokes=tensionPattern[pulses(piece)]
     strokes.forEach((p,i)=>{
       if(index%4===3 && i>=2) return
       notes.push({voice:'spiccato',key:i%2?inner:bass+12,at:(p+.04)*beat,

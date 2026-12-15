@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readStrain, metre, passageTitles, type Passage } from '../src/earth/passages.ts'
 import { Soundscape, type Cue } from '../src/earth/audio.ts'
 import { hz, record, sampleKey, type Voice } from '../src/earth/instruments.ts'
-import { bars, currentTrack, isSoundtrack, scoreBar, type Soundtrack } from '../src/earth/music.ts'
+import { bars, playlist, currentTrack, isSoundtrack, scoreBar, type Soundtrack } from '../src/earth/music.ts'
 import type { View } from '../src/earth/types.ts'
 
-const tracks = ['crowns', 'tides', 'stars'] as const
-test('the three scores rotate at complete cadences and wrap when pinned', () => {
+const tracks = playlist
+test('all scores rotate at complete cadences and wrap when pinned', () => {
   assert.ok(isSoundtrack('auto'))
+  assert.equal(playlist.length,14)
+  assert.deepEqual(playlist.slice(0,3),['crowns','tides','stars'])
   for (const invalid of ['constructor', '__proto__', 'toString', 'other', 0, null])
     assert.equal(isSoundtrack(invalid), false)
   for (const [i, id] of tracks.entries()) {
@@ -23,8 +26,8 @@ test('the three scores rotate at complete cadences and wrap when pinned', () => 
   assert.deepEqual(scoreBar(0, 0), scoreBar(0, 0, 'tides'))
 })
 
-test('all 18 arrangements play through a full suite in audio-clock order', () => {
-  const expected: Record<Exclude<Soundtrack, 'auto'>, Voice[]> = {
+test('all 84 arrangements play through a full suite in audio-clock order', () => {
+  const expected: Partial<Record<Exclude<Soundtrack, 'auto'>, Voice[]>> = {
     crowns: ['timpani', 'spiccato', 'horn', 'choir'],
     tides: ['harp', 'lute', 'flute', 'strings', 'horn'],
     stars: ['piano', 'glass', 'choir'],
@@ -49,7 +52,9 @@ test('all 18 arrangements play through a full suite in audio-clock order', () =>
           previous = note.at
         }
       }
-      for (const instrument of expected[id]) assert.ok(voices.has(instrument))
+      const parts:Voice[] = expected[id] ?? ['strings','horn','piano','flute','cymbal',
+        era < 2 ? 'drum' : 'spiccato', era < 5 ? 'timpani' : 'glass']
+      for (const instrument of parts) assert.ok(voices.has(instrument), id+' '+era+' '+instrument)
       if (id === 'tides') {
         assert.equal(voices.has('celesta'), era >= 4)
         assert.equal(voices.has('drum'), era < 5)
@@ -58,6 +63,37 @@ test('all 18 arrangements play through a full suite in audio-clock order', () =>
       versions.add(seconds + '/' + [...voices].sort().join())
     }
     assert.equal(versions.size, 6)
+  }
+})
+
+test('the eleven Passages scores include 66 different strains with complete measures',()=>{
+  const strains=new Set<string>()
+  for(const id of Object.keys(passageTitles) as Passage[]) {
+    const local=new Set<string>()
+    for(let section=0;section<12;section++) {
+      const phrase=readStrain(id,section)
+      assert.equal(phrase.length,8)
+      for(const {keys,line,melody} of phrase) {
+        assert.equal(keys.length,5)
+        assert.match(line,/^[1-7CDEFGABcdefgab_][1-7CDEFGABcdefgab_-]*$/)
+        assert.ok(line.length<=metre(id))
+        for(const n of melody) assert.ok(n.at+n.duration<=metre(id))
+      }
+      const fingerprint=phrase.map(({line})=>line).join(' ')
+      local.add(fingerprint)
+      strains.add(fingerprint)
+    }
+    assert.equal(local.size,6,id)
+  }
+  assert.equal(strains.size,66)
+})
+
+test('one continuous rotation lasts between 60 and 90 minutes even at the fastest tempo',t=>{
+  for(let era=0;era<6;era++) {
+    let seconds=0
+    for(let i=0;i<bars*playlist.length;i++) seconds+=scoreBar(i,era,'auto').length
+    t.diagnostic('Era '+era+' · '+(seconds/60).toFixed(2)+' minutes')
+    assert.ok(seconds>=3600 && seconds<=5400)
   }
 })
 

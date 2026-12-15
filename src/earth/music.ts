@@ -3,6 +3,7 @@
 import { type Voice } from './instruments.ts'
 import { conduct, voicings, type Measure, type Note } from './orchestra.ts'
 import { crownsBar } from './crowns.ts'
+import { passageBar, passageTitles } from './passages.ts'
 import { starsBar } from './stars.ts'
 export type { Note } from './orchestra.ts'
 
@@ -11,6 +12,7 @@ export const soundtracks = {
   crowns: 'Crown of the Sun',
   tides: 'Tides of Time',
   stars: 'Atlas of Stars',
+  ...passageTitles,
 }
 export type Soundtrack = keyof typeof soundtracks
 export function isSoundtrack(x: unknown): x is Soundtrack {
@@ -20,17 +22,19 @@ export function isSoundtrack(x: unknown): x is Soundtrack {
 // A fixed number of bars per movement keeps track boundaries independent
 // of turn speed and era. Only the tempo within a bar depends on the era.
 export const bars = 96
-const playlist = ['crowns', 'tides', 'stars'] as const
+export const playlist=Object.keys(soundtracks).filter(id=>id!=='auto') as Exclude<Soundtrack,'auto'>[]
 export function currentTrack(index: number, soundtrack: Soundtrack) {
   return soundtrack === 'auto' ? playlist[Math.floor(index / bars) % playlist.length] : soundtrack
 }
 
 export function scoreBar(index: number, era: number, soundtrack: Soundtrack = 'tides') {
   const local = index % bars
-  switch (currentTrack(index, soundtrack)) {
+  const piece = currentTrack(index, soundtrack)
+  switch (piece) {
     case 'crowns': return crownsBar(local, era)
     case 'tides': return tidesBar(local, era)
     case 'stars': return starsBar(local, era)
+    default: return passageBar(piece, local, era)
   }
 }
 
