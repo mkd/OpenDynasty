@@ -42,10 +42,14 @@ The scripted comparison in `tests/calendar.test.mts` founds one Finnish city aga
 
 ## Language support
 
-New reports carry stable keys, named parameters and English fallback text. Display translations are applied to authored terms only. User names and city names stay literal, and HTML views must escape them at the rendering boundary. Older text-only events and unknown keys show their original text. Server-side orders and saved game rules are language-independent.
+In 1.1 you can start a guest session, use an account, host a timed world, read the field guide and play in Spanish. The language setting also covers production requirements, resource yields, upgrade comparisons, map tooltips, the nature guide and event captions. A player can read the same multiplayer report in Spanish while a friend sees it in English.
 
-The Spanish interface covers the primary opening, navigation, unit orders, cities, research, accessible controls and common reports. Some supplementary help, advanced tooltips, multiplayer or account messages and nested explanations still use English. The working glossary is in [es.ts](../src/earth/es.ts), report templates in [messages.ts](../src/earth/messages.ts) and language helpers in [i18n.ts](../src/earth/i18n.ts).
+The client translates authored terms. Account names, custom save and city names, player-named traditions and plans remain literal. If you call your capital **Library**, a completion report can read **Library completó Biblioteca**. The language choice never changes the order sent to the server.
+
+New reports carry stable keys, named parameters and English fallback text. Older text-only reports, unknown keys and unrecognized server messages retain their original wording. Older worlds also keep their existing tradition names. The client cannot reliably distinguish a default name from a player's choice in those saves.
+
+The [glossary](../src/earth/es.ts), [notices](../src/earth/notices-es.ts), [report templates](../src/earth/messages.ts) and [language helpers](../src/earth/i18n.ts) support the two languages. Escape free text when inserting it into HTML.
 
 ## Checks
 
-Run `node --test tests/calendar.test.mts tests/hex-cursor.test.mts tests/language.test.mts tests/audio-milestones.test.mts` and `npm run test:browser -- tests/accessibility.spec.ts`. Browser scenarios use an enlarged 960 × 540 CSS viewport with a 2× raster, approximating the space available on a 1080p screen at 200% browser zoom, and a 390 × 844 phone viewport. The checks include a 31-character city name. Real screen reader pronunciation, OS zoom and touch comfort also need human verification.
+Run `node --test tests/calendar.test.mts tests/hex-cursor.test.mts tests/language.test.mts tests/locales.test.mts tests/lobby.test.mts tests/audio-milestones.test.mts` and `npm run test:browser -- tests/accessibility.spec.ts tests/spanish.spec.ts`. Browser scenarios use an enlarged 960 × 540 CSS viewport with a 2× raster, approximating the space available on a 1080p screen at 200% browser zoom, and a 390 × 844 phone viewport. The checks include a 31-character city name. Real screen reader pronunciation, OS zoom and touch comfort also need human verification.
