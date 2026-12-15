@@ -67,3 +67,18 @@ test('district choices change worked deposits and dates without touching the old
   const cleared=applyCommand(g,0,{type:'pin',city,tile:null})
   assert.deepEqual(project(cleared,0).yields[city],industry.income)
 })
+
+test('a same-turn capture or new settlement invalidates every cached owner projection',()=>{
+  let g=start()
+  const unit=addUnit(g,0,'settler',tile-2)
+  g=applyCommand(g,0,{type:'found',unit:unit.id})
+  const cities=g.cities
+  assert.equal(improvementClaims(cities,0)[tile],cities[0].id)
+  assert.equal(improvementClaims(cities,1)[tile],undefined)
+  cities[0].owner=1
+  assert.equal(improvementClaims(cities,0)[tile],undefined)
+  assert.equal(improvementClaims(cities,1)[tile],cities[0].id)
+  cities.push({...cities[0],id:g.nextId++,owner:0,tile:tile+1})
+  assert.equal(improvementClaims(cities,1)[tile],undefined)
+  assert.equal(improvementClaims(cities,0)[tile],cities[1].id)
+})
