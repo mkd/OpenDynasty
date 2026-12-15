@@ -346,3 +346,10 @@ dialog.inspection{width:min(590px,96vw);overflow:auto}
   .map-picker:has([data-map="frontier"]) button:not([data-map="shuffle"]) .icon{display:none}
   .map-picker [data-map="shuffle"]{flex-basis:34px}
 }
+
+/* The menu also exposes fullscreen when there is little room in the header. */
+header [data-fullscreen] .icon{width:18px;height:18px}
+:root:fullscreen [data-fullscreen] path:first-child,:root:not(:fullscreen) [data-fullscreen] path:last-child{display:none}
+.screen-error{position:fixed;inset:auto 10vw 6vh;padding:14px;background:#102832;color:var(--gold);text-align:center;z-index:5}
+@media(max-width:1250px){.playing [data-fullscreen=header]{display:none}}
+@media(max-width:690px){[data-fullscreen=header]{display:none}}

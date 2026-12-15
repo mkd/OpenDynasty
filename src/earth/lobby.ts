@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import './fullscreen.ts'
 import { displayDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
 import { civs } from './content.ts'
