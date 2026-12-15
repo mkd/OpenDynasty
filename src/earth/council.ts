@@ -12,6 +12,9 @@ import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
 import { civs, governments, idleResearch, nextTech, production, projects, religions, techs } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
+import { hexNeighbor } from './grid.ts'
+import { directions } from './hex-cursor.ts'
+import { availableMoves, shipSiteError } from './rules.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
 import { alternatives, comparison } from './upgrades.ts'
@@ -185,6 +188,19 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='',members
       return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
     }
     let main=''
+    if(meta.domain==='sea'&&home&&u.moves>0&&!s.route) {
+      // Map taps on friendly stacks select those units instead. Offer a
+      // direct move even there, but leave attacks to the map.
+      const legal=availableMoves(u,p,v.units,v.cities,v.relations,v.improvements)
+      const exits=directions.map(([,index,en,es])=>{
+        const to=hexNeighbor(tile,index)
+        if(!legal.includes(to)||!['coast','ocean'].includes(terrain[to])) return ''
+        if(v.units.some(x=>x.tile===to&&x.owner!==v.me)) return ''
+        return act({type:'move',unit:u.id,tile:to},tr('Sail · ','Zarpar · ')+tr(en,es),'','',true)
+      }).join('')
+      main=exits?'<div class="row">'+exits+'</div>':
+        '<small>'+(term(shipSiteError(tile,p))||tr('Water exits occupied','Salidas ocupadas'))+'</small>'
+    }
     if(meta.skill==='found') {
       const problem=siteError(tile,v.cities)
       main=act({type:'found',unit:u.id},'Found city','',!u.moves?'Movement spent':problem,true)
@@ -194,6 +210,8 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='',members
             placeholder="${escapeHtml(nextCityName(p,mine))}" autocomplete="off" spellcheck="false"></label>
           ${main}</form>`
       }
+      if(!problem) main+='<small>'+(term(shipSiteError(tile,p))||
+        tr('Coastal site · Ships with Sailing','Costa · Barcos con Navegación'))+'</small>'
       main+=problem?hexResource(v,tile):district(v,tile)
     }
     if(meta.skill==='improve') main=(['farm','mine','road'] as const).map(choice=>{

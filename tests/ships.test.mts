@@ -5,7 +5,10 @@ import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { origin } from '../src/earth/geography.ts'
 import { setLanguage } from '../src/earth/i18n.ts'
 import { forecast } from '../src/earth/forecast.ts'
+import { addUnit } from '../src/earth/state.ts'
+import type { Command } from '../src/earth/types.ts'
 import './ignore-css.mts'
+const { council }=await import('../src/earth/council.ts')
 const { catalogue }=await import('../src/earth/city.ts')
 
 test('Trireme remains discoverable while locked and Ships points to an eligible port',()=>{
@@ -33,4 +36,44 @@ test('Trireme remains discoverable while locked and Ships points to an eligible 
     assert.match(html('sea'),/Barcos/)
     assert.match(html('sea'),/La ciudad no está junto al agua/)
   } finally {setLanguage('en')}
+})
+
+test('buy a Trireme, select it in port, sail into friendly waters and avoid hostile stacks',()=>{
+  let g=createGame(['japan','egypt'],0,undefined,'normal',false,'living')
+  const s={unit:1,tile:g.units[0].tile,section:'land',route:false} as const
+  assert.match(council(project(g,0),s,[]),/Coastal site/)
+  g=applyCommand(g,0,{type:'found',unit:1})
+  const c=g.cities[0], city=c.id
+  g.players[0].techs=['pottery','sailing']
+  g.players[0].gold=100
+  g=applyCommand(g,0,{type:'build',city,choice:'trireme'})
+  g=applyCommand(g,0,{type:'rush',city})
+  assert.equal(g.units.some(u=>u.kind==='trireme'),false)
+  g=applyCommand(applyCommand(g,0,{type:'end'}),1,{type:'end'})
+  const u=g.units.find(x=>x.kind==='trireme')!
+  assert.equal(u.tile,c.tile)
+  const actions:Command[]=[]
+  const panel=()=>council(project(g,0),{...s,unit:u.id},actions)
+  assert.match(panel(),/Sail · /)
+  const moves=actions.filter(a=>a.type==='move')
+  assert.equal(moves.length,1)
+  const move=moves[0]
+  if(move.type!=='move') throw Error('Expected move')
+  try {
+    setLanguage('es')
+    assert.match(panel(),/Zarpar · /)
+  } finally {setLanguage('en')}
+  const harbor=structuredClone(g)
+  addUnit(g,0,'boat',move.tile)
+  assert.match(panel(),/Sail · /)
+  g=applyCommand(g,0,move)
+  const sailed=g.units.find(x=>x.id===u.id)!
+  assert.equal(sailed.tile,move.tile)
+  assert.equal(sailed.moves,u.moves-1)
+  assert.doesNotMatch(panel(),/Sail · /)
+  g=harbor
+  addUnit(g,1,'boat',move.tile)
+  g.relations[0][1]=g.relations[1][0]='war'
+  assert.match(panel(),/Water exits occupied/)
+  assert.doesNotMatch(panel(),/Sail · /)
 })
