@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import test from 'node:test'
+import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { world } from '../src/earth/geography.ts'
 import { unpack } from '../src/earth/transfer.ts'
 import { serve } from '../server/edge.mjs'
 
@@ -281,4 +283,34 @@ test('D1 worker uses private deltas and returns the full projection when the tok
   const fallback=(await call('delta','rooms/'+code,undefined,user,undefined,'missing')).data
   assert.ok(fallback.view && !fallback.delta)
   assert.deepEqual(unpack(fallback)!.view,full.view)
+})
+
+test('interleaved D1 campaigns keep positions and exploration identical to isolated simulation',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const earth=world
+  const commands=[{type:'found',unit:1},{type:'auto',unit:2},{type:'auto',unit:3},
+    ...Array.from({length:16},()=>({type:'end'}))]
+  const rooms=[{mapSeed:undefined,bots:1},{mapSeed:17,bots:1},{mapSeed:17,bots:15},{mapSeed:3901,bots:7}]
+  // Complete each reference independently before submitting any requests.
+  const reference=rooms.map(({mapSeed,bots})=>{
+    let game=createGame(['finland'],bots,mapSeed,'normal',false,true)
+    for(const command of commands) game=applyCommand(game,0,command)
+    return JSON.parse(JSON.stringify(game))
+  })
+  await Promise.all(rooms.map(async(options,index)=>{
+    const call=await client('parallel-'+index)
+    const {code,revision}=(await call('',{civ:'finland',...options})).data
+    let current=(await call('/start',{code,revision})).data
+    for(const command of commands) {
+      const result=await call('/command',{code,revision:current.revision,command})
+      assert.equal(result.status,200,result.data.error)
+      current=result.data
+      assert.equal(world,earth)
+    }
+    const saved=JSON.parse(db.prepare('SELECT state FROM worlds WHERE code=?').get(code).state).game
+    assert.deepEqual(saved,reference[index])
+    const view=JSON.parse(JSON.stringify(project(reference[index],0)))
+    assert.deepEqual((await call('/'+code)).data.view,view)
+  }))
 })

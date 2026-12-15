@@ -153,15 +153,33 @@ export function displayWorld(seed?:number,seats=0) {
   activate(atlas(seed,seats))
 }
 
-/** The engine is synchronous. Never carry a room's context across an await.
- * Nested calls (e.g. a bot requesting its view) use the same immutable map.
- * Restoring the previous object in finally isolates rooms even on rejection. */
+/** An asynchronous job may carry this descriptor across an await. Never
+ * capture mutable map arrays or the active browser/engine world in that job. */
+export type WorldContext=Readonly<{seed:number|undefined,seats:number}>
+export function worldContext(seed:number|undefined,seats=0):WorldContext {
+  return Object.freeze({seed,seats})
+}
+
+/** Bind the atlas only for a synchronous operation, including nested bot views.
+ * Check both native async functions and an accidental returned thenable.
+ * Always restore the caller's bindings, even on failure or a nested switch. */
+export function inWorld<T>({seed,seats}:WorldContext,run:()=>T):T {
+  if(Object.prototype.toString.call(run)==='[object AsyncFunction]')
+    throw new TypeError('World operations must be synchronous.')
+  const previous=world, next=atlas(seed,seats)
+  if(next!==previous) activate(next)
+  try {
+    const result=run()
+    if(result && typeof (result as Partial<PromiseLike<unknown>>).then==='function')
+      throw new TypeError('World operations must be synchronous.')
+    return result
+  } finally {
+    if(world!==previous) activate(previous)
+  }
+}
+
 export function withWorld<T>(seed:number|undefined,run:()=>T,seats=0):T {
-  const next=atlas(seed,seats)
-  if(next===world) return run()
-  const previous=world
-  activate(next)
-  try {return run()} finally {activate(previous)}
+  return inWorld(worldContext(seed,seats),run)
 }
 
 export function land(i:number) {

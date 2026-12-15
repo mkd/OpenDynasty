@@ -183,3 +183,19 @@ bodies, excluding HTTP headers. Time includes the loopback request,
 simulation, commit and client reconstruction. The independent verification
 read runs outside the timing interval. CPU load, network latency, proxy
 compression, campaign rules and D1 latency can change these numbers.
+
+### Geography and asynchronous work
+
+Database operations and network requests can yield to other rooms. Carry
+only the frozen descriptor returned by `worldContext(seed, seats)` across
+an asynchronous boundary. It names both the atlas and its starting layout.
+Run a simulation step with `inWorld(context, () => ...)` after awaiting
+I/O. The engine's `withWorld` helper creates the same descriptor for a single
+step. Returning a promise or passing an asynchronous function is an error.
+No command holds a geography binding during a database read or write.
+Migration also selects the saved geography before expanding old exploration.
+
+The Worker adapter test interleaves Earth and three generated campaigns,
+including different seat counts on the same seed. It compares all four
+persisted games and reconnected projections with independently completed
+runs. These tests exercise the asynchronous D1 interface on local SQLite.
