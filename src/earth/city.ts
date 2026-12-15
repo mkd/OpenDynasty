@@ -2,6 +2,7 @@
 import './city.css'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { restoreInput } from './continuity.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { neighbors, terrain } from './geography.ts'
 import { icon } from './icons.ts'
@@ -254,6 +255,7 @@ function render(reset=false) {
   if(!c) return closeCity()
   const eta=forecast(v,c)
   const focus=sheet.querySelector<HTMLElement>(':focus')
+  const caret=focus?.tagName==='INPUT'?restoreInput(focus as HTMLInputElement):undefined
   const search=!reset && filter==='unit' && sheet.querySelector('.cs-search')
   // Keep the draft and caret during polling. Close only when the server
   // confirms the new name, the player switches cities or orders close.
@@ -305,8 +307,10 @@ function render(reset=false) {
     if(pane) pane.scrollTop=top
   }
   if(draft && !editing) sheet.querySelector<HTMLButtonElement>('[data-city-ui="rename"]')!.focus({preventScroll:true})
-  else if(draft && focus && draft.contains(focus)) focus.focus({preventScroll:true})
-  else if(search && focus && search.contains(focus)) focus.focus({preventScroll:true})
+  else if(focus && ((draft && draft.contains(focus)) || (search && search.contains(focus)))) {
+    if(caret) caret()
+    else focus.focus({preventScroll:true})
+  }
   else if(focus?.dataset.cityUi) Array.from(sheet.querySelectorAll<HTMLButtonElement>('[data-city-ui]'))
     .find(button=>button.dataset.cityUi===focus.dataset.cityUi)?.focus({preventScroll:true})
   else if(focus?.dataset.pickUnit) {
@@ -390,10 +394,16 @@ export function openCity(view:View,cityId:number,submit:Session['submit'],pickUn
   if(!sheet.open) sheet.showModal()
 }
 
-export function refreshCity(view:View):void {
+export function refreshCity(view:View) {
   if(!session||!sheet?.open) return
   if(session.view.me!==view.me) return closeCity()
   if(session.view===view) return
+  const {id}=session
+  if(!owned(view).some(c=>c.id===id)) {
+    const name=owned(session.view).find(c=>c.id===id)?.name
+    closeCity()
+    return name
+  }
   session.view=view
   render()
 }

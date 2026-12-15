@@ -11,3 +11,7 @@ On a phone, swipe up or down on the row of tabs to switch among the compact stri
 Press **U** or select the number beside **End turn**. New recruits come first, followed by blocked routes, other decisions and arrivals. Blocked travelers explain why they stopped. Choose one to center the map and give it a new destination. **N** cycles through the same list. A unit appears only once and drops out as soon as its current orders or movement make it unavailable.
 
 Dismiss an alert with **×** to leave the map clear. The queue stays intact, and every report remains available in the chronicle. Finishing the turn is always your choice.
+
+## Playing with others
+
+When another player acts, your open resource and garrison sections stay open. City-name edits, selected text, filters and list positions stay in place during the update. If a selected unit or city leaves your control, the game tells you and drops the stale order.

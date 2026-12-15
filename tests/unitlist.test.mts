@@ -156,3 +156,18 @@ test('old, moved, foreign and currently busy units never appear in a blocked gro
   v.self.news.push({turn:v.turn,tile:v.units[0].tile,kind:'blocked',audience:0,unit:v.units[0].id,text:'Busy'})
   assert.doesNotMatch(orderList(v,null),/Blocked routes|Foreign|Stale|Moved|Busy/)
 })
+
+test('losing a selection is explained without confusing another unit on the same tile',async()=>{
+  const {selectionLost}=await import('../src/earth/continuity.ts')
+  const before=view(capital()), after=structuredClone(before)
+  const worker=before.units.find(u=>u.owner===before.me && u.kind==='worker')!
+  const city=before.cities[0]
+  assert.equal(selectionLost(before,after,worker.tile,worker.id),undefined)
+  after.units=after.units.filter(u=>u.id!==worker.id)
+  after.units[0].tile=worker.tile
+  assert.match(selectionLost(before,after,worker.tile,worker.id)!,/Worker is no longer available/)
+  after.cities[0].owner=1
+  assert.match(selectionLost(before,after,city.tile,null)!,/Pine & Hill is no longer under your control/)
+  after.winner=1
+  assert.equal(selectionLost(before,after,city.tile,null),undefined)
+})

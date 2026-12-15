@@ -23,6 +23,7 @@ import { openCity, refreshCity, closeCity } from './city.ts'
 import { openResearch, refreshResearch } from './research.ts'
 import { inspect } from './inspection.ts'
 import { prefs, readPref, writePref } from './preferences.ts'
+import { rememberPanel, selectionLost } from './continuity.ts'
 import { inspector } from './inspector.ts'
 import { EarthMap } from './map.ts'
 import { availableMoves } from './rules.ts'
@@ -53,6 +54,7 @@ let busy=false,polling=false,muted=readPref("muted")==="true",noticeTimer=0
 let s:Selection={unit:null,tile:0,section:'land',route:false}
 let lastReport='',dismissedOrders=''
 let actions:Command[]=[],legal:number[]=[]
+let lastDetails=''
 const audioButton=el('sound')
 audioButton.textContent='♫'
 el('menu').innerHTML=icon('menu')
@@ -283,31 +285,28 @@ function renderGame(reset=true) {
   legal=u && interactive && available(u) && !s.route?availableMoves(u,p,v.units,v.cities,v.relations,v.improvements):[]
   const town=citiesOf(v).find(c=>c.tile===s.tile)
   tray.describe(s.section!=='land'?sections[s.section]:u?roster[u.kind].name:town?.name??'Map details')
-  const offset=el('details').scrollTop
-  // A rival's order can refresh the council while a name is being typed.
-  const draft=!reset && document.querySelector<HTMLInputElement>('#found-name')
-  const editing=draft===document.activeElement
+  const details=el('details')
+  const restore=reset?undefined:rememberPanel(details,actions)
   actions=[]
   el('resources').innerHTML=resources(v)
   el('date').innerHTML=dateCard(v)
   el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${label}</button>`).join('')
   const priorStrip=el('details').querySelector('.unitlist')?.scrollLeft??0
-  el('details').innerHTML=council(v,s,actions,map?.selectedWildlife(v,s.tile))
+  const content=council(v,s,actions,map?.selectedWildlife(v,s.tile))
+  // Preserve native typing, selection and IME composition on unrelated polls.
+  if(reset || content!==lastDetails) details.innerHTML=content
+  lastDetails=content
   const strip=el('details').querySelector<HTMLElement>('.unitlist')
   if(strip) {
     strip.scrollLeft=priorStrip
     const active=strip.querySelector<HTMLElement>('button[aria-pressed=true]')
-    if(active) {
+    if(active && reset) {
       const row=strip.getBoundingClientRect(), pos=active.getBoundingClientRect()
       if(pos.right>row.right) strip.scrollLeft+=pos.right-row.right
       if(pos.left<row.left) strip.scrollLeft+=pos.left-row.left
     }
   }
-  if(draft && draft.dataset.unit===String(u?.id)) {
-    document.querySelector('#found-name')?.replaceWith(draft)
-    if(editing) draft.focus({preventScroll:true})
-  }
-  el('details').scrollTop=reset?0:offset
+  if(reset) details.scrollTop=0
   const queue=awaiting(v), open=queue.length
   const others=v.players.filter(x=>!x.bot&&!x.ready&&!x.eliminated)
   el('footer').innerHTML=v.winner!==null?
@@ -324,11 +323,13 @@ function renderGame(reset=true) {
     lastReport=story
     el('report').innerHTML=story
   }
+  restore?.(actions)
   refreshRoster(v)
   el('board').classList.toggle('route',s.route)
   score.setLocation(v,s.tile)
   map?.update(v,s.tile,s.unit,legal,s.route)
-  refreshCity(v)
+  const lostCity=refreshCity(v)
+  if(lostCity) message(lostCity+' is no longer under your control.')
   refreshResearch(v)
 }
 function pickUnit(id:number) {
@@ -350,12 +351,21 @@ function refreshRoster(v:View) {
   const list=dialog.querySelector<HTMLElement>('.unit-review')
   if(!list) return
   const group=list.dataset.group!
-  if(group!=='orders' && !unitsOf(v).some(u=>u.tile===+group)) return dialog.close()
+  if(group!=='orders' && !unitsOf(v).some(u=>u.tile===+group)) {
+    dialog.close()
+    return message('You no longer have units on this hex.')
+  }
   const html=group==='orders'?orderList(v,s.unit):stackList(v,+group,s.unit)
-  const id=(document.activeElement as HTMLElement)?.dataset.pickUnit
+  const active=(document.activeElement as HTMLElement)?.dataset
+  const selector=active?.pickUnit?`[data-pick-unit="${active.pickUnit}"]`:active?.city?`[data-city="${active.city}"]`:''
   const y=el('content').scrollTop
   list.innerHTML=html
-  if(id) list.querySelector<HTMLButtonElement>(`[data-pick-unit="${id}"]`)?.focus({preventScroll:true})
+  if(selector) {
+    const target=list.querySelector<HTMLButtonElement>(selector)
+    if(!target) message('The selected item is no longer in this list.')
+    const fallback=list.querySelector<HTMLButtonElement>('button')??dialog.querySelector<HTMLButtonElement>('[data-do="close"]')
+    ;(target??fallback)?.focus({preventScroll:true})
+  }
   el('content').scrollTop=y
 }
 function outcome() {
@@ -374,6 +384,7 @@ function receive(next:Room,cmd?:Command) {
   displayWorld(v.mapSeed,v.players.length)
   document.title='OpenDynasty · '+mapName(v.mapSeed,!!v.frontier)
   const changed=before?.turn!==v.turn
+  const lost=before && !cmd && selectionLost(before,v,s.tile,s.unit)
   if(!map) {
     dialog.close()
     el('lobby').hidden=true
@@ -425,6 +436,7 @@ function receive(next:Room,cmd?:Command) {
   }
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
   if(fresh.length) map?.effects(fresh)
+  if(lost) message(lost)
   if(cmd?.type==='found') {
     const city=citiesOf(v).find(c=>c.tile===s.tile)
     if(city) manageCity(city.id)
