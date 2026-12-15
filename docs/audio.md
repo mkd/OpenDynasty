@@ -1,6 +1,6 @@
 # OpenDynasty music and sound
 
-Select **Play all** to hear three original pieces in sequence, or pick a title to repeat just that one. Each score spans 96 measures and has six arrangements that follow the era. A complete rotation lasts about 14 to 15 minutes. Switching pieces fades the outgoing music while keeping map sounds and notifications in place.
+Select **Play all** to hear 14 original pieces in sequence, or pick a title to repeat just that one. Each score spans 96 measures and has six arrangements that follow the era. At a fixed era, one rotation spans 1,344 bars and takes between 69 minutes 29 seconds and 74 minutes 30 seconds. The clock counts a single pass through the playlist. Alternate arrangements, event cues and repeats of the playlist add nothing to that total. Switching pieces fades the outgoing music while keeping map sounds and notifications in place.
 
 | Score | What to listen for | Source |
 | --- | --- | --- |
@@ -8,9 +8,45 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 | Tides of Time | The original flute and harp theme returns on horn. Low strings now answer the choir. Short bows and timpani support the final climb. | [Suite and playlist](../src/earth/music.ts) |
 | Atlas of Stars | A nocturne in three for soft piano, ringing glass and strings. The pulse shifts into two groups of three under the high melody, then returns to a waltz. | [Nocturne](../src/earth/stars.ts) |
 
+The following 11 movements form [Passages](../src/earth/passages.ts), a suite that follows *Atlas of Stars*.
+
+| Score | What to listen for |
+| --- | --- |
+| First Fires | A horn call in seven, grouped 2 + 2 + 3, returns on flute. |
+| Willow Bridges | A flute melody rocks between two groups of three. Piano takes the second pass. |
+| The Reed Gate | A broad string line passes to horn over a 3 + 3 + 2 rhythm. |
+| Court of Swifts | Harp and flute trade phrases over quick broken chords. |
+| Salt and Copper | Uneven accents pull a lute theme across the beat. Strings carry the return. |
+| Winter Sound | A spare piano line leaves room for the string voices between attacks. |
+| The Weaver’s Child | The meter turns to 3 + 2 + 2. A harp picks up the flute melody. |
+| From Steel to Steam | The quickest pulse in the suite drives a horn and piano march. |
+| Beacon Light | Three pairs of beats carry the piano theme into a flute reprise. |
+| Helios Transfer | Accents fall in groups of 3 + 2 + 3 under sustained strings. |
+| Gardens in Red Dust | Horn and strings close the journey in D, with a quiet eight-bar farewell. |
+
 The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 6.67 MB to the full distribution.
 
-Open **Game menu → Music and sound settings** to try Nature, March, Recruit, Shore, Battle and Trade. **Stereo samples loaded** lists each collection after the browser finishes decoding it. If you try a sound before its recording loads, try again after the name appears. Music, ambience and effects have separate volume controls.
+Open **Game menu → Music and sound settings** to try Nature, March, Recruit, Shore, Battle, Trade, City, Discovery and Mars launch. **Stereo samples loaded** lists each collection after the browser finishes decoding it. If you try a sound before its recording loads, try again after the name appears. Music, ambience and effects have separate volume controls.
+
+## Sound library
+
+In **Music and sound settings**, expand **Sound library**, choose a category and a sound, then select **Play sound**. The first list shows the number of choices in each category. **Ambient sounds** controls Landscapes. **Sound effects** controls the rest. The library plays the individual parts so that you can hear how they fit together in the game. For instance, compare the isolated ignition sound under Travel with the full **Mars launch** preview above it.
+
+| Category | Count | Where it plays |
+| --- | ---: | --- |
+| Landscapes | 20 | Visible terrain, wildlife, improvements and city activity |
+| Travel | 24 | 23 formation sounds layered over movement, plus ignition on the Mars flight |
+| Civilizations | 25 | Entry, founding, victory and four answers in each piece |
+| Discoveries | 28 | The technology just learned, sometimes as the closing figure in an age change |
+| Construction | 12 | A building or space project finishes |
+| Recruitment | 23 | A new unit joins, with a phrase for its formation |
+| Ages | 8 | The first founding or advancement to a new age |
+| Cities | 8 | Opening one of your cities, with a different greeting at each age |
+| Victory | 2 | Horns on Earth or strings and choir on Mars |
+
+These 150 additions consist of [44 synthesized effects](../src/earth/foley.ts) and [106 written motifs](../src/earth/cuebook.ts). The effects occupy 6.59 MiB at 24 kHz mono if all have played. The engine positions them in stereo during playback. The motifs use the instruments already in the game. These are original musical interpretations, including the civilization themes. The game makes no claim to historical authenticity for them.
+
+A civilization's theme returns every 24 measures. The arranger fits its pitches to the sounding chord, alternating the home instrument with the current age's city instrument. Age cues follow the [eight stages of discovery](../src/earth/ages.ts). The six underlying rules eras still set score tempo and orchestration. On Mars, the launch roar gives way to a harp ascent, low strings, the landing theme and a last statement of the home melody. During a real victory, the music recedes under the finale. Previewing a launch keeps the usual music level.
 
 ## Living Frontiers playback
 
@@ -22,7 +58,7 @@ Starting sound requires an intentional gesture. The browser requests the local b
 
 ## Music during the campaign
 
-The three scores share two sample banks. **Orchestra** carries the flute, strings, harp and brass. **Piano & percussion** adds a softly played upright, short bow strokes, kettle drums, lower and muted horns and upper strings and harp. The scheduler freezes the available banks for each measure. A late download cannot change tone midway through a phrase of short notes in that measure. Synthesized choir, celesta, glass, lute, brushes and drums keep their original character. Unavailable samples and notes outside their playable range also use synthesis.
+The 14 scores share two sample banks. **Orchestra** carries the flute, strings, harp and brass. **Piano & percussion** adds a softly played upright, short bow strokes, kettle drums, lower and muted horns and upper strings and harp. The scheduler freezes the available banks for each measure. A late download cannot change tone midway through a phrase of short notes in that measure. Synthesized choir, celesta, glass, lute, brushes and drums keep their original character. Unavailable samples and notes outside their playable range also use synthesis.
 
 - **Quiet** keeps the melody, bass and an outline of the accompaniment over open land.
 - **Full** restores the written arrangement near inhabited places.
@@ -31,19 +67,21 @@ The three scores share two sample banks. **Orchestra** carries the flute, string
 
 The [arranger](../src/earth/arrangement.ts) holds each mood for at least 12 seconds of audio time. Battle and loss extend tension to 28 seconds after the last event. A 17-second release follows. Founding, trade, capture, a new era, arrival and victory request a 21-second resolution. New decisions happen only on bar lines. The first changed measure blends the outgoing and incoming accompaniments at half strength. Sustained notes finish their own releases. Changing mood leaves the tempo and melody in place. Previews never change the campaign mood.
 
-### 45-minute score simulation
+### 75-minute score simulation
 
-Run `node --test tests/audio-arrangement.test.mts`. The test passes through all six eras, alternates between town and open ground, schedules conflict every 143 seconds and a positive milestone every 189 seconds. The session starts Crown four times and each other score three times. It plays 896 measures, including 14 repeats by pitch, instrument, millisecond onset and level. The score starts 14,899 notes, with 11,996 sampled when the banks are ready, and reaches a maximum of 21 simultaneous written notes. All 110 mood changes use a blended transition bar and respect the hold time.
+Run `node --test tests/audio-arrangement.test.mts tests/audio-clock.test.mts`. The arrangement test passes through all six eras, alternates between town and open ground, schedules conflict every 143 seconds and a positive milestone every 189 seconds. The session traverses 14 pieces and returns to Crown. In 1,411 measures, 21,771 notes start and 19,400 of them use recorded instruments with both banks ready. Peak polyphony reaches 21 written notes. All 178 mood changes use a blended transition bar and respect the hold time.
 
-At 15, 30 and 45 minutes the calculated music buffer footprint was 92.48, 92.48 and 93.95 MiB. This combines two stereo banks at 48 kHz with the measured lengths of cached synthesis buffers for the remaining voices. It excludes nature, actions, effect nodes, the hall, decoder overhead and the browser itself. This deterministic scheduling test cannot judge a listener's perception of repetition or audio dropouts. For a listening check, compare the same melody over open terrain and a visible city, then trigger a battle and listen through the following 45 seconds. Verify the low strings give way to a harp or piano response without a restart.
+Calculated music buffer use at 15-minute intervals was 92.48, 92.48, 93.21, 93.21 and 95.41 MiB. This combines the two stereo music banks at 48 kHz with the measured lengths of cached synthesis buffers for the remaining voices. It excludes nature, actions, effect nodes, the hall, decoder overhead and the browser itself.
 
-A separate [virtual audio clock check](../tests/audio-clock.test.mts) drives the production scheduler for 45 minutes with a 120 ms tick, no map ambience and muted effects. It verifies both banks are used across all three pieces and requested once each. The simulated device checks the start and stop times of every sampled note against its slot and playback speed. In this scenario 12,267 recorded notes fit their slots. The longest interval between written attacks was 3.93 seconds, including held notes and rests. The device mock emits no sound.
+A separate [virtual audio clock check](../tests/audio-clock.test.mts) drives the production scheduler with a 120 ms tick, no map ambience and muted effects. It verifies both banks are used across all 14 pieces and requested once each. The simulated device checks the start and stop times of every sampled note against its slot and playback speed. In this scenario 19,638 recorded notes fit their slots. The longest interval between written attacks was 3.93 seconds, including held notes and rests. The device mock emits no sound. For a listening check, compare the same melody over open terrain and a visible city, then trigger a battle and listen through the following 45 seconds. Verify the low strings give way to a harp or piano response without a restart.
 
 ## Arranging the score
 
 Edit shared chord voicings in [orchestra.ts](../src/earth/orchestra.ts). Each measure starts with a chord name, followed by alternating MIDI pitches and lengths in eighth notes. Zero means a rest. Each bar contains twelve eighth notes for Crown, eight for Tides and six for Stars. Repeated phrases vary by soloist, tempo and dynamics. The scheduler uses the audio clock to place notes. Changes to the game era affect the next unscheduled measure.
 
-For example, Tides changes as follows.
+*Passages* uses 66 eight-bar phrases, six per piece. The 12-section form for each movement returns to earlier melodies with a different instrument, accompaniment and tempo. A word in the score is a chord and one measure of melody. Uppercase letters refer to the octave beginning at middle C, lowercase the octave above, and digits the octave below. A dash holds a note and an underscore leaves space. Each movement applies its own key signature, pulse and accent pattern.
+
+The era changes in *Tides* illustrate how the arrangements work.
 
 | Era index | Arrangement |
 | --- | --- |
@@ -65,11 +103,13 @@ The [environment mixer](../src/earth/ambience.ts) blends the two nearest distinc
 | Setting | What to listen for |
 | --- | --- |
 | Forest, jungle and open country | Rustling leaves near trees, trills and lower birdsong, and crickets in warmer regions |
-| Desert, mountain and frozen ground | Exposed wind with fewer calls, falling silent over ice except for wind and nearby water |
+| Desert, mountain and frozen ground | Exposed wind with fewer calls, broken by singing sand, falling rock or cracking ice |
 | Rivers and shores | Rippling currents, breaking surf and intermittent gulls |
 | Early settlements | Crackling hearths, workshop knocks, voices and passing carts, growing busier with population and markets |
 | Industrial cities | Rhythmic machinery, louder at factories, and passing traffic |
 | Information and interplanetary cities | Traffic moving across the stereo field and occasional distant aircraft |
+
+Sound follows the camera or the pinned hex. Visible activities pan toward their source and recede with distance. This includes movement and city visits. A report without a visible location can still be heard in the center. Try comparing a farm with a mine, or a town with a shrine against a city preparing for launch. A press can be heard around a library after printing, a train around an industrial factory, and the mission relay while your own city builds space projects.
 
 Each layer fades independently as the listener moves. The [sound generator](../src/earth/fieldrecordings.ts) builds 24 kHz samples on demand. Overlapping wind, crowd and water textures sustain the scene. The stereo forest and shore replace the procedural leaves and surf after loading, overlapping by two seconds. Birds and wildlife remain independent. The scheduler leaves gaps between individual calls and passing vehicles. The mixer uses the same audio clock as the score and keeps running with the music fader at zero.
 
@@ -77,7 +117,7 @@ Each layer fades independently as the listener moves. The [sound generator](../s
 
 The [movement sounds](../src/earth/movementfx.ts) include footsteps, marching ranks, hoofbeats, carts, engines, water wakes and flybys. Marching combines staggered boot strikes, shifting gravel, clothing and rattling gear. The stereo pan follows travel direction, including across the map seam. Each group shuffles four takes without immediately repeating one, even across a shuffle. Grass and softer surfaces use a different footfall mix from hills, exposed mountains or ice. Hoofbeats have their own gallop takes. Wheels, engines, wakes and aircraft stay procedural.
 
-Call `move(previousUnit, destinationTile)` after a confirmed move. The [movement check](../src/earth/duty.ts) picks a single unit if several complete orders together. Stationary orders, new recruits and rival movement produce no footsteps. A short two-part horn call announces new recruits once per batch. A simultaneous discovery takes priority over recruitment.
+Call `move(previousUnit, destinationTile)` after a confirmed move. The [movement check](../src/earth/duty.ts) picks a single unit if several complete orders together. Stationary orders, new recruits and rival movement produce no footsteps. A short drum strike and a formation phrase announce new recruits once per batch. A generic horn call covers missing formation information. A simultaneous discovery takes priority over recruitment.
 
 Trade confirmations combine coin sounds with a lute and harp response. Founding a settlement adds three hammer strokes under the fanfare. Call `setFrontier(true)` on entry and `setFrontier(false)` when leaving the scenario. Call `play('trade')` for a confirmed deal.
 
@@ -89,7 +129,7 @@ Call `play('battle')` for an outgoing engagement, `play('defend')` when a rival 
 
 **Event captions** starts on, works while muted and is saved on this device. The result appears with the main report or in the active dialog. Reduced motion in the game or operating system removes the short entrance animation. No order waits on the animation or the audio. The strip clears after 6.5 seconds or when replaced by a newer report. Use **Chronicle** to review individual reports.
 
-The [milestone score](../src/earth/milestones.ts) has five short themes. In **Music and sound**, choose an event and select **Preview event** to compare them without changing the course of the score.
+The [milestone score](../src/earth/milestones.ts) has five general themes. Confirmed ages and completions use more specific music from the sound library when the game supplies details. In **Music and sound**, choose an event and select **Preview event** to compare them without changing the course of the score.
 
 | Result | Motif |
 | --- | --- |
@@ -107,11 +147,11 @@ Use a single [Soundscape](../src/earth/audio.ts) per page. Call `setEnabled(true
 
 Open **Music and sound** to preview a sample. **Nature** plays leaves and birdsong at the ambient volume. **March** and **Recruit** use the effects volume. Switching samples fades the previous preview. These buttons leave the map position, orders and game notifications untouched.
 
-Call `play(cue)` once per relevant event. In addition to combat, the player supports `join`, `select`, `move`, `turn`, `found`, `build`, `research`, `recruit` and `victory`. Selection and movement use short, rate-limited sounds. The scheduler uses the audio clock and a short lookahead. Audio randomness stays independent of campaign state.
+Call `prepare(view, before, freshEvents)` before playing a confirmed update and `city(view, id)` on opening a city. Call `play(cue)` once per relevant event. In addition to combat, the player supports `join`, `select`, `move`, `turn`, `found`, `build`, `research`, `recruit` and `victory`. Selection and movement use short, rate-limited sounds. The scheduler uses the audio clock and a short lookahead. Audio randomness stays independent of campaign state.
 
 Muting with `setEnabled(false)` or hiding the tab fades the mix and suspends the audio context. The score resumes when the page is visible and sound is enabled. Call `dispose()` on permanent teardown to release the audio context and listeners.
 
-Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements, environmental layers, generated samples, movement, combat timing, faders and the audio lifecycle. For a listening check, turn down the music, move an explorer and then move a warrior. Compare the individual footsteps with marching ranks. Fund a new unit and listen for the horn call at the next harvest. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
+Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements, environmental layers, generated samples, movement, combat timing, faders and the audio lifecycle. For a listening check, turn down the music, move an explorer and then move a warrior. Compare the individual footsteps with marching ranks. Fund a new unit and listen for the recruitment phrase when training finishes. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
 
 ## Sample sources
 
@@ -139,8 +179,8 @@ The [rebuild script](audio-sources.py) contains exact source paths, SHA-256 dige
 python3 docs/audio-sources.py "$(mktemp -d)"
 ```
 
-The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, Keys 74 seconds, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
+The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, Keys 74 seconds, each landscape 64 seconds and Foley 36 seconds. Each of the 14 scores is performed live in 96 bars.
 
 ## Credits
 
-“Crown of the Sun”, “Tides of Time”, “Atlas of Stars” and sound designs © OpenDynasty contributors, 2026. Original compositions and procedural instrument designs created for OpenDynasty with Codex. The score and generated audio are released under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The synthesis and playback code is licensed under [AGPL-3.0-only](../LICENSE.md).
+“Crown of the Sun”, “Tides of Time”, “Atlas of Stars”, the eleven movements of “Passages” listed above, event motifs and sound designs © OpenDynasty contributors, 2026. Original compositions and procedural instrument designs created for OpenDynasty with Codex. The score and generated audio are released under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The synthesis and playback code is licensed under [AGPL-3.0-only](../LICENSE.md).
