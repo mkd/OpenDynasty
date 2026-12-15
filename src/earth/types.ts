@@ -64,7 +64,7 @@ export type Command =
  | {type:'rush'|'festival',city:number}
  | {type:'research'|'government'|'religion',choice:string}
  | {type:'trade',choice:'offer',toll:1|2}
- | {type:'trade',choice:'accept'|'decline'|'close'|'reroute'}
+ | {type:'trade',choice:'accept'|'decline'|'counter'|'close'|'reroute'}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
 export type RoomSummary = {
   frontier?:true,

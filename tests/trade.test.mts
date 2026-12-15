@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { distance, land, withWorld } from '../src/earth/geography.ts'
+import { runBot } from '../src/earth/rival.ts'
+import { addUnit } from '../src/earth/state.ts'
 import { migrateGame } from '../src/earth/migration.ts'
 import { checkTrade, recordTrade, tradeIncome, tradeOrder } from '../src/earth/trade.ts'
 import type { Game } from '../src/earth/types.ts'
@@ -95,4 +97,63 @@ test('war or an endpoint capture ends a contract immediately and keeps past rece
   checkTrade(g)
   assert.equal(g.trade!.route!.status,'lost')
   assert.deepEqual(g.trade!.route!.earned,[2,1])
+})
+
+test('the first meeting can lead to a fair, a counteroffer or a temporary refusal',()=>{
+  let g=createGame(['finland'],1,17,'normal',true)
+  g=applyCommand(g,0,{type:'found',unit:1})
+  g=applyCommand(g,0,{type:'seek',unit:3})
+  for(let turn=0;turn<20&&!g.trade?.offer;turn++) g=end(g)
+  assert.equal(g.trade?.offer?.from,1)
+  const refused=applyCommand(g,0,{type:'trade',choice:'decline'})
+  assert.throws(()=>applyCommand(refused,0,{type:'trade',choice:'offer',toll:1}),/Wait until/)
+  assert.equal(end(refused).trade?.offer,undefined)
+  const open=applyCommand(g,0,{type:'trade',choice:'accept'})
+  assert.equal(open.trade?.route?.status,'open')
+  const ask=applyCommand(towns(true),0,{type:'trade',choice:'offer',toll:2})
+  const reply=end(ask)
+  assert.equal(reply.trade?.offer?.toll,1)
+  assert.match(reply.trade!.reason!,/bypass/)
+  assert.throws(()=>applyCommand(reply,0,{type:'trade',choice:'counter'}),/one counteroffer/)
+  const fair=end(applyCommand(towns(true),0,{type:'trade',choice:'offer',toll:1}))
+  assert.equal(fair.trade?.route?.status,'open')
+  assert.match(fair.trade!.reason!,/Both cities benefit/)
+})
+
+test('the same alliance offer is accepted in peace and refused after a broken agreement',()=>{
+  const send={type:'diplomacy',player:1,choice:'offer'}
+  const accepted=end(applyCommand(deal(),0,send))
+  assert.equal(accepted.relations[0][1],'allied')
+  assert.match(accepted.trade!.reason!,/Alliance accepted/)
+  const closed=applyCommand(deal(),0,{type:'trade',choice:'close'})
+  const declined=end(applyCommand(closed,0,send))
+  assert.equal(declined.relations[0][1],'peace')
+  assert.match(declined.trade!.reason!,/promise was broken/)
+  assert.throws(()=>applyCommand(declined,0,send),/Wait until/)
+})
+
+test('visible occupation triggers a warning before conflict on either side, except on Easy',()=>{
+  for(const seat of [0,1]) for(const level of ['easy','normal','hard'] as const) {
+    const g=towns()
+    g.players[seat].bot=true
+    g.players[1-seat].bot=false
+    g.difficulty=level
+    const fair=g.frontier!.crossing
+    g.units=[]
+    addUnit(g,1-seat,'warrior',fair)
+    const observe=()=>withWorld(g.mapSeed,()=>runBot(g,seat),2)
+    observe()
+    assert.equal(g.trade?.warning,undefined,'An unseen guard cannot influence the rival')
+    addUnit(g,seat,'worker',fair+1)
+    g.trade!.promiseUntil=g.turn+2
+    observe()
+    assert.equal(g.trade!.warning,undefined,'Respect the recent peace promise')
+    g.turn+=2
+    observe()
+    assert.equal(g.relations[seat][1-seat],'peace')
+    assert.equal(g.trade!.warning,level==='easy'?undefined:g.turn+(level==='hard'?2:3))
+    g.turn+=3
+    observe()
+    assert.equal(g.relations[seat][1-seat],level==='easy'?'peace':'war')
+  }
 })

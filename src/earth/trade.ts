@@ -9,13 +9,13 @@ type Endpoint=Pick<City,'id'|'owner'|'tile'|'name'>
 type Terms={
   ends:Endpoint[], carrier:number, toll:1|2, path:number[]
 }
-export type Offer=Terms & {from:number,turn:number}
+export type Offer=Terms & {from:number,turn:number,counter?:boolean}
 export type Contract=Terms & {
   status:'open'|'blocked'|'detour'|'expired'|'lost',originalPath:number[],
   start:number,until:number,earned:number[],lastPaid?:number
 }
 export type Trade={
-  offer?:Offer,route?:Contract,reason?:string,cooldown?:number,
+  offer?:Offer,route?:Contract,history?:Contract[],reason?:string,cooldown?:number,
   warning?:number,promiseUntil?:number,brokenUntil?:number,allianceAfter?:number
 }
 type TradeCommand=Extract<Command,{type:'trade'}>
@@ -98,6 +98,7 @@ function propose(g:Game,me:number,toll:1|2) {
   check((t.cooldown??0)<=g.turn,'Wait until turn '+t.cooldown+' to negotiate.')
   check(toll===1||toll===2,'Choose a toll of 1 or 2 gold.')
   const home=g.cities.find(c=>!g.players[c.owner].bot)
+  if(g.players[me].bot&&!home) return
   check(home,'Found your first city to trade.')
   const other=g.cities.find(c=>c.owner!==home.owner)
   check(other,'Both parties need a city to trade.')
@@ -105,31 +106,41 @@ function propose(g:Game,me:number,toll:1|2) {
   const first=road(home.tile,fair)
   const forward=road(fair,other.tile,new Set(first.slice(0,-1)))
   const second=forward.length?forward:road(fair,other.tile)
+  if(g.players[me].bot&&(!first.length||!second.length)) {
+    t.cooldown=g.turn+3
+    return announce(g,'No land route connects both cities to River Fair.')
+  }
   check(first.length&&second.length,'Both cities need a land route to River Fair.')
   const ends=[home,other].map(({id,owner,name,tile})=>({id,owner,name,tile}))
   t.offer={from:me,turn:g.turn,ends,toll,carrier:cargoOwner(g.frontier!,home),path:[...first,...second.slice(1)]}
   announce(g,'River Fair proposal · '+toll+' gold toll for '+term+' harvests.')
 }
 
-export function tradeOrder(g:Game,me:number,c:TradeCommand) {
+export function tradeOrder(g:Game,me:number,c:TradeCommand,reason?:string) {
   check(g.frontier&&g.players.length===2,'Trade at River Fair requires Living Frontiers.')
   check(g.players[me].contacts.includes(1-me)&&!g.players[1-me].eliminated,'Make contact first.')
   check(!atWar(g.relations[me][1-me]),'Restore peace before trading.')
   const t=g.trade??={}, offer=t.offer, route=t.route
   switch(c.choice) {
     case 'offer': return propose(g,me,c.toll)
+    case 'counter':
+      check(offer&&offer.from!==me&&!offer.counter,'Only one counteroffer is allowed.')
+      t.offer={...offer,from:me,toll:offer.toll===1?2:1,turn:g.turn,counter:true}
+      return announce(g,reason??'Counteroffer sent. The other party must agree.')
     case 'decline': case 'accept':
       check(offer&&offer.from!==me,'There is no offer to answer.')
       delete t.offer
       if(c.choice==='decline') {
         t.cooldown=g.turn+3
-        return announce(g,'Passage declined. Negotiations reopen on turn '+t.cooldown+'.')
+        return announce(g,reason??'Passage declined. Negotiations reopen on turn '+t.cooldown+'.')
       }
       check(validEnds(g,offer),'A trading city has changed hands.')
+      if(route) t.history=[...(t.history??[]),route].slice(-5)
       t.route={...offer,originalPath:offer.path,start:g.turn,until:g.turn+term,status:'open',earned:[0,0]}
       t.promiseUntil=g.turn+term
       delete t.warning
-      return announce(g,'Passage agreed. Both cities gain gold for '+term+' harvests.')
+      delete t.cooldown
+      return announce(g,reason??'Passage agreed. Both cities gain gold for '+term+' harvests.')
     case 'close':
       check(route?.status==='open','No open pass to close.')
       route.status='blocked'

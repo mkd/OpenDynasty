@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Strategic decisions read the same view as a human. Automation uses local sight.
+import { frontierDiplomacy } from './frontier-diplomacy.ts'
 import { kinds, roster, canAutomate, isUnit } from './roster.ts'
 import { civs, projects, religions } from './content.ts'
 import { distance, neighbors, land, riverTiles as streams, terrain } from './geography.ts'
@@ -179,6 +180,11 @@ export function runBot(g:Game,me:number) {
   const cities=v.cities.filter(c=>c.owner===me), units=v.units.filter(u=>u.owner===me)
   for(const player of p.contacts) {
     if(v.players[player].eliminated) continue
+    if(g.frontier) {
+      const choice=frontierDiplomacy(g,v)
+      if(choice) order(g,me,{type:'diplomacy',player,choice})
+      continue
+    }
     const current=v.relations[player]
     const ambition=level!=='easy' && me%3===0 && cities.length>=3
     if(current.endsWith('offered')) order(g,me,{type:'diplomacy',player,choice:'accept'})

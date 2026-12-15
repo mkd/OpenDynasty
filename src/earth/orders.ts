@@ -136,6 +136,8 @@ function found(g:Game,u:Unit,customName?:string) {
 function diplomacy(g:Game,me:number,id:number,action:string) {
   check(g.players[me].contacts.includes(id)&&!g.players[id].eliminated,'Make contact first.')
   const a=g.relations[me],b=g.relations[id],current=a[id]
+  if(g.frontier&&action==='offer')
+    check((g.trade?.allianceAfter??0)<=g.turn,'Wait until turn '+g.trade?.allianceAfter+' before another diplomatic offer.')
   if(action==='war' && current==='peace') a[id]=b[me]='war'
   else if(action==='offer' && (current==='peace'||current==='war')) {
     a[id]=current==='peace'?'sent':'truce sent'
@@ -145,6 +147,19 @@ function diplomacy(g:Game,me:number,id:number,action:string) {
   } else if((action==='decline'&&current.endsWith('offered'))||(action==='cancel'&&(current.endsWith('sent')||current==='allied'))) {
     a[id]=b[me]=current.startsWith('truce')?'war':'peace'
   } else throw new Error('That agreement is unavailable.')
+  if(g.frontier) {
+    const t=g.trade??={}
+    if(action==='offer') t.allianceAfter=g.turn+3
+    if(action==='war') {
+      delete t.warning
+      if((t.promiseUntil??0)>g.turn) t.brokenUntil=g.turn+5
+      delete t.promiseUntil
+    }
+    if(action==='accept') {
+      delete t.warning
+      t.promiseUntil=Math.max(t.promiseUntil??0,g.turn+5)
+    }
+  }
   if(a[id]==='war') wakeWatch(g)
   for(const [x,y] of [[me,id],[id,me]]) news(g,x,civs[g.players[y].civ].name+' · '+g.relations[x][y]+'.',undefined,'diplomacy')
 }
