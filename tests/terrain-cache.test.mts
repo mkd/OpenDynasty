@@ -56,3 +56,24 @@ test('wrapped and extreme viewports stay inside the 64-patch raster budget',()=>
     assert.equal(land.builds,0)
   }
 })
+
+test('shoreline pens follow fractional depth and leave the river channel alone',async t=>{
+  const {breakers}=await import('../src/earth/strand.ts')
+  const {SIZE}=await import('../src/earth/relief.ts')
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'Path2D')
+  t.after(()=>previous?Object.defineProperty(globalThis,'Path2D',previous):Reflect.deleteProperty(globalThis,'Path2D'))
+  class Track {
+    lines:number[]=[]
+    moveTo() {}
+    lineTo(x:number){this.lines.push(x)}
+    quadraticCurveTo() {}
+  }
+  Object.defineProperty(globalThis,'Path2D',{configurable:true,value:Track})
+  const depth=Uint8Array.from({length:SIZE*SIZE},(_,p)=>p%SIZE<200?104:255)
+  const {lip,foam}=breakers(depth) as unknown as {lip:Track,foam:Track}
+  assert.equal(lip.lines.length,SIZE-1)
+  assert.ok(lip.lines.every(x=>Math.abs(x-(199.5+58.5/151))<.00001))
+  assert.ok(foam.lines.length>0&&foam.lines.length<lip.lines.length)
+  const river=breakers(depth.fill(134)) as unknown as {lip:Track,foam:Track}
+  assert.deepEqual([river.lip.lines.length,river.foam.lines.length],[0,0])
+})

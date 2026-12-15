@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original, editable terrain artwork (CC BY-SA 4.0). Chunks are presentation only.
 import { HEIGHT, WIDTH, hexAt, hexCenter, terrain } from './geography.ts'
+import { breakers, paintStrand } from './strand.ts'
 import { channels, river } from './channels.ts'
 import { CHUNK, GRAIN, SIZE, TEXTURE_TILES, Relief, index, random, surfaceNoise } from './relief.ts'
 import { clearGrove, grove, sway, type Plant } from './woodland.ts'
@@ -127,7 +128,7 @@ function swell(c:Brush) {
   return c.createPattern(tile,'repeat')!
 }
 
-type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, surf?:Path2D[], depth?:Uint8Array, boughs:Plant[] }
+type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, surf?:Path2D[], depth?:Uint8Array, strand?:ReturnType<typeof breakers>, boughs:Plant[] }
 export class Landscape {
   private cache=new Map<number,Patch>()
   private slots=normalSlots
@@ -169,7 +170,12 @@ export class Landscape {
     this.slots=Math.max(normalSlots,cells.length)
     this.trim(this.slots)
     for(const {col,row,x} of cells) {
-      c.drawImage(this.chunk(x,row),(col-left)*w,(row-top)*h,w*CHUNK+.5,h*CHUNK+.5)
+      const sx=(col-left)*w, sy=(row-top)*h
+      c.drawImage(this.chunk(x,row),sx,sy,w*CHUNK+.5,h*CHUNK+.5)
+      if(w>100) {
+        const patch=this.cache.get(index(x,row))!
+        if(patch.depth) paintStrand(c,patch.strand??=breakers(patch.depth),sx,sy,w,h)
+      }
     }
   }
 

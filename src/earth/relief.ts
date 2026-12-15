@@ -138,9 +138,12 @@ export class Relief {
           const surf=unit((foam-.424)*27)+.35*unit(1-Math.abs(foam-.37)*59)
           const glint=unit((ripple+.5*fleck-.14)*6)
           const light=1+.19*a+.14*b+.46*ripple+fleck*.15
-          red=red*light+shelf*10+reef*47+surf*137+glint*47
-          green=green*light+shelf*46+reef*29+surf*81+glint*36
-          blue=blue*light+shelf*29+reef*12+surf*66+glint*24
+          // A dark trough frames the pale shallows. Small rippled pools
+          // take on a warmer mineral color close to the high-water mark.
+          const trough=unit(1-Math.abs(coast-.18+fleck*.16)*10)
+          red=red*light+shelf*6+reef*50+surf*137+glint*47-trough*11
+          green=green*light+shelf*63+reef*31+surf*74+glint*36-trough*27
+          blue=blue*light+shelf*37+reef*9+surf*61+glint*24-trough*19
         }
         this.elevation[p]=height
         color[4*p]=red; color[4*p+1]=green; color[4*p+2]=blue
