@@ -44,21 +44,14 @@ dialog.city-sheet {
 .cs-ledger,.cs-orders,.cs-body { overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#59797a transparent; }
 .cs-ledger,.cs-orders { overflow:auto; min-width:0; }
 .cs-ledger { background:linear-gradient(145deg,#193c40,#0e2830); border-right:var(--line); }
-.cs-portrait {
-  position:relative; isolation:isolate; overflow:hidden; height:clamp(115px,19dvh,160px);
-  background:url('/concepts/living-antiquity.png') left 15% / 143% auto;
+.city-sheet button.cs-portrait {
+  position:relative; isolation:isolate; display:block; width:100%; overflow:hidden; height:clamp(128px,20dvh,180px);
+  text-align:left; background:#0b2831 center 49% / cover no-repeat; border:0; border-radius:0;
 }
-.cs-coast { background-position:left 76%; background-size:161% auto; }
-.cs-portrait:before { content:''; position:absolute; inset:0; background:var(--cs-light,transparent); mix-blend-mode:color; }
-.cs-adobe { --cs-light:#d8813461; }
-.cs-timber { --cs-light:#7caeca4a; }
-.cs-step { --cs-light:#31835a4d; }
-.cs-skyline {
-  position:absolute; height:134%; aspect-ratio:1; top:1%; right:4%;
-  background:url('/art/cities.webp') no-repeat; background-size:500% 300%;
-  filter:drop-shadow(3px 4px 5px #36150a88);
-  mask-image:linear-gradient(transparent,#000 4%);
-}
+.city-sheet button.cs-portrait:hover {box-shadow:inset 0 0 0 2px var(--gold)}
+.cs-peek{display:flex;align-items:center;gap:6px;position:absolute;top:10px;right:10px;padding:5px 9px;
+  font-size:12px;background:#071e27e0;border-radius:4px;color:#ffe7bb;z-index:2}
+.cs-origin{max-width:90%}
 .cs-portrait:after {
   content:''; position:absolute; inset:0;
   background:linear-gradient(0deg,#0d252b 0%,#0a1e265e 35%,transparent 75%),linear-gradient(70deg,#081b23b0,transparent 58%);
@@ -206,7 +199,7 @@ dialog.city-sheet {
   .cs-cycle span { display:none; }
   .cs-body { position:relative; display:block; overflow:auto; }
   .cs-ledger,.cs-orders { overflow:visible; border-right:0; }
-  .cs-portrait { height:clamp(120px,28vw,170px); }
+  .city-sheet button.cs-portrait { height:clamp(140px,30vw,190px); }
   .cs-yields { padding:9px 0; }
   .cs-yields small { font-size:11px; }
   .cs-panel { padding:14px 16px; }

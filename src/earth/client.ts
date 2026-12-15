@@ -9,6 +9,8 @@ import './session.css'
 import { pace, remaining } from './clock.ts'
 import './unitlist.css'
 import './hex-cursor.css'
+import { openGallery } from './panorama-ui.ts'
+import { ageIndex } from './ages.ts'
 import { fullscreenAction } from './fullscreen.ts'
 import { accessTitle, accessSettings, applyDisplay, displayControls } from './access.ts'
 import { hexCursor } from './hex-cursor.ts'
@@ -319,6 +321,7 @@ function menu() {
   modal('OpenDynasty',`
     <button data-do="display">${accessTitle()}</button>
     ${fullscreenAction()}
+    <button data-do="gallery">${tr('Through the ages','A través del tiempo')}</button>
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">'+tr('Turn clock · ','Reloj de turnos · ')+remaining(room.clock,api.now())+'</button>':''}
     ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}
@@ -327,7 +330,7 @@ function menu() {
     <button data-do="motion" aria-pressed="${prefs.reduceMotion}">${tr('Reduce map motion','Reducir movimiento')} · ${prefs.reduceMotion?tr('On','Sí'):tr('Off','No')}</button>
     <button data-do="contrast" aria-pressed="${prefs.contrast}">${tr('High-contrast crests','Emblemas de alto contraste')} · ${prefs.contrast?tr('On','Sí'):tr('Off','No')}</button>
     <button data-do="calendar" aria-pressed="${prefs.calendar}">${tr('Show calendar years','Mostrar años del calendario')} · ${prefs.calendar?tr('On','Sí'):tr('Off','No')}</button>
-    <small>${tr('Each turn spans 100 years of alternate history. Hiding dates keeps the same pace.','Cada turno representa 100 años de historia alternativa. Ocultar las fechas conserva el ritmo de juego.')}</small>
+    <small>${tr('Early turns cover centuries. From turn 101 onward, each turn covers one year.','Al principio pasan siglos por turno. A partir del turno 101 transcurre un año por turno.')}</small>
     <button data-do="keys">${tr('Map keys','Teclas del mapa')} · M</button>
     <button data-do="inspect">${tr('Unit formations · 3D view','Formaciones · Vista 3D')}</button><button data-do="grid">${prefs.grid?tr('Hide hex grid','Ocultar cuadrícula'):tr('Show hex grid','Mostrar cuadrícula')}</button>`:''}
     ${guestNote()}
@@ -717,6 +720,7 @@ async function control(key:string) {
       el('content').querySelector<HTMLButtonElement>('[data-do="'+key+'"]')?.focus()
       return
     }
+    case 'gallery':dialog.close();return openGallery(v?ageIndex(v.self):0)
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
     case 'mapstyle':
     case 'inspect':dialog.close();return inspect(v!,s.unit,()=>{map?.refresh();renderGame(false)},key==='inspect')

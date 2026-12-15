@@ -1,0 +1,56 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+dialog.panorama {
+  max-width:none;max-height:none;width:min(96vw,1664px);height:min(94dvh,1000px);
+  background:#0b232a;padding:0;overflow:auto;overscroll-behavior:contain;
+  border:1px solid #dfcf9e55;border-radius:12px;color:var(--ink);font-variant-numeric:tabular-nums
+}
+dialog.panorama::backdrop {background:#061218e8}
+.panorama[open]{display:flex;flex-direction:column}
+.panorama .pv-x{position:absolute;z-index:5;right:16px;top:16px;display:grid;place-items:center;
+  width:44px;height:44px;font-size:26px;padding:0;background:#071e28cb;border:1px solid #fff4}
+.pv-scene{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+  isolation:isolate;flex:1 0 auto;min-height:clamp(280px,44vh,540px);padding:clamp(20px,3vw,54px);
+  background:linear-gradient(45deg,#244449,#437178)}
+.pv-scene img,.pv-scene:after{position:absolute;inset:0;width:100%;height:100%;z-index:-2;object-fit:cover}
+.pv-scene:after{content:'';z-index:-1;
+  background:linear-gradient(140deg,#061721ef,transparent 58%),linear-gradient(0deg,#071d25ac,transparent 24%)}
+.pv-head{max-width:min(65%,730px);margin-right:38px;overflow-wrap:anywhere;line-height:1.55;text-shadow:0 2px 6px #000}
+.pv-head .kicker{color:#ffdc95;font-size:clamp(12px,1vw,17px)}
+#pv-title{font:normal clamp(38px,5.1vw,86px)/1.07 var(--serif);margin:7px 0 12px;text-wrap:balance;letter-spacing:-.03em}
+.pv-head>span:last-child{display:block;font-size:clamp(14px,1.1vw,19px);max-width:36em}
+.pv-tags{margin-top:42px;display:flex;gap:8px;flex-wrap:wrap}
+.pv-tags button{font-weight:550;min-height:42px;background:#081d25df;border-color:#fff4}
+.pv-tags button:enabled:hover,.pv-tags button[aria-pressed=true]{color:#102a31;background:#f2d394}
+.pv-data{display:grid;grid-template-columns:45% 55%;border-top:1px solid #cba46599;
+  background:linear-gradient(130deg,#13363b,#0b2128)}
+.pv-data section{min-width:0;padding:clamp(18px,2.4vw,36px) clamp(20px,3.2vw,52px)}
+.pv-data section+section{border-left:var(--line)}
+.pv-data h3{margin:0;color:var(--ink);font-size:clamp(24px,2vw,36px)}
+.pv-data .kicker{color:var(--gold)}
+.pv-line{display:flex;gap:10px;justify-content:space-between;align-items:center}
+.pv-line:first-child{margin-bottom:5px}
+.pv-line button{padding:7px 11px;color:var(--gold)}
+.pv-line>span:not(.kicker){font:22px var(--serif)}
+.pv-data progress{border:none;overflow:hidden;border-radius:4px;width:100%;height:9px;margin:12px 0 5px;accent-color:var(--gold)}
+.pv-data progress::-webkit-progress-bar{background:#071d26}
+.pv-data progress::-webkit-progress-value{background:linear-gradient(90deg,#bd9254,#ffe5a7)}
+.pv-built{margin-top:12px;color:var(--mint)}
+.pv-output{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin:18px 0}
+.pv-output span{display:grid;justify-items:center;gap:2px;min-width:48px}
+.pv-output b{font:clamp(21px,1.8vw,32px) var(--serif)}
+.pv-output svg{color:var(--gold);width:26px;height:26px}
+.pv-ages{display:grid;grid-template-columns:repeat(8,1fr);gap:0;align-items:stretch}
+.pv-ages button{padding:22px 10px;text-align:left;border-radius:0;font:clamp(16px,1.2vw,21px)/1.1 var(--serif);overflow-wrap:anywhere}
+.pv-ages small{color:var(--gold);letter-spacing:.14em;margin-bottom:8px;font:12px system-ui}
+.pv-ages button[aria-pressed=true]{background:#284246;box-shadow:inset 0 3px #f4cd83}
+html[data-scale] .panorama :is(button,small,p){font-size:calc(14px * var(--read-scale))}
+html[data-contrast] .pv-head{padding:10px;background:#061721ed;border-radius:6px}
+@media(max-width:1020px){.pv-ages{grid-template-columns:repeat(4,1fr)}.pv-ages button{padding:12px}}
+@media(max-width:760px){
+  .pv-data{display:block}.pv-data section+section{border:0;border-top:var(--line)}
+  .pv-head{max-width:calc(100% - 44px)}.pv-scene{min-height:45dvh;padding:18px}.pv-tags{gap:4px}
+  .pv-tags button{font-size:13px;padding:6px 8px;min-height:40px}
+  .pv-ages{grid-template-columns:repeat(2,1fr)}.pv-ages small{display:inline;margin-right:8px}
+  .pv-output{gap:8px}.pv-output span{min-width:38px}.pv-output small{font-size:11px}
+  .pv-data section{padding:16px 14px}
+}

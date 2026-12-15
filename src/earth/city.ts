@@ -5,11 +5,14 @@ import './city.css'
 import { governorPanel, planner, queueHeading, selectedPlan, type Planner } from './cityplans.ts'
 import { mandates, queueLimit } from './plans.ts'
 import { tr, term, count } from './i18n.ts'
-import { cityIndex, cityTier, portrait } from './atlas.ts'
+import { ageIndex, ageName } from './ages.ts'
+import { localLandscape, panoramaUrl } from './panorama.ts'
+import { openPanorama, closePanorama, refreshPanorama } from './panorama-ui.ts'
+import { infrastructurePanel } from './infrastructure.ts'
+import { portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs } from './content.ts'
 import { restoreInput } from './continuity.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
-import { neighbors, terrain } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, cityName } from './names.ts'
 import { district } from './resourceui.ts'
@@ -47,11 +50,11 @@ const owned = (v:View)=>v.cities.filter(c=>c.owner===v.me)
 function cityPortrait(v:View,c:City) {
   const founder=civs[v.players[c.founder].civ]
   const y=v.yields[c.id]
-  const coastal=neighbors(c.tile).some(tile=>terrain[tile]==='coast')
-  return `<div class="cs-portrait cs-${founder.style}${coastal?' cs-coast':''}">
-      <div class="cs-skyline" aria-hidden="true" style="background-position:${cityIndex(founder.style)*25}% ${cityTier(c)*50}%"></div>
-      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${displayDate(c.founded)}</span><strong>${term(founder.name)}</strong></div>
-    </div>
+  const scene=panoramaUrl(localLandscape(c),ageIndex(v.self))
+  return `<button class="cs-portrait" data-city-ui="panorama" aria-label="${tr('City panorama','Panorámica de la ciudad')}" style="background-image:url('${scene}')">
+      <span class="cs-peek">${icon('layers')} ${tr('Panorama','Panorámica')}</span>
+      <span class="cs-origin"><span>${term(founder.name)} · ${tr('Founded ','Fundación ')}${displayDate(c.founded)}</span><strong>${ageName(v.self)}</strong></span>
+    </button>
     <div class="cs-yields" aria-label="${tr('City income per turn','Ingresos por turno')}">
       ${resources.map(([key,glyph,label])=>`<div title="${term(label)} ${tr('per turn','por turno')}">
         <b>${icon(glyph)}+${y[key]}</b><small>${term(label)}</small></div>`).join('')}
@@ -88,7 +91,7 @@ function population(v:View,c:City) {
     :v.self.faith<40?tr('Save 40 faith to fill the food stores.','Reúne 40 de fe para llenar los graneros.'):''
   return `<div class="cs-panel cs-population">
     <div class="cs-line"><h3>${tr('Population ','Población ')}${c.population}</h3>
-      <span class="cs-time">${capped?tr('At capacity','Al máximo'):duration(n)}</span></div>
+      <span class="cs-time">${capped?tr('At capacity','Al máximo'):duration(n,v.turn)}</span></div>
     <small>${capped?problem:`${tr('Grows to','Crece a')} ${c.population+1} ${tr('in','en')} ${displayDate(v.turn+n)}`}</small>
     ${meter('food',c.food,growth(c))}
     <div class="cs-line cs-control">
@@ -182,7 +185,7 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
           ${next?`<small class="cs-successor">${tr('Newer model','Modelo más reciente')} · ${term(roster[next].name)}</small>`:''}
           ${problem?`<small class="cs-lock">${term(problem)}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+tr(' Built',' Construido'):`${item.cost} ${icon('wood')}<span class="cs-unit"> ${term('production')}</span>`}
-          ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?tr('Selected · ','Selección · '):''}${turns(time)}</small>`:''}</span>
+          ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time,v.turn)}">${selected?tr('Selected · ','Selección · '):''}${turns(time)}</small>`:''}</span>
       </button>`
     }).join('')
   return `<div class="cs-catalogue">
@@ -310,6 +313,7 @@ function render(reset=false) {
         ${cityPortrait(v,c)}
         ${governorPanel(v,c)}
         ${planner(v,c,session,plansOpen)}
+        ${infrastructurePanel(v,c)}
         ${district(v,c,expanded,true)}
         ${garrison(v,c,showGarrison)}
         ${population(v,c)}
@@ -373,6 +377,16 @@ function interact(event:MouseEvent) {
   const [action,value]=button.dataset.cityUi!.split(':')
   const {view:v,id,submit}=session
   if(action==='close') return closeCity()
+  if(action==='panorama') return openPanorama(v,id,target=>{
+    const jump=sheet?.querySelector<HTMLElement>(target==='district'?'.district':'.cs-'+target)
+    if(!jump) return
+    const details=jump instanceof HTMLDetailsElement?jump:jump.querySelector('details')
+    if(details) details.open=true
+    const focus=jump.querySelector<HTMLElement>('summary,button:enabled,input:enabled')??jump
+    if(focus===jump) jump.tabIndex=-1
+    jump.scrollIntoView({block:'nearest'})
+    focus.focus({preventScroll:true})
+  })
   if(action==='prev'||action==='next') {
     const cities=owned(v)
     const index=cities.findIndex(c=>c.id===id)
@@ -486,9 +500,11 @@ export function refreshCity(view:View) {
   }
   session.view=view
   render()
+  refreshPanorama(view)
 }
 
 export function closeCity():void {
+  closePanorama()
   sheet?.close()
   session=undefined
 }
