@@ -25,7 +25,7 @@ function server() {
     }
   }
   const base='https://earth.example'
-  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-4')=>{
+  const call=async (name:string,path:string,body?:object,user?:string,map='720x360-hex-5')=>{
     const headers=new Headers({origin:base,'Content-Type':'application/json','X-OpenDynasty-Map':map})
     if(name) headers.set('oai-authenticated-user-id',name)
     if(user) headers.set('X-OpenDynasty-User',user)
@@ -136,7 +136,7 @@ test('managed maps are fixed by the host at creation and survive commands, lists
   t.after(()=>db.close())
   const host=await client('world-builder'), guest=await client('traveler')
   const options={civ:'japan',bots:0,mapSeed:429}
-  const old='720x360-hex-3'
+  const old='720x360-hex-4'
   assert.equal((await host('',options,old)).status,412)
   for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
     assert.equal((await host('',{...options,mapSeed})).status,400)

@@ -39,7 +39,7 @@ The host chooses the map when creating the lobby. For **New World**, `POST /api/
 
 The host sets one difficulty for all bots in a world, including those that take over after a human leaves. The room creation request accepts `difficulty` as `easy`, `normal` or `hard`. Omitting the field selects Normal. Joining a room, issuing an order or restoring a named save preserves that choice. On first startup, the SQLite server adds a difficulty column with the Normal default. Earlier rooms and saved games use Normal on both servers.
 
-Room and checkpoint requests include `X-OpenDynasty-Map: 720x360-hex-4`. HTTP 412 means the client needs a reload after a rules upgrade. Older tabs cannot issue orders or restore games using outdated rules. See [the migration notes](geography.md) for the conversion rules.
+Room and checkpoint requests include `X-OpenDynasty-Map: 720x360-hex-5`. HTTP 412 means the client needs a reload after a rules upgrade. Older tabs cannot issue orders or restore games using outdated rules. See [the migration notes](geography.md) for the conversion rules.
 
 ## Settings
 

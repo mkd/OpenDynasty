@@ -34,7 +34,7 @@ async function fixture(t: TestContext, config = {}) {
     rmSync(dir, { recursive: true, force: true })
   })
   await restart()
-  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-4') {
+  function request(path: string, session?: Session, body?: Body, map = '720x360-hex-5') {
     return fetch(base + '/api/' + path, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
@@ -251,7 +251,7 @@ test('only creation sets the map and all seats keep it across a lobby restart an
   const {request, room, identify, restart} = await fixture(t)
   const host=await identify(), guest=await identify(), friend=await identify()
   const options={civ:'japan',bots:0,mapSeed:2147483647,difficulty:'easy'}
-  const old='720x360-hex-3'
+  const old='720x360-hex-4'
   assert.equal((await request('rooms',host,options,old)).status,412)
   for(const mapSeed of [null,0,-1,1.2,2147483648,'10',true,{},[]])
     assert.equal((await request('rooms',host,{...options,mapSeed})).status,400)
@@ -315,7 +315,7 @@ test('an Earth room and a New World checkpoint stay independent after deleting t
   assert.deepEqual((await (await request('checkpoints',b)).json()).saves,[])
   const {saves}=await (await request('checkpoints',a)).json()
   assert.equal(saves[0].mapSeed,1)
-  assert.equal((await request('checkpoints/restore',a,{id},'720x360-hex-3')).status,412)
+  assert.equal((await request('checkpoints/restore',a,{id},'720x360-hex-4')).status,412)
   assert.equal((await request('checkpoints/restore',b,{id})).status,404)
   const restored=await (await request('checkpoints/restore',a,{id,mapSeed:42})).json()
   assert.equal(restored.mapSeed,1)
