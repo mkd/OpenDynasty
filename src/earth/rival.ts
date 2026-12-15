@@ -67,13 +67,28 @@ function explore(g:Game,u:Unit) {
   const p=g.players[u.owner],seen=exploredTiles(p)
   const choices=availableMoves(u,p,g.units,g.cities,g.relations[u.owner],g.improvements)
     .filter(i=>!g.units.some(o=>o.tile===i&&o.owner!==u.owner))
+  // After the fair, check public sites still outside our exploration memory.
+  // Never look up a rival's position to select the next waypoint.
+  if(g.frontier&&u.seeking) {
+    for(const to of [g.frontier.inland,g.frontier.harbor]) {
+      if(seen.has(to)) continue
+      const step=stepToward(g,u,to)
+      if(choices.includes(step)) return exploreStep(g,u,step)
+    }
+  }
   let best=-1,score=-1
   for(const t of choices) {
     const value=radius(t,roster[u.kind].sight).filter(i=>!seen.has(i)).length+((t*37+g.turn*73+u.id)%101)/110
     if(value>score){best=t;score=value}
   }
   if(best<0) return
-  order(g,u.owner,{type:'move',unit:u.id,tile:best})
+  exploreStep(g,u,best)
+}
+function exploreStep(g:Game,u:Unit,tile:number) {
+  const seeking=u.seeking
+  order(g,u.owner,{type:'move',unit:u.id,tile})
+  if(seeking&&g.players[u.owner].contacts.length) return
+  if(seeking) u.seeking=true
   u.auto=true
 }
 function work(g:Game,u:Unit) {
@@ -156,7 +171,9 @@ export function runBot(g:Game,me:number) {
   const level=g.difficulty??'normal', plan=priorities[level]
   for(const u of g.units.filter(u=>u.owner===me)) {
     if(roster[u.kind].skill==='found'&&u.moves) settle(g,u)
-    if(canAutomate(u.kind)) u.auto=true
+    if(g.frontier&&!p.contacts.length&&roster[u.kind].skill==='scout'&&!u.seeking)
+      order(g,me,{type:'seek',unit:u.id})
+    else if(canAutomate(u.kind)) u.auto=true
   }
   const v=project(g,me)
   const cities=v.cities.filter(c=>c.owner===me), units=v.units.filter(u=>u.owner===me)

@@ -62,7 +62,7 @@ export function supportedRecipe(g:Pick<Game,'mapSeed'|'players'|'rulesVersion'|'
   const recipe=campaignRecipe(g.mapSeed,!!f)
   if(g.rulesVersion!==recipe.rulesVersion||g.mapVersion!==recipe.mapVersion) return false
   if(!f) return f===undefined
-  if(!validMapSeed(g.mapSeed)||g.players.length!==2||!g.players[1].bot) return false
+  if(!validMapSeed(g.mapSeed)||g.players.length!==2||!g.players.some(p=>p.bot)) return false
   return withWorld(g.mapSeed,()=>{
     const expected=frontierSites().frontier
     return f.harbor===expected.harbor&&f.inland===expected.inland&&f.crossing===expected.crossing

@@ -53,3 +53,41 @@ test('the public sites are reproducible, while the other seat stays out of sight
   assert.equal(applyCommand(walk,0,{type:'found',unit:1}).cities.find(c=>c.owner===0)?.tile,inland)
   assert.equal(applyCommand(game,0,{type:'found',unit:1}).cities[0].tile,harbor)
 })
+
+test('Seek is restricted to frontier scouts, can be cancelled and stops on first contact',()=>{
+  const game=frontier()
+  const seek={type:'seek',unit:3} as const
+  assert.throws(()=>applyCommand(createGame(['finland'],1,17),0,seek),/frontier explorer/)
+  assert.throws(()=>applyCommand(game,0,{...seek,unit:2}),/frontier explorer/)
+  const route=applyCommand(game,0,seek)
+  assert.equal(route.units[2].seeking,true)
+  assert.equal(route.units[2].target,game.frontier!.crossing)
+  const cancelled=applyCommand(route,0,{type:'wake',unit:3})
+  assert.equal(cancelled.units[2].seeking,undefined)
+  assert.equal(cancelled.units[2].target,null)
+  assert.equal(cancelled.units[2].auto,false)
+  let play=JSON.parse(JSON.stringify(route))
+  while(play.turn<20&&!play.players[0].contacts.length) play=applyCommand(play,0,end)
+  assert.deepEqual(play.players[0].contacts,[1])
+  const scout=play.units.find((u:{id:number})=>u.id===3)
+  assert.equal(scout.seeking,undefined)
+  assert.equal(scout.target,null)
+  assert.equal(scout.auto,false)
+  assert.throws(()=>applyCommand(play,0,seek),/already met/)
+})
+
+test('100 paired openings reach contact under ordinary sight and movement rules',t=>{
+  let one=0,both=0
+  for(let seed=1;seed<=100;seed++) {
+    const start=applyCommand(frontier(seed),0,{type:'found',unit:1})
+    function meet(seek:boolean) {
+      let game=seek?applyCommand(start,0,{type:'seek',unit:3}):start
+      while(game.turn<20&&!game.players[0].contacts.length) game=applyCommand(game,0,end)
+      return Number(game.players[0].contacts.length>0)
+    }
+    one+=meet(false)
+    both+=meet(true)
+  }
+  t.diagnostic('Contact by turn 20 in 100 maps. Bot only '+one+', both seeking '+both)
+  assert.ok(one>=75&&both>=75,'Bot only '+one+', both seeking '+both)
+})

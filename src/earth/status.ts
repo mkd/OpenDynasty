@@ -33,6 +33,7 @@ const tasks={
 const rest=mark('Rest','M13 3C2 3 0 17 10 21C14 22 19 20 21 15C14 17 9 10 13 3Z')
 const improve=mark('Auto improve','M5 19L14 10 M8 6L11 3L20 12L17 15Z',mint)
 const explore=mark('Auto explore','M12 2L15 9L22 12L15 15L12 22L9 15L2 12L9 9Z',mint)
+const seeking=mark('Seeking neighbors','M11 4a7 7 0 1 1 0 14a7 7 0 1 1 0-14M16 16l5 5',mint)
 const journey=mark('Go to','M5 19L18 6 M7 6H18V17',mint)
 const done=mark('Done','M3.5 12L9.5 18L20 7','#cad8cd')
 const ready=mark('Ready','M5 6L11 12L5 18 M13 6L19 12L13 18',mint)
@@ -40,6 +41,7 @@ const ready=mark('Ready','M5 6L11 12L5 18 M13 6L19 12L13 18',mint)
 function current(u:Unit):Mark {
   if(u.stance && Object.hasOwn(stances,u.stance)) return stances[u.stance]
   if(u.asleep) return rest
+  if(u.seeking) return seeking
   if(u.auto) return roster[u.kind].skill==='improve'?improve:explore
   if(u.target!==null) return journey
   if(u.task && Object.hasOwn(tasks,u.task)) return tasks[u.task]

@@ -10,7 +10,7 @@ export function validDifficulty(value:unknown):value is Difficulty {
 export type Improvement = 'farm' | 'mine' | 'road'
 export type Unit = {
   id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
-  auto:boolean, target:number|null, asleep:boolean, trained?:number, trail?:number[],
+  auto:boolean, target:number|null, asleep:boolean, trained?:number, seeking?:true, trail?:number[],
   stance?:'fortifying'|'fortified'|'sentry'|'recover',
   task?:'farm'|'mine'|'road'|'clash'|'repair'|'wait', origin?:number
 }
@@ -53,6 +53,7 @@ export type View = {
 export type Command =
  | {type:'end'|'retire'}
  | {type:'sentry'|'fortify'|'recover'|'wait'|'mission',unit:number}
+ | {type:'seek',unit:number}
  | {type:'move'|'goto',unit:number,tile:number}
  | {type:'found',unit:number,name?:string}
  | {type:'rename',city:number,name:string}

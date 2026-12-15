@@ -242,9 +242,10 @@ export function order(g:Game,me:number,c:Command) {
       return
     }
     case 'mission':case 'sentry':case 'fortify':case 'recover':case 'wait':
-    case 'move': case 'goto': case 'auto': case 'wake': case 'sleep': case 'improve': {
+    case 'seek': case 'move': case 'goto': case 'auto': case 'wake': case 'sleep': case 'improve': {
       const u=unitOf(g,me,c.unit)
       delete u.trained
+      delete u.seeking
       u.auto=false;u.target=null;u.asleep=false
       delete u.stance
       if(c.type==='sentry') {
@@ -267,6 +268,19 @@ export function order(g:Game,me:number,c:Command) {
       if(c.type==='mission') return completeMission(g,u)
       if(c.type==='sleep') {u.asleep=true;return}
       if(c.type==='wake') return
+      if(c.type==='seek') {
+        check(g.frontier&&roster[u.kind].skill==='scout','Choose a frontier explorer.')
+        check(!p.contacts.length,'You have already met your neighbor.')
+        // The fair is public. Reuse normal routing and explore if its path closes.
+        u.seeking=true
+        u.auto=true
+        const route=routeFor(g,u,g.frontier.crossing)
+        if(route) {
+          u.target=g.frontier.crossing
+          march(g,u,route)
+        }
+        return
+      }
       if(c.type==='auto') {
         check(canAutomate(u.kind),'Only scouts and builders automate.')
         u.auto=true

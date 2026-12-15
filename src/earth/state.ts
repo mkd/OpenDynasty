@@ -62,6 +62,11 @@ export function observe(g:Game,owner:number) {
     if(other===owner||!sight.has(position.tile)||p.contacts.includes(other)) continue
     for(const [a,b] of [[owner,other],[other,owner]]) {
       g.players[a].contacts.push(b)
+      for(const scout of g.units) if(scout.owner===a&&scout.seeking) {
+        delete scout.seeking
+        scout.target=null
+        scout.auto=false
+      }
       news(g,a,'First contact with '+civs[g.players[b].civ].name+'. Diplomacy is open.',undefined,'contact')
     }
   }
