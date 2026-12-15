@@ -178,11 +178,11 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
       await expect(page.locator('.civil').filter({ hasText: 'AI ·' })).toHaveCount(2)
       await button(page, 'End turn').click()
       await expect(date).toContainText('Turn 2')
-      await expect(date).toContainText('9,900 BC')
+      await expect(date).toContainText('9,650 BC')
 
       await page.reload()
       await expect(date).toContainText('Turn 2')
-      await expect(date).toContainText('9,900 BC')
+      await expect(date).toContainText('9,650 BC')
       await expect(date).toContainText('Maya')
       await button(page, 'Tikal').click()
       await expect(page.getByRole('dialog', { name: 'Tikal' })
@@ -235,7 +235,7 @@ test('two independent players share a world and both must end the turn', async (
     await foundCity(guest, 'Luoyang')
     await button(guest, 'End turn').click()
     await expect(guest.locator('#date')).toContainText('Turn 2')
-    await expect(guest.locator('#date')).toContainText('9,900 BC')
+    await expect(guest.locator('#date')).toContainText('9,650 BC')
 
     await host.bringToFront()
     await expect(host.locator('#date')).toContainText('Turn 2')
@@ -265,7 +265,7 @@ test('a guest can register, sign back in and restore a named solo save into a se
   await save.getByRole('button', { name: 'Save this turn' }).click()
   await expect(page.locator('#notice')).toContainText('Saved this turn')
   await button(page, 'End turn').click()
-  await expect(date).toContainText('9,900 BC')
+  await expect(date).toContainText('9,650 BC')
   await button(page, 'Game menu').click()
   await button(page, 'Keep my worlds · Register').click()
   await page.getByLabel('Username').fill(user)
@@ -284,7 +284,7 @@ test('a guest can register, sign back in and restore a named solo save into a se
   await login.getByLabel('Password').fill(password)
   await login.getByRole('button', { name: 'Sign in' }).click()
   const live = page.locator('[data-resume="' + code + '"]')
-  await expect(live).toContainText('9,900 BC')
+  await expect(live).toContainText('9,650 BC')
 
   await button(page, 'Load a save').click()
   const checkpoint = button(page, /^Founding of Rome/)
@@ -297,7 +297,7 @@ test('a guest can register, sign back in and restore a named solo save into a se
   await button(page, 'Game menu').click()
   await button(page, 'Return to worlds').click()
   await expect(page.locator('[data-resume]')).toHaveCount(2)
-  await expect(live).toContainText('9,900 BC')
+  await expect(live).toContainText('9,650 BC')
 })
 
 test('Japan compares map styles, rotates a unit and inspects a coastal harvest',async ({page})=>{

@@ -5,7 +5,7 @@ import { count, term, tr } from './i18n.ts'
 import { civicPanel,reformHint } from './charter-panel.ts'
 import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
-import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs, year } from './content.ts'
+import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
@@ -60,7 +60,7 @@ export function dateCard(v:View) {
   const goal=researchTarget(v.self),p=v.self
   const civ=civs[p.civ],era=term(eras[p.era])
   return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${civ.name}">${civ.name}</small></div>
-    <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+year(v.turn)+'</small>':''}</div>
+    <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+displayDate(v.turn)+'</small>':''}</div>
     <button class="plain research" data-tab="science"><span class="between">
     <span>${icon('lore')} ${goal?term(techs[goal].name):idleResearch(p.techs)}</span>
     ${goal?'<small>'+p.science+' / '+cost(goal)+'</small>':''}</span>

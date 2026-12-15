@@ -10,7 +10,22 @@ The [difficulty table](rivals.md) lists the expansion target for each level. All
 
 ## Calendar
 
-Turn 1 starts in 10,000 BC. Each completed round advances 100 years, regardless of research or era. The calendar goes directly from 1 BC to 1 AD, so turns 100, 101 and 102 are 100 BC, 1 AD and 101 AD. Technology and construction progress depend on actual output.
+All players use the same calendar. A faster scientific breakthrough can put a civilization ahead of its historical counterpart. [Calendar anchors](../src/earth/calendar.ts) shorten the period between harvests while keeping dates independent of technology. Each displayed date is computed from its turn, including dates for older saves. Typed save names and text already recorded in reports stay unchanged. Legacy campaign comparisons retain their original fixed dates.
+
+| Turn | Date |
+|---|---|
+| 1 | 10,000 BC |
+| 21 | 3000 BC |
+| 31 | 1 AD |
+| 41 | 1200 AD |
+| 51 | 1700 AD |
+| 61 | 1900 AD |
+| 71 | 1950 AD |
+| 81 | 1980 AD |
+| 101 | 2020 AD |
+| 260 | 2179 AD |
+
+Intermediate dates follow a straight line between each pair of anchors, rounding down to a whole year and skipping year zero. After turn 101 each turn advances a year.
 
 ## Source and precision
 

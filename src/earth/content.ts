@@ -135,6 +135,8 @@ export function idleResearch(known:string[]) {
   if(!left) return tr('All discoveries complete','Se han realizado todos los descubrimientos')
   return tr('Goal complete · ','Objetivo cumplido · ')+count(left,'discovery left','discoveries left','descubrimiento pendiente','descubrimientos pendientes')
 }
+// Legacy chronology retained for stable historical campaign exports.
+// The interface uses the graduated scale in calendar.ts.
 export const YEARS_PER_TURN=100
 export function year(turn:number) {
   const elapsed=(turn-1)*YEARS_PER_TURN
