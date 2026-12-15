@@ -43,7 +43,7 @@
   </main>
   <main id="game" data-size="half" hidden>
     <div id="board">
-      <canvas id="earth" aria-label="Earth map, drag to pan, click a highlighted hex to move"></canvas>
+      <canvas id="earth" tabindex="0" role="application" aria-keyshortcuts="M" aria-describedby="map-instructions" aria-label="Earth map, drag to pan, click a highlighted hex to move"></canvas>
       <div id="report" aria-live="polite" aria-atomic="true"></div>
       <button id="mapstyle" data-do="mapstyle"><span aria-hidden="true">⬡</span> Map style</button>
       <div id="navigation">
@@ -66,6 +66,14 @@
           <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
         </button>
       </div>
+      <section id="hex-controls" hidden aria-label="Map keys">
+        <p id="hex-summary" role="status" aria-atomic="true"></p>
+        <button data-confirm class="gold" aria-describedby="hex-summary">Confirm</button>
+        <button data-plan>Plan route (G)</button>
+        <div class="neighbors" role="group" aria-label="Six neighbors"></div>
+        <small id="map-instructions">M for map keys. Q W, A D and Z X move the cursor. Shift + arrows pan. Home returns to your selection. Enter confirms. Escape cancels.</small>
+        <button data-cancel>Close map keys</button>
+      </section>
       <section id="details" aria-label="Selection"></section>
       <footer id="footer"></footer>
       <div id="survey" hidden></div>

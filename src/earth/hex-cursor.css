@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#earth:focus-visible { outline:3px solid #ffe7a4; outline-offset:-4px }
+#hex-controls:not([hidden])~#details { display:none }
+#hex-controls {
+  grid-area:3/1; display:flex; flex-direction:column; gap:10px; min-height:0;
+  overflow:auto; overscroll-behavior:contain; padding:14px; overflow-wrap:anywhere
+}
+#hex-controls [role=status] { font-variant-numeric:tabular-nums }
+#hex-controls .neighbors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+#hex-controls button { min-height:42px; padding:7px; flex:none }
+#hex-controls .neighbors button { text-align:left; color:var(--mint) }
+#hex-controls .neighbors button:disabled { color:var(--dim) }

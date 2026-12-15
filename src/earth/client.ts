@@ -4,6 +4,8 @@ import './hover.css'
 import './session.css'
 import { pace, remaining } from './clock.ts'
 import './unitlist.css'
+import './hex-cursor.css'
+import { hexCursor } from './hex-cursor.ts'
 import { awaiting, orderList, report, stackList } from './unitlist.ts'
 import { isSoundtrack, soundtracks, type Soundtrack } from './music.ts'
 import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
@@ -60,6 +62,9 @@ let s:Selection={unit:null,tile:0,section:'land',route:false}
 let lastReport='',dismissedOrders=''
 let actions:Command[]=[],legal:number[]=[]
 let lastDetails=''
+const cursor=hexCursor(el('earth'),el('hex-controls'),
+  ()=>room?.view&&map?{v:room.view,s,legal,map}:null,()=>tray.reveal(),
+  tile=>void run(()=>onTile(tile,false)),()=>void run(()=>control('route')))
 const audioButton=el('sound')
 audioButton.textContent='♫'
 el('menu').innerHTML=icon('menu')
@@ -242,6 +247,7 @@ function menu() {
     ${room?.view?`<button data-do="log">Chronicle</button>
     <button data-do="motion" aria-pressed="${prefs.reduceMotion}">Reduce map motion · ${prefs.reduceMotion?'On':'Off'}</button>
     <button data-do="contrast" aria-pressed="${prefs.contrast}">High-contrast crests · ${prefs.contrast?'On':'Off'}</button>
+    <button data-do="keys">Map keys · M</button>
     <button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
     <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
     ${room?.view?.frontier?'<button data-do="reset-tips">Show frontier tips</button>':''}
@@ -272,6 +278,7 @@ function renderLobby() {
   }
 }
 function clearWorld() {
+  cursor.stop()
   tray.reset()
   closeCity()
   document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
@@ -300,6 +307,7 @@ async function home(keepInvite=false) {
   renderLobby()
 }
 function select(tile:number,unit:number|null=null,focus=false) {
+  cursor.stop()
   s={tile,unit,section:'land',route:false}
   if(focus) map?.focus(tile)
 }
@@ -360,6 +368,7 @@ function renderGame(reset=true) {
   el('board').classList.toggle('route',s.route)
   score.setLocation(v,s.tile)
   map?.update(v,s.tile,s.unit,legal,s.route)
+  cursor.render()
   const lostCity=refreshCity(v)
   if(lostCity) message(lostCity+' is no longer under your control.')
   refreshResearch(v)
@@ -638,6 +647,7 @@ async function control(key:string) {
       button.textContent=expand?'Hide world map':'World map'
       return
     }
+    case 'keys':dialog.close();cursor.start();return
     case 'center':return map?.focus(s.tile)
     case 'out':return map?.zoom(.8)
     case 'in':return map?.zoom(1.25)
@@ -804,8 +814,11 @@ document.addEventListener('click',e=>{
 })
 document.addEventListener('keydown',e=>{
   if(e.isComposing || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
-  if(e.repeat||document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||!room?.view) return
+  if(document.querySelector('dialog[open]')||e.altKey||e.ctrlKey||e.metaKey||!room?.view) return
+  if(cursor.key(e)) {e.preventDefault();return}
+  if(e.repeat) return
   const key=e.key.toLowerCase()
+  if(key==='r') return el('tabs').querySelector<HTMLButtonElement>('[data-tab=science]')?.click()
   if(key==='escape'&&s.route) {s.route=false;renderGame();return}
   if(key==='f'&&s.unit&&room.view.units.some(u=>u.id===s.unit&&roster[u.kind].skill==='found'))
     return void run(()=>send({type:'found',unit:s.unit!}))
