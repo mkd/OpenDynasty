@@ -61,8 +61,8 @@ export function localYield(y:Yield) {
 }
 export function dateCard(v:View) {
   const goal=researchTarget(v.self),p=v.self
-  const civ=civs[p.civ],era=ageName(p)
-  return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${civ.name}">${civ.name}</small></div>
+  const civ=civs[p.civ],name=term(civ.name),era=ageName(p)
+  return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${name}">${name}</small></div>
     <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+displayDate(v.turn)+'</small>':''}</div>
     <button class="plain research" data-tab="science"><span class="between">
     <span>${icon('lore')} ${goal?term(techs[goal].name):idleResearch(p.techs)}</span>
