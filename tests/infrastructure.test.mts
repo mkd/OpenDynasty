@@ -79,3 +79,18 @@ test('automated crews prefer a network connection over an isolated road at their
   assert.equal(job.choice,'road')
   assert.equal(distance(job.tile,tile),1)
 })
+
+test('each district remembers its own disclosure and lists only unmet service requirements',()=>{
+  const g=junction()
+  const c=g.cities[0],p=g.players[0]
+  p.techs=['steam','electricity']
+  g.improvements[tile+1]=g.improvements[tile+2]='road'
+  c.buildings=['market','factory']
+  c.population=1
+  const v=project(g,0)
+  const panel=infrastructurePanel(v,c)
+  assert.match(panel,new RegExp('data-section="infrastructure-'+c.id+'"'))
+  assert.match(panel,/Still needed · Global transport · Modern physics · Research institute · Two residents/)
+  assert.doesNotMatch(panel,/road link|Still needed · Electricity/)
+  assert.equal(infrastructurePanel(v,{...c,owner:1}),'')
+})
