@@ -46,6 +46,7 @@ export type Empire = Leader & {
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
   objective?:import('./strategy.ts').Objective,
+  expeditions?:import('./specialists.ts').Expeditions,
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Frontier = { crossing:number, harbor:number, inland:number }

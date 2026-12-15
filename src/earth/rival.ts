@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Strategic decisions read the same view as a human. Automation uses local sight.
 import { chooseJob } from './jobs.ts'
+import { dispatch, trainSpecialist } from './specialists.ts'
 import { guardStep, objective } from './strategy.ts'
 import { frontierDiplomacy } from './frontier-diplomacy.ts'
 import { kinds, roster, canAutomate, isUnit } from './roster.ts'
@@ -220,7 +221,10 @@ export function runBot(g:Game,me:number) {
       order(g,me,{type:'diplomacy',player,choice:'offer'})
   }
   if(g.modern) p.objective=objective(project(g,me),plan.cities)
-  for(const u of units) if(roster[u.kind].combat&&u.moves) guard(g,me,u,project(g,me))
+  for(const u of units) {
+    if(g.modern&&dispatch(g,u)) continue
+    if(roster[u.kind].combat&&u.moves) guard(g,me,u,project(g,me))
+  }
   // Use coastal navigation earlier if an expedition has run out of land.
   const isolated=level==='hard' && !p.techs.includes('sailing') && cities.length>0 &&
     units.some(u=>roster[u.kind].skill==='found' && u.target===null)
@@ -255,6 +259,7 @@ export function runBot(g:Game,me:number) {
         .sort((a,b)=>rating(b)-rating(a))[0]
     }
     if(choice) order(g,me,{type:'build',city:city.id,choice})
+    else if(g.modern) trainSpecialist(g,me,city)
   }
   if(level==='hard') invest(g,v,cities)
 }
