@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { term, tr, numberText, count } from './i18n.ts'
-import { eras, governments, nextTech, prerequisites, type Program, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { displayDate, duration } from './calendar.ts'
+import { term, tr, numberText } from './i18n.ts'
+import { eras, governments, nextTech, prerequisites, type Program, production, techs } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
 import { cost } from './rules.ts'
@@ -11,7 +12,7 @@ import './research.css'
 const ids=Object.keys(techs)
 const number=numberText
 const time=(turns:number)=>Number.isFinite(turns)
-  ? count(turns,'turn','turns','turno','turnos')+' · '+count(turns*YEARS_PER_TURN,'year','years','año','años')
+  ? duration(turns)
   : tr('Awaiting science','Sin ciencia')
 
 // Use the same prerequisite order, saved science and one-discovery-per-harvest
@@ -131,7 +132,7 @@ function details(view:View,id:string,steps:ReturnType<typeof forecast>) {
   ].map(([name,detail])=>'<p><b>'+term(name)+'</b> · '+term(detail)+'</p>').join('')
   const timing=last&&Number.isFinite(last.total)?
     `<strong>${time(last.total)}</strong>
-    <small>${tr('Estimated by ','Fecha estimada ')}${year(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
+    <small>${tr('Estimated by ','Fecha estimada ')}${displayDate(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
     : '<small>Establish a city to start earning science.</small>'
   return `<div class="rt-name">${glyph(id)}<div>
     <span class="kicker">${term(eras[t.era])}</span><h3>${term(t.name)}</h3></div></div>

@@ -107,3 +107,29 @@ for(const viewport of [{width:960,height:540},{width:390,height:844}]) {
     })
   })
 }
+
+test('the phone calendar can change and persist without issuing orders',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
+  await opening(page)
+  const date=page.locator('#date')
+  await expect(date.getByRole('heading',{name:'Turn 1'})).toBeInViewport()
+  await expect(date.getByText('First settlements')).toBeInViewport()
+  await expect(date.getByText('10,000 BC')).toBeInViewport()
+  const commands:string[]=[]
+  page.on('request',req=>{
+    if(req.url().endsWith('/api/rooms/command')) commands.push(req.method())
+  })
+  await activate(page,'Game menu')
+  await activate(page,'Show calendar years · On')
+  await expect(button(page,'Show calendar years · Off')).toBeFocused()
+  await activate(page,'Close')
+  await expect(date).not.toContainText(' BC')
+  await page.reload()
+  await expect(date).toContainText('Turn 1')
+  await expect(date).not.toContainText(' BC')
+  await activate(page,'Game menu')
+  await activate(page,'Show calendar years · Off')
+  await activate(page,'Close')
+  await expect(date).toContainText('10,000 BC')
+  expect(commands).toHaveLength(0)
+})

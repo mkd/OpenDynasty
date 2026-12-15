@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { displayDate, turnLabel } from './calendar.ts'
+import { prefs } from './preferences.ts'
 import { count, term, tr } from './i18n.ts'
 import { civicPanel,reformHint } from './charter-panel.ts'
 import { programPanel } from './program.ts'
@@ -56,10 +58,11 @@ export function localYield(y:Yield) {
 }
 export function dateCard(v:View) {
   const goal=researchTarget(v.self),p=v.self
-  return `<div class="between"><b style="color:${civs[p.civ].color}">${civs[p.civ].name}</b><small>Turn ${v.turn}</small></div>
-    <div class="between"><h2>${year(v.turn)}</h2><small>${eras[p.era]}</small></div>
+  const civ=civs[p.civ],era=term(eras[p.era])
+  return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${civ.name}">${civ.name}</small></div>
+    <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+year(v.turn)+'</small>':''}</div>
     <button class="plain research" data-tab="science"><span class="between">
-    <span>${icon('lore')} ${goal?techs[goal].name:idleResearch(p.techs)}</span>
+    <span>${icon('lore')} ${goal?term(techs[goal].name):idleResearch(p.techs)}</span>
     ${goal?'<small>'+p.science+' / '+cost(goal)+'</small>':''}</span>
     ${goal?bar(p.science,cost(goal)):''}</button>`
 }
@@ -142,7 +145,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const price=rushCost(c,target)
     const cap=p.techs.includes('biology')?20:12
     return heading(tr('City · ','Ciudad · ')+c.population+tr(' population',' habitantes'),escapeHtml(c.name))+
-      '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+year(c.founded)+'</small>'+
+      '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+displayDate(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${term(b?.name??'Research')}</b><small>${c.building==='governor'?term('Governor'):tr('Your order','Tu orden')}</small></div>
       ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+' gold to fund':' · Funded')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
       `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+district(v,c)

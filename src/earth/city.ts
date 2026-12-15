@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { displayDate, duration } from './calendar.ts'
 import './city.css'
 import { governorPanel, planner, queueHeading, selectedPlan, type Planner } from './cityplans.ts'
 import { mandates, queueLimit } from './plans.ts'
 import { tr, term, count } from './i18n.ts'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
-import { civs, idleResearch, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { civs, idleResearch, production, techs } from './content.ts'
 import { restoreInput } from './continuity.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { neighbors, terrain } from './geography.ts'
@@ -39,7 +40,6 @@ const display = (key:string)=>term(key==='research'?'Research':production[key].n
 const unlocked = (v:View)=>v.winner===null && !v.self.ready && !v.self.eliminated
 const disabled = (blocked:boolean)=>blocked?' disabled':''
 const turns = (n:number)=>count(n,'turn','turns','turno','turnos')
-const duration = (n:number)=>turns(n)+' · '+count(n*YEARS_PER_TURN,'year','years','año','años')
 const owned = (v:View)=>v.cities.filter(c=>c.owner===v.me)
 
 function cityPortrait(v:View,c:City) {
@@ -48,7 +48,7 @@ function cityPortrait(v:View,c:City) {
   const coastal=neighbors(c.tile).some(tile=>terrain[tile]==='coast')
   return `<div class="cs-portrait cs-${founder.style}${coastal?' cs-coast':''}">
       <div class="cs-skyline" aria-hidden="true" style="background-position:${cityIndex(founder.style)*25}% ${cityTier(c)*50}%"></div>
-      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${year(c.founded)}</span><strong>${founder.name}</strong></div>
+      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${displayDate(c.founded)}</span><strong>${founder.name}</strong></div>
     </div>
     <div class="cs-yields" aria-label="${tr('City income per turn','Ingresos por turno')}">
       ${resources.map(([key,glyph,label])=>`<div title="${term(label)} ${tr('per turn','por turno')}">
@@ -87,7 +87,7 @@ function population(v:View,c:City) {
   return `<div class="cs-panel cs-population">
     <div class="cs-line"><h3>${tr('Population ','Población ')}${c.population}</h3>
       <span class="cs-time">${capped?'At capacity':duration(n)}</span></div>
-    <small>${capped?problem:`${tr('Grows to','Crece a')} ${c.population+1} ${tr('in','en')} ${year(v.turn+n)}`}</small>
+    <small>${capped?problem:`${tr('Grows to','Crece a')} ${c.population+1} ${tr('in','en')} ${displayDate(v.turn+n)}`}</small>
     ${meter('food',c.food,growth(c))}
     <div class="cs-line cs-control">
       <button data-city-ui="festival"${disabled(!!problem||!unlocked(v))}>Festival · 40 ${icon('sun')}<span class="cs-unit"> faith</span></button>
@@ -99,7 +99,7 @@ function timeline(v:View,amount:number,total:number,rate:number,n:number,label:s
   const units=science?'science':'production'
   return `<div class="cs-timeline">
     <div class="cs-line"><span class="cs-time">${n?turns(n):'Paused'}</span>
-      <small>${term(label)}${n?' · '+year(v.turn+n):''}</small></div>
+      <small>${term(label)}${n?' · '+displayDate(v.turn+n):''}</small></div>
     <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?tr('Empire research','Investigación del imperio'):tr('Production progress','Progreso de producción')}"></progress>
     <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${term(units)}</span>
       <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+tr(' per turn',' por turno')}</span></div>

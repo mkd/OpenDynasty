@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { displayDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
-import { civs, year } from './content.ts'
+import { civs } from './content.ts'
 import { pace } from './clock.ts'
 import { icon } from './icons.ts'
 import { difficulties, MAX_PLAYERS, type Difficulty, type Room, type RoomSummary } from './types.ts'
@@ -17,7 +18,7 @@ export function describe(id:string,seed?:number,joining=false,frontier=false) {
   const c=civs[id]
   const location=seed?tr('Seed ','Semilla ')+seed:joining?tr('Host chooses the map','El anfitrión elige el mapa'):term(c.region)
   const label=joining&&!seed?'Multiplayer':mapName(seed,frontier)
-  byId('homeland').innerHTML=`<div class="kicker">${label} &nbsp; / &nbsp; ${year(1)}</div><h1>${c.name}</h1>
+  byId('homeland').innerHTML=`<div class="kicker">${label} &nbsp; / &nbsp; ${displayDate(1)}</div><h1>${c.name}</h1>
    <div class="origin">${location} <span>·</span> +1 ${term(c.gift)} ${tr('per city','por ciudad')}</div>`
 }
 
@@ -77,7 +78,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
   const roster=byId('roster')
   roster.className=mode==='resume'?'stack':'grid'
   if(mode==='resume') {
-    roster.innerHTML=rooms.map(room=>`<button class="choice" data-resume="${room.code}"><b>${room.status==='lobby'?term('Waiting room'):year(room.turn)} · ${room.code}</b>
+    roster.innerHTML=rooms.map(room=>`<button class="choice" data-resume="${room.code}"><b>${room.status==='lobby'?term('Waiting room'):displayDate(room.turn)} · ${room.code}</b>
       <small>${mapName(room.mapSeed,room.frontier)} · ${room.players.map(p=>civs[p.civ].name).join(', ')} · ${botLabel(room.bots,room.difficulty)} · ${room.clock?pace(room.clock)+' · ':''}${room.status==='active'?term('Turn')+' '+room.turn:room.status}</small></button>`).join('')||
       '<p>No saved worlds in this session. Sign in to resume on another device.</p>'
   } else {

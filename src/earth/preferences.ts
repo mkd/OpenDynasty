@@ -15,6 +15,7 @@ export const prefs={
   contrast:readPref('contrast')==='true',
   formation:formations.find(id=>id===choice)??'vanguard',
   wildlife:densities.find(id=>id===readPref('wildlife'))??'natural',
+  calendar:readPref('calendar')!=='false',
   grid:readPref('grid')!=='false',
   display:displays.find(id=>id===readPref('display'))??'cinematic',
   ambience:Math.min(1,Math.max(0,Number(readPref('ambience')??.62))),

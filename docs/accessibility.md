@@ -31,6 +31,14 @@ For a keyboard opening, found with **F**, close the city, then press **U** and s
 - Reduce motion disables panel transitions, the lobby globe transition and map travel effects. The system preference also applies.
 - **Event captions** work while muted. **Keep captions on screen** leaves the next caption visible until dismissed, replaced by another event or the world closes. Chronicle retains the underlying reports. A reload restores the saved reports without replaying presentation effects.
 
+## Calendar and campaign pace
+
+The command bar shows your turn and current era. **Game menu → Show calendar years** adds a secondary date by default. Switch it off for turn numbers alone in the header, city forecasts, research, timeline and save list. Existing save names remain unchanged. The preference is local to your browser.
+
+The alternate-history calendar starts at 10,000 BC and advances 100 years per turn. Turn 100 is 100 BC, turn 101 is 1 AD and turn 102 is 101 AD. There is no year zero. Changing this display leaves harvests, discovery costs and victory conditions intact.
+
+The scripted comparison in `tests/calendar.test.mts` founds one Finnish city against one Normal rival, then repeatedly ends the turn. On the second ruleset, both calendar modes took 163 end-turn orders on Earth and 155 in Living Frontiers with seed 17. Each pair finished with identical game state. These are counts of orders under one opening strategy. Human play time depends on choices, setup and opponents.
+
 ## Language support
 
 New reports carry stable keys, named parameters and English fallback text. Display translations are applied to authored terms only. User names and city names stay literal, and HTML views must escape them at the rendering boundary. Older text-only events and unknown keys show their original text. Server-side orders and saved game rules are language-independent.
@@ -39,4 +47,4 @@ The Spanish interface covers the primary opening, navigation, unit orders, citie
 
 ## Checks
 
-Run `node --test tests/hex-cursor.test.mts tests/language.test.mts tests/audio-milestones.test.mts` and `npm run test:browser -- tests/accessibility.spec.ts`. Browser scenarios use an enlarged 960 × 540 CSS viewport with a 2× raster, approximating the space available on a 1080p screen at 200% browser zoom, and a 390 × 844 phone viewport. The checks include a 31-character city name. Real screen reader pronunciation, OS zoom and touch comfort also need human verification.
+Run `node --test tests/calendar.test.mts tests/hex-cursor.test.mts tests/language.test.mts tests/audio-milestones.test.mts` and `npm run test:browser -- tests/accessibility.spec.ts`. Browser scenarios use an enlarged 960 × 540 CSS viewport with a 2× raster, approximating the space available on a 1080p screen at 200% browser zoom, and a 390 × 844 phone viewport. The checks include a 31-character city name. Real screen reader pronunciation, OS zoom and touch comfort also need human verification.

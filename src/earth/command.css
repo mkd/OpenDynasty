@@ -13,8 +13,8 @@ body:not(.playing) #date { display:none }
 .playing header nav button.plain { border:0; width:34px; font-size:20px }
 .playing #menu { color:var(--gold); padding:6px 9px }
 .playing #date { display:flex; gap:clamp(12px,1.5vw,25px); min-width:0; align-items:center; padding:0 }
-#date>.between { min-width:0; display:grid; gap:1px; align-content:center; font-size:14px }
-#date>.between:first-child { padding-left:16px; border-left:var(--line) }
+#date>.between { min-width:0; display:grid; grid-template-columns:minmax(0,1fr); gap:1px; align-content:center; font-size:14px }
+#date>.between:first-child { flex-shrink:0; max-width:110px; padding-left:16px; border-left:var(--line) }
 #date>.between>* { text-overflow:ellipsis; overflow:hidden }
 #date h2 { font-size:17px; letter-spacing:0 }
 #date small { font-size:12px }
@@ -38,8 +38,7 @@ body:not(.playing) #date { display:none }
   .playing #date { gap:12px }
 }
 @media (max-width:960px) {
-  .playing #date>.between:nth-child(2) small { display:none }
-  .playing #date>.between:first-child b { max-width:90px }
+  .playing #date>.between:first-child { max-width:90px }
   .playing .res { gap:3px }
   .playing .res .icon { width:17px }
 }
@@ -48,18 +47,16 @@ body:not(.playing) #date { display:none }
   .playing header nav { gap:2px }
   .playing .brand svg { height:30px }
   .playing #date { justify-content:space-between; gap:5px }
-  .playing #date>.between:first-child { flex:1 }
-  .playing #date>.between:first-child b { max-width:100% }
-  .playing #date>.between:nth-child(2) { flex:none }
-  .playing #date>.between:nth-child(2) small { display:block }
+  .playing #date>.between:first-child { max-width:min(42%,110px) }
+  .playing #date>.between:nth-child(2) { text-align:right }
   .playing #resources { grid-row:2; grid-column:1/-1; margin:0; gap:5px; justify-content:space-between; border-top:var(--line) }
   .playing .res small { display:none }
   .playing .res { font-size:13px; min-height:34px; padding:2px; gap:4px }
   .playing #save { display:none }
 }
 @media (max-width:520px) {
-  .playing #date>.between:nth-child(2) small { display:none }
   .playing #date h2 { font-size:16px }
+  .playing #date b { font-size:13px }
   .playing .res em { font-size:12px }
 }
 @media (max-width:369px) {
@@ -139,7 +136,6 @@ body:not(.playing) #date { display:none }
 @media (max-height:520px) and (orientation:landscape) {
   .playing header { display:flex; height:43px; gap:7px }
   .playing #resources { margin-left:auto; border:0 }
-  .playing #date>.between:nth-child(2) small { display:none }
   #game { --tray:min(320px,47vw); --gutter:6px }
   #tabs button { min-height:38px; font-size:12px }
   #inspector-bar { padding-inline:3px }

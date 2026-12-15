@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { turnDate } from './calendar.ts'
 import './empire.css'
 import { fields, forces, places, search, settlements, type Filter, type Sort } from './directory.ts'
 import { newsText, tr, term } from './i18n.ts'
@@ -6,7 +7,7 @@ import { tilePosition } from './geography.ts'
 import { WIDTH } from './grid.ts'
 import { escapeHtml as esc } from './names.ts'
 import { plans, planPreview } from './plans.ts'
-import { production, year } from './content.ts'
+import { production } from './content.ts'
 import { icon } from './icons.ts'
 import type { Command, View } from './types.ts'
 import type { Memory } from './history.ts'
@@ -107,9 +108,9 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
       n=rows.length
       html=rows.map(r=>pin(r.tile,'<span><b>'+esc(r.name)+'</b> · '+esc(r.owner)+'</span><small>'+tilePosition(r.tile)+'</small>')).join('')
     }else{
-      const events=(v.self.history??v.self.news).filter(e=>search(newsText(e)+' '+e.turn+' '+year(e.turn),q))
+      const events=(v.self.history??v.self.news).filter(e=>search(newsText(e)+' '+turnDate(e.turn),q))
       n=events.length
-      html=events.map((e:Memory)=>'<article>'+miniature(e)+'<div><small>'+term('Turn')+' '+e.turn+' · '+year(e.turn)+
+      html=events.map((e:Memory)=>'<article>'+miniature(e)+'<div><small>'+turnDate(e.turn)+
         (e.ground?' · '+esc(term(e.ground)):'')+(e.landmark==='harbor'?tr(' · Harbor',' · Puerto'):e.landmark==='inland'?tr(' · Inland',' · Interior'):'')+
         '</small><div>'+esc(newsText(e))+'</div></div></article>').join('')
     }

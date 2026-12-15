@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { displayDate, turnDate } from './calendar.ts'
 import { openEmpire, closeEmpire, refreshEmpire } from './empire.ts'
 import { term, tr, count, newsText } from './i18n.ts'
 import {version} from '../../package.json'
@@ -23,7 +24,7 @@ import './captions.css'
 import { captionControls, captionsEnabled, clearCaption, refreshCaption, showCaption, toggleCaptions } from './captions.ts'
 import { isMilestone, milestoneBatch } from './milestones.ts'
 import { listeningControls, playingLabel, updateListener } from './sound-panel.ts'
-import { civs, techs, year } from './content.ts'
+import { civs, techs } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { frontierSites } from './frontier.ts'
 import { dismissTip, resetTips } from './frontier-guide.ts'
@@ -207,7 +208,7 @@ function saveGame() {
   const view=room!.view!
   modal('Save game',`<p>Every order is saved automatically. Keep a named copy of this turn to return to it later.</p>
     <form class="stack" id="checkpoint">
-    <label>Save name<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${year(view.turn)}"></label>
+    <label>Save name<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${displayDate(view.turn)}"></label>
     <button class="gold" type="submit">Save this turn</button></form>
     ${guestNote(true)}
     <button data-do="saves">Load a save</button>`)
@@ -216,7 +217,7 @@ async function saves() {
   if(!api.user) return account()
   const entries=await api.saves()
   modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
-    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
+    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · ${turnDate(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
     <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
     ${guestNote(true)}`)
 }
@@ -277,7 +278,7 @@ function manageCity(id:number) {
 }
 function help() {
   modal('A race to Mars',`
-    <h3>10,000 BC</h3><p>Earth uses historical homelands. New World generates continents with balanced river starts. Shuffle the map to see another layout. The host chooses the map for everyone. Each civilization starts with 100 gold. Choose up to 15 rivals. Easy rivals favor peace, Normal rivals balance growth and diplomacy, and Hard rivals invest early in expansion and science. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three hexes away.</p>
+    <h3>${turnDate(1)}</h3><p>Earth uses historical homelands. New World generates continents with balanced river starts. Shuffle the map to see another layout. The host chooses the map for everyone. Each civilization starts with 100 gold. Choose up to 15 rivals. Easy rivals favor peace, Normal rivals balance growth and diplomacy, and Hard rivals invest early in expansion and science. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three hexes away.</p>
     <h3>Move across the world</h3><p>Select a unit and one of its six neighboring hexes highlighted for movement. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
     <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
     <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
@@ -318,6 +319,8 @@ function menu() {
     ${room?.view?`<button data-do="log">${tr('Chronicle','Crónica')}</button>
     <button data-do="motion" aria-pressed="${prefs.reduceMotion}">${tr('Reduce map motion','Reducir movimiento')} · ${prefs.reduceMotion?tr('On','Sí'):tr('Off','No')}</button>
     <button data-do="contrast" aria-pressed="${prefs.contrast}">${tr('High-contrast crests','Emblemas de alto contraste')} · ${prefs.contrast?tr('On','Sí'):tr('Off','No')}</button>
+    <button data-do="calendar" aria-pressed="${prefs.calendar}">${tr('Show calendar years','Mostrar años del calendario')} · ${prefs.calendar?tr('On','Sí'):tr('Off','No')}</button>
+    <small>${tr('Each turn spans 100 years of alternate history. Hiding dates keeps the same pace.','Cada turno representa 100 años de historia alternativa. Ocultar las fechas conserva el ritmo de juego.')}</small>
     <button data-do="keys">${tr('Map keys','Teclas del mapa')} · M</button>
     <button data-do="inspect">${tr('Unit formations · 3D view','Formaciones · Vista 3D')}</button><button data-do="grid">${prefs.grid?tr('Hide hex grid','Ocultar cuadrícula'):tr('Show hex grid','Mostrar cuadrícula')}</button>`:''}
     ${guestNote()}
@@ -493,7 +496,7 @@ function refreshRoster(v:View) {
 function outcome() {
   const v=room!.view!
   if(v.winner===null) return
-  modal(v.winner===v.me?'Victory':'The campaign ends',`<h3>${civs[v.players[v.winner].civ].name} · ${year(v.turn)}</h3>
+  modal(v.winner===v.me?'Victory':'The campaign ends',`<h3>${civs[v.players[v.winner].civ].name} · ${turnDate(v.turn)}</h3>
     <p>${v.reason}</p>${v.players.map(x=>`<div class="between line"><b>${civs[x.civ].name}</b><span>${x.eliminated?'Fallen':x.progress+'% toward Mars'}</span></div>`).join('')}
     <button data-do="back" class="gold">Return to worlds</button><button data-do="close">Inspect Earth</button>`)
 }
@@ -694,12 +697,12 @@ async function control(key:string) {
     case 'save':return saveGame()
     case 'saves':return saves()
     case 'display':return displayMenu()
-    case 'motion':case 'contrast': {
-      const flag=key==='motion'?'reduceMotion':'contrast'
+    case 'motion':case 'contrast':case 'calendar': {
+      const flag=key==='motion'?'reduceMotion':key
       prefs[flag]=!prefs[flag]
       writePref(flag,String(prefs[flag]))
-      applyDisplay()
-      map?.refresh()
+      if(flag==='calendar'&&v) renderGame(false)
+      else {applyDisplay();map?.refresh()}
       menu()
       el('content').querySelector<HTMLButtonElement>('[data-do="'+key+'"]')?.focus()
       return
@@ -773,7 +776,7 @@ async function control(key:string) {
       return openEmpire(v,(tile,id)=>{tray.reveal();select(tile,id??null,true);renderGame()},
         cmd=>void run(()=>send(cmd)),key==='timeline')
     case 'log':return modal(tr('Chronicle','Crónica'),'<button data-do="timeline">'+tr('Campaign timeline','Cronología de la campaña')+'</button>'+v!.self.news.slice().reverse().map(e=>
-      `<div class="line"><small>${year(e.turn)} · ${term('Turn')} ${e.turn}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(newsText(e))}</p>
+      `<div class="line"><small>${turnDate(e.turn)}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(newsText(e))}</p>
       ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">'+tr('Locate','Localizar')+'</button>'}</div>`).join(''))
   }
 }

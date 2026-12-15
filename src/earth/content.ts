@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { numberText, tr } from './i18n.ts'
+import { count, numberText, tr } from './i18n.ts'
 import { roster } from './roster.ts'
 // Historical names are an alternate-history premise. Origins refer to modern Earth.
 export type Style = 'stone'|'timber'|'tile'|'adobe'|'step'
@@ -132,8 +132,8 @@ export function nextTech(goal:string,known:string[],program?:Program):string {
 // The selected research path may end before all optional discoveries are known.
 export function idleResearch(known:string[]) {
   const left=Object.keys(techs).length-known.length
-  if(!left) return 'All discoveries complete'
-  return 'Goal complete · '+left+(left===1?' discovery':' discoveries')+' left'
+  if(!left) return tr('All discoveries complete','Se han realizado todos los descubrimientos')
+  return tr('Goal complete · ','Objetivo cumplido · ')+count(left,'discovery left','discoveries left','descubrimiento pendiente','descubrimientos pendientes')
 }
 export const YEARS_PER_TURN=100
 export function year(turn:number) {
