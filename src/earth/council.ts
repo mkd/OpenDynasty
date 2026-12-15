@@ -160,7 +160,8 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
         u.stance==='recover'?'Wakes at full health.':u.asleep?'Resting until recalled.':
-        u.seeking?'Looking for neighbors near the River Fair.':u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
+        u.seeking?'Looking for neighbors near the River Fair.':
+        u.job?'Reserved '+u.job.choice+' at '+tilePosition(u.job.tile)+'.':u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
       return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
     }
     let main=''

@@ -300,6 +300,7 @@ export function order(g:Game,me:number,c:Command) {
     case 'mission':case 'sentry':case 'fortify':case 'recover':case 'wait':
     case 'seek': case 'move': case 'goto': case 'auto': case 'wake': case 'sleep': case 'improve': {
       const u=unitOf(g,me,c.unit)
+      delete u.job
       delete u.trained
       delete u.seeking
       u.auto=false;u.target=null;u.asleep=false

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Strategic decisions read the same view as a human. Automation uses local sight.
+import { chooseJob } from './jobs.ts'
 import { frontierDiplomacy } from './frontier-diplomacy.ts'
 import { kinds, roster, canAutomate, isUnit } from './roster.ts'
 import { civs, projects, religions } from './content.ts'
 import { distance, neighbors, land, riverTiles as streams, terrain } from './geography.ts'
 import { improve, march, order, stepToward } from './orders.ts'
-import { availableMoves, buildError, currentBuild, growth, improveError, passable, productionPrice, radius, rushCost, siteError } from './rules.ts'
-import { exploredTiles, project, totals } from './state.ts'
+import { availableMoves, buildError, currentBuild, growth, improveError, moveCost, passable, productionPrice, radius, rushCost, siteError } from './rules.ts'
+import { exploredTiles, news, project, totals } from './state.ts'
 import { resourceAt, resources } from './resources.ts'
 import type { City, Game, Improvement, Unit, View } from './types.ts'
 
@@ -92,7 +93,25 @@ function exploreStep(g:Game,u:Unit,tile:number) {
   if(seeking) u.seeking=true
   u.auto=true
 }
+function workDistrict(g:Game,u:Unit) {
+  const me=u.owner,p=g.players[me]
+  if(!p.techs.some(k=>k==='farming'||k==='stone'||k==='wheel')) return
+  const job=chooseJob(project(g,me),u)
+  delete u.job
+  if(!job) {
+    u.auto=false
+    if(!p.bot) news(g,me,'No reachable improvement. Move this worker closer to a city or choose another order.',u.tile,'blocked',u.id)
+    return
+  }
+  if(job.tile===u.tile) return improve(g,u,job.choice)
+  if(moveCost(u.tile,job.first,g.improvements)<=u.moves) {
+    order(g,me,{type:'move',unit:u.id,tile:job.first})
+    u.auto=true
+  }
+  u.job={tile:job.tile,choice:job.choice}
+}
 function work(g:Game,u:Unit) {
+  if(g.modern) return workDistrict(g,u)
   const me=u.owner,p=g.players[me]
   const choices:Improvement[]=g.turn%5===0?['road','mine','farm']:g.turn%2?['mine','farm','road']:['farm','mine','road']
   const nearby=g.cities.filter(c=>c.owner===me).flatMap(c=>radius(c.tile,2)).filter(t=>land(t)&&!g.improvements[t])

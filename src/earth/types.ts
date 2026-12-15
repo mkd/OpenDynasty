@@ -12,6 +12,7 @@ export function validDifficulty(value:unknown):value is Difficulty {
 }
 export type Improvement = 'farm' | 'mine' | 'road'
 export type Unit = {
+  job?:{tile:number,choice:Improvement},
   id:number, owner:number, kind:Kind, tile:number, moves:number, hp:number,
   auto:boolean, target:number|null, asleep:boolean, trained?:number, seeking?:true, trail?:number[],
   stance?:'fortifying'|'fortified'|'sentry'|'recover',
