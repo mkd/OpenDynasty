@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { displayDate, duration } from './calendar.ts'
 import { term, tr, numberText } from './i18n.ts'
-import { eras, governments, nextTech, prerequisites, type Program, production, techs } from './content.ts'
+import { ageLabel, techAge } from './ages.ts'
+import { ageGroups, studyPlan, immediateEffects } from './study-plan.ts'
+import { infrastructureHint } from './infrastructure.ts'
+import { mediaPath } from './media.ts'
+import { governments, prerequisites, type Program, production, techs } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
 import { cost } from './rules.ts'
@@ -11,26 +15,9 @@ import './research.css'
 
 const ids=Object.keys(techs)
 const number=numberText
-const time=(turns:number)=>Number.isFinite(turns)
-  ? duration(turns)
+const time=(turns:number,start:number)=>Number.isFinite(turns)
+  ? duration(turns,start)
   : tr('Awaiting science','Sin ciencia')
-
-// Use the same prerequisite order, saved science and one-discovery-per-harvest
-// limit as the engine. Future population, buildings and policies are unknown.
-function forecast(view:View,goal:string) {
-  const known=[...view.self.techs], rate=view.income.science
-  const steps:{id:string,turns:number,total:number}[]=[]
-  let bank=view.self.science,total=0
-  for(let id=nextTech(goal,known,view.self.program);id;id=nextTech(goal,known,view.self.program)) {
-    const remaining=cost(id)-bank
-    const turns=remaining<=0?1:rate?Math.ceil(remaining/rate):Infinity
-    bank=Number.isFinite(turns)?bank+turns*rate-cost(id):0
-    total+=turns
-    steps.push({id,turns,total})
-    known.push(id)
-  }
-  return steps
-}
 
 // One original line drawing per discovery, matching the game's 24-unit glyphs.
 const symbols:Record<string,string>={
@@ -68,12 +55,12 @@ function glyph(id:string) {
 const columns=[
   ['', 'lore','pottery'],['farming','','wheel','stone'],
   ['','writing','sailing','metal'],['law','geometry'],
-  ['republic','academy','navigation','engineering'],['','printing'],
+  ['republic','academy','','engineering'],['','printing','navigation'],
   ['parliament','medicine','steam'],['','electricity','','transport'],
-  ['biology','','physics'],['','computers','','flight'],
+  ['','','physics'],['biology','computers','','flight'],
   ['ecology','','robotics'],['','','fusion'],['','mars']
 ]
-const width=198,height=91,columnStep=262,rowStep=140
+const width=216,height=96,columnStep=288,rowStep=146
 const canvasWidth=columns.length*columnStep,canvasHeight=4*rowStep+46
 const positions:Record<string,{x:number,y:number}>={}
 columns.forEach((column,i)=>column.forEach((id,j)=>{
@@ -81,7 +68,7 @@ columns.forEach((column,i)=>column.forEach((id,j)=>{
 }))
 const lanes:Record<string,number>={
   farming:-.5,pottery:1.5,stone:2.42,wheel:2.5,academy:1.5,
-  parliament:-.55,navigation:2.5,engineering:3.5,printing:1.41,physics:2.5,medicine:.5,flight:2.43
+  sailing:2.57,geometry:1.55,parliament:-.55,navigation:2.5,engineering:3.5,printing:1.41,physics:2.5,medicine:.5,flight:2.43
 }
 const successors=(id:string,program?:Program)=>ids.filter(key=>prerequisites(key,program).includes(id))
 
@@ -103,9 +90,9 @@ function path(from:string,to:string,program?:Program) {
 }
 
 function chart(program?:Program) {
-  const bands=eras.map((name,i)=>{
-    const columnsInEra=columns.filter(column=>column.some(id=>id&&techs[id].era===i))
-    return '<div style="width:'+columnsInEra.length*columnStep+'px"><span>'+term(name)+'</span></div>'
+  const bands=ageGroups.map((_,i)=>{
+    const columnsInEra=columns.filter(column=>column.some(id=>id&&techAge(id)===i))
+    return '<div style="width:'+columnsInEra.length*columnStep+'px"><span>'+ageLabel(i)+'</span></div>'
   }).join('')
   const links=ids.flatMap(to=>prerequisites(to,program).map(from=>
     '<g data-from="'+from+'" data-to="'+to+'">'+path(from,to,program)+'</g>')).join('')
@@ -118,34 +105,56 @@ function chart(program?:Program) {
     <svg aria-hidden="true" width="${canvasWidth}" height="${canvasHeight}">${links}</svg>${nodes}`
 }
 
-function details(view:View,id:string,steps:ReturnType<typeof forecast>) {
+function effects(view:View,steps:ReturnType<typeof studyPlan>) {
+  if(!steps.length)return ''
+  const {change,moves,science,progress}=immediateEffects(view,steps)
+  const icons={food:'grain',gold:'coin',faith:'sun',science:'lore',production:'wood'} as const
+  const amounts=(Object.keys(change) as (keyof typeof icons)[]).filter(key=>change[key]).map(key=>
+    '<span data-down="'+(change[key]<0)+'">'+icon(icons[key])+' '+(change[key]>0?'+':'')+
+    number(change[key])+' '+term(key)+'</span>').join('')
+  return `<section class="rt-impact">
+    <h4>${tr('If learned today','Si lo aprendieras hoy')}</h4>
+    <div class="rt-impact-values">
+      ${progress!==view.self.progress?'<span>'+glyph('mars')+' '+view.self.progress+'% → '+progress+tr('% toward Mars','% hacia Marte')+'</span>':''}
+      ${moves?'<span>'+icon('route')+' +'+moves+tr(' movement',' movimiento')+'</span>':''}${amounts}
+    </div>
+    <small>${tr('Science still needed','Ciencia pendiente')} · ${number(science)}</small>
+    ${amounts?'<small>'+tr('Per turn across current cities, including prerequisites and any change in governor orders. Excludes trade and alliances.',
+      'Por turno en tus ciudades actuales, con requisitos y cambios de órdenes del gobernador. Se excluyen comercio y alianzas.')+'</small>':''}
+  </section>`
+}
+
+function details(view:View,id:string,steps:ReturnType<typeof studyPlan>) {
   const t=techs[id],last=steps.at(-1),known=view.self.techs
   const link=(key:string,extra='')=>`<button data-jump="${key}">
     ${known.includes(key)?icon('check'):glyph(key)}<span>${term(techs[key].name)}</span>${extra}</button>`
   const group=(title:string,keys:string[])=>keys.length?
     '<h4>'+term(title)+'</h4>'+keys.map(k=>link(k)).join(''):''
   const unlocks=[
-    ...Object.values(production).filter(p=>p.requires===id).map(p=>[p.name,p.detail]),
-    ...Object.values(governments).filter(g=>g.requires===id).map(g=>[g.name,g.effect]),
+    ...Object.values(production).filter(p=>p.requires===id)
+      .map(p=>[term(p.name),term(p.detail),p.category==='unit'?'guard':p.category==='project'?'globe':'city'] as const),
+    ...Object.values(governments).filter(g=>g.requires===id).map(g=>[term(g.name),term(g.effect),'crown'] as const),
     ...(Object.keys(resources) as ResourceId[]).filter(key=>resources[key].requires===id)
-      .map(key=>[resources[key].name+' in city districts',resourceEffect(key)])
-  ].map(([name,detail])=>'<p><b>'+term(name)+'</b> · '+term(detail)+'</p>').join('')
+      .map(key=>[term(resources[key].name)+tr(' in city districts',' en distritos urbanos'),resourceEffect(key),'layers'] as const)
+  ].map(([name,detail,type])=>'<p class="rt-unlock">'+icon(type)+'<span><b>'+name+'</b> · '+detail+'</span></p>').join('')
   const timing=last&&Number.isFinite(last.total)?
-    `<strong>${time(last.total)}</strong>
+    `<strong>${time(last.total,view.turn)}</strong>
     <small>${tr('Estimated by ','Fecha estimada ')}${displayDate(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
-    : '<small>Establish a city to start earning science.</small>'
-  return `<div class="rt-name">${glyph(id)}<div>
-    <span class="kicker">${term(eras[t.era])}</span><h3>${term(t.name)}</h3></div></div>
+    : '<small>'+tr('Establish a city to start earning science.','Funda una ciudad para ganar ciencia.')+'</small>'
+  return `<div class="rt-name" style="--art:url('${mediaPath('panoramas/age-'+techAge(id)+'.webp')}')">${glyph(id)}<div>
+    <span class="kicker">${ageLabel(techAge(id))}</span><h3>${term(t.name)}</h3></div></div>
     <div class="rt-estimate">
-      <small>${number(cost(id))} science${last?(steps.length>1?' · '+steps.length+' steps in total':''):' · Discovered'}</small>
+      <small>${number(cost(id))}${tr(' science',' de ciencia')}${last?(steps.length>1?' · '+steps.length+tr(' steps in total',' pasos en total'):''):' · '+term('Discovered')}</small>
       ${last?timing:''}
     </div>
-    ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>Change the prerequisites in Society → Flight program.</p>':''}
-    <h4>${tr('Unlocks','Desbloquea')}</h4><p>${term(t.effect)}</p>${unlocks}
+    <p class="rt-effect">${term(t.effect)}${infrastructureHint(view.self,id)}</p>
+    ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>'+tr('Change the prerequisites in Society → Flight program.','Cambia los requisitos en Sociedad → Programa espacial.')+'</p>':''}
+    ${effects(view,steps)}
+    ${unlocks?'<h4>'+tr('Unlocks','Desbloquea')+'</h4>'+unlocks:''}
     ${group('Requires',prerequisites(id,view.self.program))}${group('Leads to',successors(id,view.self.program))}
     ${steps.length>1?`<h4>${tr('Research order','Orden de investigación')}</h4>
-    <small>Scholars learn each step automatically. Times assume today's science output.</small>
-    <ol>${steps.map(s=>'<li>'+link(s.id,'<small>'+time(s.turns)+'</small>')+'</li>').join('')}</ol>`:''}`
+    <small>${tr('Scholars follow the steps automatically at the current science rate.','Los investigadores siguen los pasos automáticamente al ritmo científico actual.')}</small>
+    <ol>${steps.map(s=>'<li>'+link(s.id,'<small>'+time(s.turns,view.turn+s.total-s.turns)+'</small>')+'</li>').join('')}</ol>`:''}`
 }
 
 let current:{dialog:HTMLDialogElement,refresh:(view:View)=>void}|undefined
@@ -159,7 +168,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
   const dialog=document.createElement('dialog')
   dialog.className='research-tree'
   dialog.setAttribute('aria-labelledby','rt-title')
-  const options=eras.map((era,i)=>'<optgroup label="'+term(era)+'">'+ids.filter(id=>techs[id].era===i)
+  const options=ageGroups.map((group,i)=>'<optgroup label="'+ageLabel(i)+'">'+group
     .map(id=>'<option value="'+id+'">'+term(techs[id].name)+'</option>').join('')+'</optgroup>').join('')
   dialog.innerHTML=`
     <div class="rt-header">
@@ -168,9 +177,13 @@ export function openResearch(view:View,choose:(id:string)=>void) {
       <button class="plain" data-cmd="close" aria-label="${tr('Close research tree','Cerrar árbol de investigación')}" autofocus>×</button>
     </div>
     <div class="rt-main">
+      <nav class="rt-ages" aria-label="${tr('Browse by age','Ver por edad')}">
+        ${ageGroups.map((group,i)=>`<button data-age="${i}"><span>${ageLabel(i)}</span>
+          <small></small><i aria-hidden="true"></i></button>`).join('')}
+      </nav>
       <div class="rt-tools">
         <select aria-label="${tr('Jump to discovery','Ir al descubrimiento')}">${options}</select>
-        <span class="rt-hint">${tr('Drag to explore','Arrastra para explorar')}</span>
+        <button data-cmd="focus" aria-pressed="false" aria-label="${tr('Trace path','Ver ruta')}" title="${tr('Highlight the steps to your selection','Resaltar los pasos hasta tu selección')}">${icon('route')} <span>${tr('Trace path','Ver ruta')}</span></button>
         <button data-cmd="out" aria-label="${tr('Zoom out','Alejar')}">−</button>
         <button data-cmd="reset" title="${tr('Reset zoom','Restablecer zoom')}" aria-label="${tr('Reset zoom','Restablecer zoom')}"></button>
         <button data-cmd="in" aria-label="${tr('Zoom in','Acercar')}">+</button>
@@ -180,6 +193,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
         <div class="rt-bounds"><div class="rt-chart" style="width:${canvasWidth}px;height:${canvasHeight}px">${chart(view.self.program)}</div></div>
       </div>
     </div>
+    <div class="rt-flyout" hidden aria-hidden="true"></div>
     <div class="rt-aside">
       <div class="rt-detail" tabindex="0"></div>
       <div class="rt-action">
@@ -192,39 +206,49 @@ export function openResearch(view:View,choose:(id:string)=>void) {
   const select=dialog.querySelector('select')!,action=dialog.querySelector<HTMLButtonElement>('[data-cmd="choose"]')!
   const nodes=Array.from(dialog.querySelectorAll<HTMLButtonElement>('.rt-node'))
   const links=Array.from(dialog.querySelectorAll<SVGGElement>('g[data-from]'))
+  const ages=Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-age]'))
+  const flyout=get('.rt-flyout')
   let selected=researchTarget(view.self)||ids.find(id=>!view.self.techs.includes(id))||'mars'
   let scale=1,fit=false
 
   function update(v:View) {
     view=v
     const p=v.self,now=researchTarget(p),known=p.techs
-    const steps=forecast(v,selected),path=new Set(steps.map(s=>s.id))
+    const steps=studyPlan(v,selected),path=new Set(steps.map(s=>s.id))
     get('.rt-header small').textContent=known.length+' / '+ids.length+tr(' discovered · +',' descubiertos · +')+number(v.income.science)+tr(' science',' de ciencia')
     get('.rt-current').innerHTML=now?`${glyph(now)}<span>
       <small>${tr('Researching · ','Investigando · ')}${number(p.science)} / ${number(cost(now))}</small>${term(techs[now].name)}
       <progress value="${p.science}" max="${cost(now)}" aria-label="${tr('Research progress','Progreso de investigación')}"></progress>
-    </span>`:known.length===ids.length?'All discovered':'Choose a goal'
+    </span>`:known.length===ids.length?tr('All discovered','Todo descubierto'):tr('Choose a goal','Elige un objetivo')
     const goal=get('[data-cmd="goal"]')
     goal.hidden=selected===p.goal||known.includes(p.goal)
     goal.innerHTML=term('Goal')+' · '+term(techs[p.goal].name)+icon('next')
+    ages.forEach((button,index)=>{
+      const group=ageGroups[index]
+      const done=group.filter(k=>known.includes(k)).length
+      button.setAttribute('aria-pressed',String(techAge(selected)===index))
+      button.querySelector('small')!.textContent=done+' / '+group.length
+      button.style.setProperty('--ratio',100*done/group.length+'%')
+    })
     for(const node of nodes) {
       const id=node.dataset.tech!,t=techs[id]
-      const plan=forecast(v,id)
+      const plan=studyPlan(v,id)
       const status=!plan.length?'Discovered':id===now?'Researching':id===p.goal?'Goal':plan.length===1?'Available':''
-      const estimate=plan.length?time(plan.at(-1)!.total):'Discovered'
+      const estimate=plan.length?time(plan.at(-1)!.total,v.turn):'Discovered'
       const label=term(t.name)+' · '+number(cost(id))+tr(' science · ',' de ciencia · ')+term(estimate)
-      node.setAttribute('aria-label',label+(status&&status!==estimate?' · '+status:''))
-      node.title=label+'\n'+term(t.effect)
+      node.setAttribute('aria-label',label+(status&&status!==estimate?' · '+term(status):''))
+      node.setAttribute('aria-description',term(t.effect)+infrastructureHint(v.self,id))
       node.setAttribute('aria-pressed',String(id===selected))
       node.tabIndex=id===selected?0:-1
       node.dataset.status=status
+      node.dataset.badge=term(status)
       node.classList.toggle('rt-route',path.has(id))
       node.querySelector('small')!.innerHTML=(status==='Discovered'?icon('check'):'')+term(estimate)
     }
     for(const edge of links) {
       const from=edge.dataset.from!,to=edge.dataset.to!
       edge.classList.toggle('rt-known',known.includes(from))
-      edge.classList.toggle('rt-route',path.has(to)||to===selected)
+      edge.classList.toggle('rt-route',(path.has(to)||to===selected)&&(path.has(from)||known.includes(from)))
     }
     select.value=selected
     const top=detail.scrollTop
@@ -238,7 +262,12 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     action.textContent=term(reason||'Set research goal')
   }
 
+  function showAge(){
+    const tab=ages[techAge(selected)]
+    tab.parentElement!.scrollLeft=tab.offsetLeft+(tab.offsetWidth-tab.parentElement!.clientWidth)/2
+  }
   function center() {
+    showAge()
     const {x,y}=positions[selected]
     scroll.scrollLeft=(x+width/2)*scale-scroll.clientWidth/2
     scroll.scrollTop=(y+height/2)*scale-scroll.clientHeight/2
@@ -254,7 +283,9 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     center()
   }
   function preview(id:string,jump:boolean,focusNode=false) {
+    flyout.hidden=true
     selected=id
+    showAge()
     detail.scrollTop=0
     update(view)
     if(scale<.65) zoom(.9)
@@ -285,9 +316,16 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     e.stopPropagation()
     const button=(e.target as Element).closest('button')
     if(!button) return
-    const {cmd,tech,jump}=button.dataset
+    const {cmd,tech,jump,age}=button.dataset
+    if(age!==undefined){
+      const group=ageGroups[+age]
+      return preview(group.find(k=>!view.self.techs.includes(k))??group[0],true)
+    }
     if(tech||jump) return preview((tech||jump)!,!!jump,!!jump)
     switch(cmd) {
+      case 'focus':
+        button.setAttribute('aria-pressed',String(canvas.classList.toggle('rt-focus')))
+        return
       case 'current':return preview(researchTarget(view.self)||ids.find(id=>!view.self.techs.includes(id))||'mars',true)
       case 'goal':return preview(view.self.goal,true,true)
       case 'out':return zoom(scale-.15)
@@ -302,6 +340,25 @@ export function openResearch(view:View,choose:(id:string)=>void) {
       case 'close':dialog.close()
     }
   }
+  // A hover preview never selects a goal or hides the focused technology.
+  // The same description is available on tap in the detail pane and by
+  // keyboard through the node's accessible description.
+  canvas.onpointerover=e=>{
+    if(e.pointerType!=='mouse')return
+    const node=(e.target as Element).closest<HTMLElement>('[data-tech]')
+    if(!node)return
+    const id=node.dataset.tech!,name=term(techs[id].name)
+    flyout.innerHTML='<b>'+name+'</b><p>'+term(techs[id].effect)+infrastructureHint(view.self,id)+'</p>'
+    flyout.hidden=false
+    const box=node.getBoundingClientRect(),base=dialog.getBoundingClientRect()
+    const above=box.top-base.top-flyout.offsetHeight-9
+    flyout.style.left=Math.max(8,Math.min(box.left-base.left,dialog.clientWidth-flyout.offsetWidth-8))+'px'
+    const below=box.bottom-base.top+9
+    if(above<0&&below+flyout.offsetHeight>dialog.clientHeight) flyout.hidden=true
+    else flyout.style.top=(above>0?above:below)+'px'
+  }
+  canvas.onpointerout=()=>{flyout.hidden=true}
+  scroll.onscroll=()=>{flyout.hidden=true}
   // Native two-axis touch scrolling, plus mouse drag on the chart background.
   scroll.onpointerdown=e=>{
     if(e.pointerType!=='mouse'||e.button!==0||(e.target as Element).closest('button')) return
