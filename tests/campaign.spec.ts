@@ -43,7 +43,7 @@ async function foundCity(page: Page, city: string, trainWarrior = false) {
     await expect(production).toBeInViewport({ ratio: 0.95 })
     await expect(production).toContainText('0 / 16 production')
     await expect(production.getByRole('progressbar', { name: 'Production progress' })).toHaveAttribute('max', '16')
-    await expect(production.getByRole('button', { name: /Fund now · 48 gold/ })).toBeEnabled()
+    await expect(production.getByRole('button', { name: /Buy · 48 gold/ })).toBeEnabled()
     await expect(production).toContainText('100 gold available')
     await expect(stone).toBeVisible()
   }
@@ -379,7 +379,7 @@ test('city production, funding and field orders stay consistent across turns', a
   await expect(production).toContainText('12 / 16 production')
   await expect(production).toContainText('2 turns')
   await expect(city).toContainText('Population 2')
-  await button(page,/^Fund now · 12 gold/).click()
+  await button(page,/^Buy · 12 gold/).click()
   await expect(production).toContainText('16 / 16 production')
   await expect(production).toContainText('Ready next turn')
   await button(page,'Close city').click()

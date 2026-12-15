@@ -17,8 +17,8 @@ test('city garrison lists stationed units and selects the right recruit for orde
   for(const turn of [2,3]) {
     await city.locator('.cs-orders').getByRole('button',{name:/^Warrior /}).click()
     await expect(production.getByRole('heading',{name:'Warrior'})).toBeVisible()
-    await production.getByRole('button',{name:/Fund now/}).click()
-    await expect(production).toContainText('Fully funded')
+    await production.getByRole('button',{name:/Buy/}).click()
+    await expect(production).toContainText('Paid')
     await button('Close city').click()
     await button('End turn').click()
     await expect(page.locator('#date')).toContainText('Turn '+turn)

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { buyLabel } from './purchase.ts'
 import { term, tr, count } from './i18n.ts'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs } from './content.ts'
@@ -39,7 +40,7 @@ function work(v:View,c:City) {
   }
   const item=production[key], price=rushCost(c,key)
   const progress=meter(term(item.name),c.production,item.cost,turns(forecast(v,c)[key]))
-  const fee=price===null?term('Space project'):price?price+tr(' gold to fund',' de oro para financiar'):term('Fully funded')
+  const fee=price===null?term('Space project'):buyLabel(c,price)
   return progress+`<div class="hc-stats"><span>${c.production} / ${item.cost} ${term('production')}</span><span>${fee}</span></div>`
 }
 

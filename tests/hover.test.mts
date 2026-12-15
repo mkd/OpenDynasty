@@ -43,11 +43,11 @@ test('city cards show growth, research, production forecasts and funding',()=>{
   assert.match(order.html,/Warrior/)
   assert.match(order.html,/6 turns/)
   assert.match(order.html,/0 \/ 16 production/)
-  assert.match(order.html,/48 gold to fund/)
+  assert.match(order.html,/Buy · 48 gold/)
   building.players[0].gold=100
   const paid=applyCommand(building,0,{type:'rush',city})
   const ready=hoverDetails(project(paid,0),tile,null)!
-  assert.match(ready.html,/Fully funded/)
+  assert.match(ready.html,/Paid/)
   assert.match(ready.html,/1 turn</)
 })
 
@@ -78,7 +78,7 @@ test('foreign orders never appear and hidden hexes have no cards',()=>{
   const city=hoverDetails(v,c.tile,null)!, unit=hoverDetails(v,u.tile,null)!
   assert.match(city.html,/Egypt/)
   assert.match(unit.html,/Egypt/)
-  assert.doesNotMatch(city.html,/Market|Grows in|Research|production|gold to fund/)
+  assert.doesNotMatch(city.html,/Market|Grows in|Research|production|Buy ·/)
   assert.doesNotMatch(unit.html,/Fortif|Ready|Go to|Sentry/)
   assert.deepEqual(city.actions,[])
   assert.deepEqual(unit.actions,[])

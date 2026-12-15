@@ -151,7 +151,7 @@ Call `prepare(view, before, freshEvents)` before playing a confirmed update and 
 
 Muting with `setEnabled(false)` or hiding the tab fades the mix and suspends the audio context. The score resumes when the page is visible and sound is enabled. Call `dispose()` on permanent teardown to release the audio context and listeners.
 
-Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements, environmental layers, generated samples, movement, combat timing, faders and the audio lifecycle. For a listening check, turn down the music, move an explorer and then move a warrior. Compare the individual footsteps with marching ranks. Fund a new unit and listen for the recruitment phrase when training finishes. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
+Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements, environmental layers, generated samples, movement, combat timing, faders and the audio lifecycle. For a listening check, turn down the music, move an explorer and then move a warrior. Compare the individual footsteps with marching ranks. Buy a new unit and listen for the recruitment phrase when training finishes. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
 
 ## Sample sources
 

@@ -80,7 +80,7 @@ test('map cards, orders and alerts use the current language without changing aut
   assert.match(card,/Library &amp; Mine/)
   assert.match(card,/Abrir ciudad/)
   assert.match(card,/Población 1/)
-  assert.doesNotMatch(card,/Open city|gold to fund|On this hex/)
+  assert.doesNotMatch(card,/Open city|Buy ·|On this hex/)
   assert.match(hoverDetails(view,unit.tile,unit.id)!.html,/Mostrar todas las órdenes/)
   assert.doesNotMatch(orderList(view,null),/Give orders|awaiting orders|Moves|Health/)
   const announcement=unitReport(view,[{...unit,trained:view.turn,tile:town.tile}])

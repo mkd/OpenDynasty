@@ -21,7 +21,11 @@ Change the priority at any time. Citizens and workers respond to the new prefere
 3. Remove a queued order with its **×** button. Switch to **Build now** to replace the current order. A building or project promoted from the queue leaves its old position. Units may repeat.
 4. Choose **Governor** or **Research** to clear the queue. Otherwise the governor takes over when the queue ends.
 
-Switching away from a funded order refunds the gold for its purchased production. The city keeps earned production. Completing the order consumes its funding normally.
+## Buy a unit or building
+
+**Buy** fills the production bar for 3 gold per missing point. Delivery takes at least one turn. Units that use a citizen must wait for population 2. The button shows the price and the city tells you when buying saves no time. Space projects always use local production.
+
+Changing orders before delivery refunds your gold. The city keeps the production it earned.
 
 ## Reuse a plan
 

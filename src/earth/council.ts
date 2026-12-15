@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { buyLabel } from './purchase.ts'
 import { ageName } from './ages.ts'
 import { infrastructurePanel } from './infrastructure.ts'
 import { displayDate, turnLabel } from './calendar.ts'
@@ -157,7 +158,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     return heading(tr('City · ','Ciudad · ')+c.population+tr(' population',' habitantes'),escapeHtml(c.name))+
       '<div>'+localYield(y)+'</div><small>'+tr('Growth ','Crecimiento ')+(c.population>=cap?tr('at capacity','al máximo'):c.food+' / '+growth(c))+tr(' · Founded ',' · Fundación ')+displayDate(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${term(b?.name??'Research')}</b><small>${c.building==='governor'?term('Governor'):tr('Your order','Tu orden')}</small></div>
-      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+tr(' gold to fund',' de oro para financiar'):tr(' · Funded',' · Financiado'))+'</small>':'<small>'+tr('Half of production becomes science.','La mitad de la producción se convierte en ciencia.')+'</small>'}</div>`+
+      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':' · '+buyLabel(c,price))+'</small>':'<small>'+tr('Half of production becomes science.','La mitad de la producción se convierte en ciencia.')+'</small>'}</div>`+
       `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+infrastructurePanel(v,c)+district(v,c)
   }
   function unit(u:Unit) {

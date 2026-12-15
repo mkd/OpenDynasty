@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { purchasePanel } from './purchase.ts'
 import { completionTurn } from './forecast.ts'
 import { displayDate, duration } from './calendar.ts'
 import './city.css'
@@ -17,7 +18,7 @@ import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, cityName } from './names.ts'
 import { district } from './resourceui.ts'
 import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
-import { buildError, cost, currentBuild, governor, growth, productionPrice, rushCost } from './rules.ts'
+import { buildError, cost, currentBuild, governor, growth, productionPrice } from './rules.ts'
 import { successor } from './upgrades.ts'
 import { researchTarget } from './state.ts'
 import { awaiting, unitRow } from './unitlist.ts'
@@ -111,26 +112,6 @@ function timeline(v:View,c:City,amount:number,total:number,rate:number,n:number,
   </div>`
 }
 
-function funding(v:View,c:City,key:string,n:number) {
-  const price=rushCost(c,key)
-  if(price===null) return `<div class="cs-funded">${term('Space project')}<small>${tr('Only city production can finish this project.','Solo la producción de la ciudad puede terminar este proyecto.')}</small></div>`
-  const shortfall=price-v.self.gold
-  const waiting=usesCitizen(key)&&c.population===1
-  const soonest=waiting?growthTime(c,v.yields[c.id]):1
-  if(!price) return `<div class="cs-funded">${icon('check')} ${tr('Fully funded','Financiación completa')}
-    <small>${waiting?tr('Training needs population 2.','Se requiere una población de 2.'):tr('Ready next turn.','Listo el próximo turno.')}</small></div>`
-  const arrival=soonest===1?tr('next turn','el próximo turno'):tr('in ','en ')+turns(soonest)
-  return `<div class="cs-funding">
-    <button class="gold" data-city-ui="rush" aria-describedby="cs-budget"${disabled(!unlocked(v)||shortfall>0)}>
-      ${icon('coin')} ${tr('Fund now · ','Financiar · ')}${price} ${tr('gold','de oro')}
-    </button>
-    <div id="cs-budget">
-      <small>${v.self.gold}${tr(' gold available',' de oro disponible')}${shortfall>0?' · <b>'+tr('Need ','Faltan ')+shortfall+tr(' more gold',' de oro')+'</b>':''}</small>
-      <small>${n>soonest?tr('If funded, ready ','Con financiación, listo '):tr('Ready ','Listo ')}${arrival}${waiting?tr(' at size 2',' con 2 habitantes'):''}${n===soonest?tr(' either way',' en cualquier caso'):''}.</small>
-    </div>
-  </div>`
-}
-
 function construction(v:View,c:City,eta:Record<string,number>) {
   const key=currentBuild(c,v.self), item=production[key], y=v.yields[c.id]
   const glyph=isUnit(key)?unitIcon(key):symbols[key]??'lore'
@@ -138,7 +119,7 @@ function construction(v:View,c:City,eta:Record<string,number>) {
   if(item) {
     const outcome=usesCitizen(key)?'Uses 1 citizen':'Due'
     progress=timeline(v,c,c.production,item.cost,y.production,eta[key],outcome)
-    action=funding(v,c,key,eta[key])
+    action=purchasePanel(v,c,key,eta[key],unlocked(v))
   } else {
     // Research has no build cost. Show the empire discovery this city contributes to.
     const goal=researchTarget(v.self), rate=v.income.science
