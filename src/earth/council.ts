@@ -28,7 +28,7 @@ import { roster, canAutomate, skills } from './roster.ts'
 import { mission, onWatch, readyForOrders } from './duty.ts'
 import { tradePanel } from './tradeui.ts'
 import { status } from './status.ts'
-import { ratingLine, ratingPanel } from './ratings.ts'
+import { ratingPanel } from './ratings.ts'
 import { buildError, canFortify, cost, currentBuild, growth, improveError, movement, rushCost, siteError } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { City, Command, Improvement, Unit, View, Yield } from './types.ts'
@@ -178,7 +178,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='',members
       ${options.map(({kind,price,problem})=>act({type:'upgrade',unit:u.id,choice:kind},
         term(roster[kind].name)+' · '+price+tr(' gold',' de oro'),comparison(v,u,kind)+'<br>'+term(skills[roster[kind].skill]),problem)).join('')}</details>`:''
     const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+term(deposits[deposit].name):''} · ${tilePosition(tile)}</div><div class="between"><h2>${term(meta.name)}</h2><button class="inspect" data-do="inspect">${tr('3D view','Vista 3D')}</button></div>`+
-      `<div class="order-state">${duty.glyph}<b>${term(duty.label)}</b><span>${tr('Movement','Movimiento')} ${u.moves} / ${movement(u.kind,p)} · ${tr('Health','Salud')} ${u.hp}</span>${ratingPanel(v,u)}</div>`+compare
+      `<div class="order-state">${duty.glyph}<b>${term(duty.label)}</b><span>${tr('Health','Salud')} ${u.hp}</span>${ratingPanel(v,u)}</div>`+compare
     if(u.stance||u.asleep||u.auto||u.target!==null) {
       const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
@@ -247,6 +247,6 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='',members
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
   const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} ${tr('units here','unidades aquí')} <span>${tr('Choose unit','Elegir unidad')} ${icon('next')}</span></button>`:''
   return menu+stack+frontierGuide(v,actions,s.unit)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
-    (other?'<h3>'+term(civs[v.players[other.owner].civ].name)+'</h3><p>'+('name' in other?escapeHtml(other.name):term(roster[other.kind].name)+ratingLine(v,other))+'</p>':'')+
+    (other?'<h3>'+term(civs[v.players[other.owner].civ].name)+'</h3><p>'+('name' in other?escapeHtml(other.name):term(roster[other.kind].name)+' '+ratingPanel(v,other))+'</p>':'')+
     '<p>'+term(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

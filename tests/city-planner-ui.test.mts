@@ -60,7 +60,7 @@ test('earlier models leave the short list but stay searchable and active orders 
   assert.match(list('all'),/Find older models in Units/)
   assert.match(list('all'),/choose:engineer/)
   assert.doesNotMatch(list('all'),/choose:worker/)
-  assert.ok(list('unit').includes('Attack / Defense / Moves'))
+  assert.ok(!list('unit').includes('Attack / Defense / Moves'))
   assert.ok(list('unit').includes('aria-label="Attack 0, defense 1, moves per turn 3"'))
   assert.ok(list('unit').includes('>8/8/3</strong>'))
   assert.match(list('unit'),/choose:worker[^>]*>[\s\S]*?Newer model · Engineers/)
@@ -72,7 +72,7 @@ test('earlier models leave the short list but stay searchable and active orders 
   try {
     setLanguage('es')
     assert.match(list('unit'),/Modelo más reciente/)
-    assert.ok(list('unit').includes('Ataque / Defensa / Movimientos'))
+    assert.ok(!list('unit').includes('Ataque / Defensa / Movimientos'))
     assert.ok(list('unit').includes('aria-label="Ataque 8, defensa 8, movimientos por turno 3"'))
   } finally {setLanguage('en')}
 })

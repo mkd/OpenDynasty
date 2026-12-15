@@ -8,7 +8,6 @@ import { escapeHtml } from './names.ts'
 import { currentRatings, ratingBadge, readRatings } from './ratings.ts'
 import { roster } from './roster.ts'
 import { alternatives } from './upgrades.ts'
-import { movement } from './rules.ts'
 import { status } from './status.ts'
 import type { News, Unit, View } from './types.ts'
 
@@ -46,20 +45,20 @@ export function unitRow(v:View,u:Unit,selected=false,detail='') {
   if(u.owner!==v.me) return ''
   const active=readyForOrders(u) && !v.self.ready && !v.self.eliminated && v.winner===null
   const fresh=u.trained===v.turn && active
-  const name=term(roster[u.kind].name), duty=status(u), max=movement(u.kind,v.self)
+  const name=term(roster[u.kind].name), duty=status(u)
   const stats=currentRatings(v,u)
   const task=term(active?'Awaiting orders':duty.label)
   const option=v.modern&&v.cities.some(c=>c.owner===v.me&&c.tile===u.tile)?alternatives(v,u)[0]:undefined
   const available=option&&!option.problem?tr('Upgrade from ','Mejora desde ')+option.price+tr(' gold',' de oro'):''
   const location=escapeHtml([detail,available].filter(Boolean).join(' · '))
-  const label=[(active?tr('Give orders to ','Dar órdenes a '):tr('Review ','Revisar '))+name,task,u.moves+tr(' of ',' de ')+max+tr(' moves',' movimientos'),
+  const label=[(active?tr('Give orders to ','Dar órdenes a '):tr('Review ','Revisar '))+name,task,
     fresh?tr('New unit','Unidad nueva'):'',location,tr('Health ','Salud ')+u.hp,readRatings(stats)].filter(Boolean).join(' · ')
   return `<button type="button" class="unit-row" data-pick-unit="${u.id}" aria-label="${label}" aria-pressed="${selected}">
     <span class="unit-medallion">${portrait(u.kind)}</span>
-    <span class="unit-info"><b>${name}${fresh?'<em>'+tr('New','Nueva')+'</em>':''}</b> ${ratingBadge(stats)}
+    <span class="unit-info"><b>${name}${fresh?'<em>'+tr('New','Nueva')+'</em>':''}</b>
       <span class="unit-duty ${active?'available':''}">${duty.glyph} ${task}</span>
       ${location?'<small><bdi>'+location+'</bdi></small>':''}</span>
-    <span class="unit-moves">${u.moves} / ${max}<small>${tr('Moves','Mov.')}</small>${u.hp<100?'<small class="injured">'+u.hp+tr(' HP',' PS')+'</small>':''}</span>
+    <span class="unit-stats">${ratingBadge(stats)}${u.hp<100?'<small class="injured">'+u.hp+tr(' HP',' PS')+'</small>':''}</span>
     ${icon('next')}</button>`
 }
 

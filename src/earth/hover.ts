@@ -7,7 +7,7 @@ import { onWatch } from './duty.ts'
 import { battleForecast } from './battle.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { icon } from './icons.ts'
-import { ratingLine } from './ratings.ts'
+import { ratingPanel } from './ratings.ts'
 import { escapeHtml } from './names.ts'
 import { roster } from './roster.ts'
 import { atWar, canFortify, cost, currentBuild, movement, rushCost } from './rules.ts'
@@ -106,8 +106,7 @@ export function hoverDetails(v:View,tile:number,id:number|null,selected:number|n
       const relation=v.relations[u.owner]
       line=term(atWar(relation)?'At war':relation==='allied'?'Allied':'At peace')
     }
-    const moves=mine?u.moves+' / '+movement(u.kind,v.self)+tr(' moves',' movimientos'):''
-    detail=ratingLine(v,u)+meter(tr('Health ','Salud ')+u.hp,u.hp,100,moves)
+    detail=meter(tr('Health ','Salud ')+u.hp,u.hp,100,ratingPanel(v,u))
   }
   const forecast=!mine&&battleForecast(v,selected,tile)
   if(forecast) detail+='<small>'+escapeHtml(forecast.text)+'</small>'

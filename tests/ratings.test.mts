@@ -9,7 +9,7 @@ import { attackAt,fieldRatings,unitRatings } from '../src/earth/rules.ts'
 import { setLanguage } from '../src/earth/i18n.ts'
 import { hoverDetails } from '../src/earth/hover.ts'
 import { unitRow } from '../src/earth/unitlist.ts'
-import { ratingPanel,triplet } from '../src/earth/ratings.ts'
+import { currentRatings,ratingPanel,summaryLine,triplet } from '../src/earth/ratings.ts'
 import { kinds,roster } from '../src/earth/roster.ts'
 
 test('all unit triplets preserve historical attack, defense and full movement',()=>{
@@ -56,7 +56,7 @@ test('the preview and harvest use the same situational attack and defense as uni
   assert.equal(next.units.find(u=>u.id===defender.id)!.hp,100-loss.dealt)
 })
 
-test('cards distinguish full moves, real defense, and public enemy designs in both languages',t=>{
+test('unit cards show moves left once and keep the full allowance in accessible labels',t=>{
   const v=project(createGame(['egypt','finland'],0),0)
   const u=v.units.find(x=>x.kind==='warrior')!
   assert.equal(triplet(unitRatings('explorer')),'0/3/3')
@@ -67,17 +67,25 @@ test('cards distinguish full moves, real defense, and public enemy designs in bo
   const hover=()=>hoverDetails(v,u.tile,u.id)!.html
   assert.ok(ratingPanel(v,u).includes('Defense includes Fortified +3'))
   assert.ok(ratingPanel(v,{...u,kind:'catapult'}).includes('Attack vs garrison 22 (+6)'))
-  for(const card of [hover(),unitRow(v,u)]) {
-    assert.ok(card.includes('8/11/2'))
-    assert.ok(card.includes('Attack 8, defense 11, moves per turn 2'))
-    assert.ok(card.includes('0.5 / 2'))
+  const cards=()=>[hover(),unitRow(v,u),ratingPanel(v,u),summaryLine(currentRatings(v,u))]
+  for(const card of cards()) {
+    assert.ok(card.includes('>8/11/0.5</strong>'))
+    assert.ok(card.includes('Attack 8, defense 11, 0.5 of 2 moves left'))
+    assert.doesNotMatch(card,/Attack \/ Defense|0.5 \/ 2|8\/11\/2/)
+  }
+  assert.equal(hover().match(/class="hc-stats"/g)?.length,1)
+  u.moves=0
+  for(const card of cards()) {
+    assert.ok(card.includes('>8/11/0</strong>'))
+    assert.ok(card.includes('title="Attack 8, defense 11, 0 of 2 moves left'))
   }
   t.after(()=>setLanguage('en'))
   setLanguage('es')
-  assert.ok(hover().includes('Ataque / Defensa / Movimientos'))
-  assert.ok(unitRow(v,u).includes('Ataque 8, defensa 11, movimientos por turno 2'))
+  u.moves=.5
+  assert.ok(hover().includes('>8/11/0,5</strong>'))
+  assert.ok(unitRow(v,u).includes('Ataque 8, defensa 11, 0,5 de 2 movimientos disponibles'))
   u.owner=1
   assert.ok(hover().includes('Base · Ataque'))
   assert.ok(hover().includes('8/8/2'))
-  assert.ok(!hover().includes('8/11/2'))
+  assert.doesNotMatch(hover(),/8\/11|0,5|disponibles/)
 })
