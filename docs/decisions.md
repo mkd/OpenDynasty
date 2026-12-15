@@ -104,3 +104,14 @@ Next balance checks should compare human expansion and technology paths against 
 - Combine 0.10 and the multiplayer, accessibility and release work in [one candidate](release-1.0.md). Keep unlimited turns by default. Resolve expired clocks on requests, deduplicate orders with receipts and send a fresh snapshot after a missing baseline.
 - Treat the release archive as a separate test target. Verify runtime inputs, source and media, start a temporary server and rehearse a checkpoint restore. Keep the [0.9 upgrade and rollback drill](recovery.md) isolated from real players.
 - Preserve the earlier Mac preview by separating browser cookies, storage and ports. Running the local preview never starts a production deployment.
+
+## 2026-12-15 · OD-016 · 1.0 Final
+
+Date a completed colony on its winning harvest. Wait for the session and saved worlds to load before enabling world setup. Retain the RC 1 save directory and release separate preview and production packages.
+
+## 2026-12-15 · OD-017 · The Living World (1.1)
+
+- Use [eight discovery ages](ages.md) for art and the campaign timeline. Keep six numerical eras for the original balance calculations. Preserve the rules of existing games and narrow the calendar interval as the campaign progresses.
+- Load each panorama as needed. Derive city statistics from a private view. Use recorded terrain for [replay](endgame.md). Keep the Hall of Fame scoped to accessible worlds.
+- Give the regular preview an independent cookie, directory and port. The optional [last-turn exhibit](release-1.1.md#try-the-last-turn-first) runs a separate, disposable guest world locally. Its launcher is absent from the production server runtime.
+- Keep media sources and performance notes in [art](art.md) and [audio](audio.md). Check both the Automatic graphics budget and Ultra sampling at 1920 × 1080.
