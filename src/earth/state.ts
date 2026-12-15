@@ -78,15 +78,16 @@ export function observe(g:Game,owner:number) {
   }
 }
 export { origin }
-export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal',frontier=false,modern=false):Game {
+export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal',frontier=false,rules:boolean|'living'=false):Game {
   const count=humans.length+bots
   check(humans.length && count>=2 && count<=MAX_PLAYERS && Number.isInteger(bots) && bots>=0,'A game needs 2 to '+MAX_PLAYERS+' participants.')
   check(humans.every(c=>Object.hasOwn(civs,c)) && new Set(humans).size===humans.length,'Choose different civilizations.')
   check(validDifficulty(difficulty),'Choose Easy, Normal or Hard.')
   check(validFrontier(frontier,humans.length,bots,mapSeed),frontierRequirement)
-  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed,frontier,modern),count)
+  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed,frontier,rules),count)
 }
-function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number,frontier=false,modern=false):Game {
+function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number,frontier=false,rules:boolean|'living'=false):Game {
+  const modern=!!rules
   const names=[...humans]
   // Place some neighbors close enough for early diplomacy, others overseas.
   const pool=Object.keys(civs).filter(c=>!names.includes(c))
@@ -102,9 +103,10 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:2,hex:true,...campaignRecipe(mapSeed,frontier,modern),difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,hex:true,...campaignRecipe(mapSeed,frontier,rules),difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   if(modern) { game.modern=true; for(const p of game.players) p.modern=true }
+  if(rules==='living') for(const p of game.players) p.living=true
   if(mapSeed!==undefined) game.mapSeed=mapSeed
   const sites=frontier?frontierSites(modern):undefined
   if(sites) game.frontier={...sites.frontier}

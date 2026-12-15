@@ -21,6 +21,7 @@ test('SQLite restores the same frontier from a named checkpoint and rejects unsu
   const {code,revision}=post('rooms',{civ:'finland',bots:1,mapSeed:17})
   assert.throws(()=>post('rooms/start',{code,revision,frontier:'yes'}),/Living Frontiers/)
   const world=post('rooms/start',{code,revision,frontier:true})
+  assert.equal(world.view.self.living,true)
   assert.equal(world.view.frontier.crossing,192363)
   assert.equal(get('rooms').rooms.find(r=>r.code===code).frontier,true)
   const game=post('rooms/command',{code,revision:world.revision,command:{type:'seek',unit:3}})

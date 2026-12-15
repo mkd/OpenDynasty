@@ -99,17 +99,21 @@ export function frontierSites(modern=false):Sites {
 
 // Older saves without a pin are always classic. A missing frontier definition
 // must never silently turn a new scenario back into a classic game.
-export function campaignRecipe(seed?:number,frontier=false,modern=false) {
+export function campaignRecipe(seed?:number,frontier=false,rules:boolean|'living'=false) {
   return {
-    rulesVersion:modern?(frontier?'frontier-v2':'classic-v2'):(frontier?'frontier-v1':'classic-v1'),
+    rulesVersion:rules==='living'?(frontier?'frontier-v3':'classic-v3'):rules?(frontier?'frontier-v2':'classic-v2'):(frontier?'frontier-v1':'classic-v1'),
     mapVersion:seed===undefined?'earth-hex-4':'new-world-v1'
   } as const
 }
 export function supportedRecipe(g:Pick<Game,'mapSeed'|'players'|'rulesVersion'|'mapVersion'|'frontier'|'modern'>) {
   const f=g.frontier
   if(g.modern!==undefined&&g.modern!==true||g.players.some(p=>p.modern!==g.modern)) return false
+  // A v3 world must have the new rules on every seat. A stale release
+  // will reject its unrecognized version instead of silently changing yields.
+  const living=g.rulesVersion==='classic-v3'||g.rulesVersion==='frontier-v3'
+  if((living&&!g.modern)||g.players.some(p=>p.living!==(living?true:undefined))) return false
   if(g.rulesVersion===undefined&&g.mapVersion===undefined) return f===undefined&&!g.modern
-  const recipe=campaignRecipe(g.mapSeed,!!f,!!g.modern)
+  const recipe=campaignRecipe(g.mapSeed,!!f,living?'living':!!g.modern)
   if(g.rulesVersion!==recipe.rulesVersion||g.mapVersion!==recipe.mapVersion) return false
   if(!f) return f===undefined
   if(!validMapSeed(g.mapSeed)||g.players.length!==2||!g.players.some(p=>p.bot)) return false

@@ -39,7 +39,7 @@ export type Leader = {
   government:string, religion:string, progress:number
 }
 export type Empire = Leader & {
-  modern?:true, cooling?:Record<number,number>,
+  modern?:true, living?:true, cooling?:Record<number,number>,
   history?:Memory[],
   heritage?:Heritage, patron?:number, nextAssembly?:number,
   plans?:Plan[], program?:Program,
@@ -52,7 +52,7 @@ export type Empire = Leader & {
 export type Frontier = { crossing:number, harbor:number, inland:number }
 export type Game = {
   exchanges?:Exchange[],
-  rulesVersion?:'classic-v1'|'frontier-v1'|'classic-v2'|'frontier-v2', mapVersion?:'earth-hex-4'|'new-world-v1',
+  rulesVersion?:'classic-v1'|'frontier-v1'|'classic-v2'|'frontier-v2'|'classic-v3'|'frontier-v3', mapVersion?:'earth-hex-4'|'new-world-v1',
   modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],

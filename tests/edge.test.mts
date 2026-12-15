@@ -332,7 +332,7 @@ test('interleaved D1 campaigns keep positions and exploration identical to isola
   const rooms=[{mapSeed:undefined,bots:1},{mapSeed:17,bots:1},{mapSeed:17,bots:15},{mapSeed:3901,bots:7}]
   // Complete each reference independently before submitting any requests.
   const reference=rooms.map(({mapSeed,bots})=>{
-    let game=createGame(['finland'],bots,mapSeed,'normal',false,true)
+    let game=createGame(['finland'],bots,mapSeed,'normal',false,'living')
     for(const command of commands) game=applyCommand(game,0,command)
     return JSON.parse(JSON.stringify(game))
   })

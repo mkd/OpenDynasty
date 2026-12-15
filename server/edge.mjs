@@ -204,7 +204,7 @@ async function dispatch(request, db) {
     check(!state.game, 409, 'This world has already started.')
     check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
     check(validFrontier(body.frontier, members.length, state.bots, state.mapSeed), 400, frontierRequirement)
-    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed, state.difficulty, body.frontier, true)
+    state.game = createGame(members.map(entry => entry.civ), state.bots, state.mapSeed, state.difficulty, body.frontier, 'living')
   } else {
     check(state.status === 'active', 409, 'This world is not taking orders.')
     check(typeof body.command?.type === 'string' && body.command.type !== 'retire', 400, 'Choose a valid order.')
