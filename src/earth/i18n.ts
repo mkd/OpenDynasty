@@ -37,7 +37,9 @@ export function term(text:string):string {
     const names=missing[1].split(/, (?:and )?| and /)
     if(names.every(n=>Object.hasOwn(es,n))) return 'Completa primero '+new Intl.ListFormat('es').format(names.map(n=>es[n]))
   }
-  const shortfall=/^Need (\d+) more gold\.$/.exec(text)
+  const cooldown=/^Wait until turn (\d+) (to negotiate|before another diplomatic offer)\.$/.exec(text)
+  if(cooldown) return 'Espera al turno '+cooldown[1]+(cooldown[2]==='to negotiate'?' para negociar.':' para proponer otro acuerdo diplomático.')
+  const shortfall=/^(?:Need|You need) (\d+) more gold\.$/.exec(text)
   if(shortfall) return 'Faltan '+shortfall[1]+' de oro.'
   const payout=/^Earn (\d+) (gold|science)(?: and (\d+) faith)? and retire this unit\.$/.exec(text)
   if(payout) return 'Gana '+payout[1]+' de '+term(payout[2])+(payout[3]?' y '+payout[3]+' de fe':'')+' y retira esta unidad.'

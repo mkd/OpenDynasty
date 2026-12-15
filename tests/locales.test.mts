@@ -5,6 +5,11 @@ import { newsText, setLanguage, term } from '../src/earth/i18n.ts'
 import { report } from '../src/earth/messages.ts'
 import { production, governments, religions, techs } from '../src/earth/content.ts'
 import { resourceEffect } from '../src/earth/resources.ts'
+import { pace, remaining } from '../src/earth/clock.ts'
+import { fieldGuide } from '../src/earth/help.ts'
+import { createGame, applyCommand, project } from '../src/earth/engine.ts'
+import { hoverDetails } from '../src/earth/hover.ts'
+import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
 
 test('all discoveries, production cards, governments and beliefs have Spanish descriptions',t=>{
   setLanguage('es')
@@ -33,7 +38,6 @@ test('queued production translates prerequisites and item labels without interpr
   assert.equal(newsText(event),event.text)
 })
 
-import { pace, remaining } from '../src/earth/clock.ts'
 test('a language switch changes countdown labels without changing a host deadline',t=>{
   const clock={minutes:5,graceMs:60000,deadline:50000}
   setLanguage('es')
@@ -47,7 +51,6 @@ test('a language switch changes countdown labels without changing a host deadlin
   assert.equal(remaining(clock,50000),'Grace 1:00')
 })
 
-import { fieldGuide } from '../src/earth/help.ts'
 test('the field guide distinguishes managed accounts from guest campaigns in each language',t=>{
   setLanguage('es')
   t.after(()=>setLanguage('en'))
@@ -59,9 +62,6 @@ test('the field guide distinguishes managed accounts from guest campaigns in eac
   assert.match(fieldGuide(false),/14-day guest/)
 })
 
-import { createGame, applyCommand, project } from '../src/earth/engine.ts'
-import { hoverDetails } from '../src/earth/hover.ts'
-import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
 test('map cards, orders and alerts use the current language without changing authored city names',t=>{
   const game=applyCommand(createGame(['finland'],1,17,'normal',true,true),0,{type:'found',unit:1,name:'Library & Mine'})
   const view=project(game,0)
@@ -82,4 +82,23 @@ test('map cards, orders and alerts use the current language without changing aut
   setLanguage('en')
   assert.match(hoverDetails(view,town.tile,null)!.html,/Open city/)
   assert.equal(JSON.stringify(view),original)
+})
+
+test('server notices, validation and diplomacy retain precise numbers and unknown errors',t=>{
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  assert.equal(term('Incorrect account name or password.'),'Nombre de cuenta o contraseña incorrectos.')
+  assert.equal(term('Another player chose that civilization.'),'Otro jugador ha elegido esa civilización.')
+  assert.equal(term('Choose a city name of up to 32 characters.'),'Elige un nombre de hasta 32 caracteres para la ciudad.')
+  assert.match(term('Use a password of 12–128 characters.'),/12 a 128 caracteres/)
+  assert.match(term('You need 2 more gold.'),/2 de oro/)
+  assert.equal(term('Wait until turn 24 to negotiate.'),'Espera al turno 24 para negociar.')
+  assert.equal(term('Wait until turn 42 before another diplomatic offer.'),'Espera al turno 42 para proponer otro acuerdo diplomático.')
+  assert.equal(term('Unknown error in Library.'),'Unknown error in Library.')
+  assert.equal(term('toString'),'toString')
+  const victory=report('victory',{civ:'Finland',reason:'Established a permanent colony on Mars. Simultaneous colonies. Science reserves tied. Earlier seat order decided the race.'})
+  assert.match(newsText(victory),/Victoria de Finlandia.*Marte.*empataron/)
+  setLanguage('en')
+  assert.equal(newsText(victory),victory.text)
+  assert.equal(term('Incorrect account name or password.'),'Incorrect account name or password.')
 })

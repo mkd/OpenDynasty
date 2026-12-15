@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Authored game vocabulary, never player-supplied names.
 import { roster, skills } from './roster.ts'
+import { notices } from './notices-es.ts'
 export const es:Record<string,string>={
+  ...notices,
   Egypt:'Egipto',Rome:'Roma',Greece:'Grecia',Mali:'Malí',Japan:'Japón',Norse:'Nórdicos',Swahili:'Suajili',Khmer:'Jemer',
   Ethiopia:'Etiopía',Castile:'Castilla','Thirteen Colonies':'Trece Colonias','West Francia':'Francia Occidental',
   Spain:'España',England:'Inglaterra','United States':'Estados Unidos',France:'Francia',Finland:'Finlandia',Sweden:'Suecia',

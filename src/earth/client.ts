@@ -313,6 +313,7 @@ function displayMenu() {
 }
 displayControls(()=>{
   if(room?.view) {
+    profile()
     labelMap(room.view)
     renderGame(false)
     map?.refresh()
@@ -592,8 +593,13 @@ async function send(cmd:Command) {
   if(!room?.view||room.view.self.ready||room.view.winner!==null) return
   if(cmd.type==='found') {
     const field=document.querySelector<HTMLInputElement>('#found-name')
-    if(field?.dataset.unit===String(cmd.unit) && field.value.trim())
-      cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}
+    if(field?.dataset.unit===String(cmd.unit) && field.value.trim()) {
+      try {cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}}
+      catch(error) {
+        if(error instanceof Error) return message(term(error.message))
+        throw error
+      }
+    }
   }
   if(cmd.type==='upgrade') {
     const v=room.view, id=cmd.unit, unit=v.units.find(x=>x.owner===v.me&&x.id===id)
@@ -660,7 +666,7 @@ async function onTile(tile:number,cityLabel:boolean) {
   renderGame()
 }
 async function run(work:()=>void|Promise<void>) {
-  if(busy) return message('Waiting for the server. Your next action has not been sent.')
+  if(busy) return message(tr('Waiting for the server. Your next action has not been sent.','Esperando al servidor. Tu siguiente acción aún no se ha enviado.'))
   busy=true
   try {await work()}
   catch(error) {
@@ -671,7 +677,7 @@ async function run(work:()=>void|Promise<void>) {
       taken=[...new Set([...taken,id])].slice(-MAX_PLAYERS)
       renderLobby()
     }
-    message(error instanceof Failure ? error.message : 'Connection interrupted. Refresh to check the latest saved state.')
+    message(error instanceof Failure ? term(error.message) : tr('Connection interrupted. Refresh to check the latest saved state.','Conexión interrumpida. Actualiza la página para ver el último estado guardado.'))
   } finally {busy=false}
 }
 async function create() {
@@ -958,7 +964,7 @@ window.setInterval(async()=>{
     const next=await api.poll(old)
     if(!('unchanged'in next)&&room===old&&!busy&&next.revision>old.revision) receive(next)
   } catch(error) {
-    if(room===old&&!busy) message(error instanceof Failure?error.message:'Connection interrupted. Retrying…')
+    if(room===old&&!busy) message(error instanceof Failure?term(error.message):tr('Connection interrupted. Retrying…','Conexión interrumpida. Reintentando…'))
   } finally {polling=false}
 },1800)
 // Reloaded worlds need a fresh user gesture before the browser permits playback.
