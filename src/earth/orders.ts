@@ -5,6 +5,7 @@ import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
 import { civs, governments, production, religions, techs } from './content.ts'
 import { terrain } from './geography.ts'
+import { battleDamage } from './battle.ts'
 import { planRoute, type Route } from './route.ts'
 import { cityName, nextCityName } from './names.ts'
 import { movement, canFortify, localDefense, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, productionPrice, rushCost, siteError, strength } from './rules.ts'
@@ -51,11 +52,15 @@ function enter(g:Game,u:Unit,tile:number) {
     p.battles=(p.battles??0)+1
     const opponent=g.players[enemy.owner]
     opponent.defenses=(opponent.defenses??0)+1
-    news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.',tile,'battle',u.id)
-    news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.',tile,'defend',enemy.id)
-    casualties(g,enemy,Math.ceil(56*attack/defense))
+    const {dealt,taken}=battleDamage(attack,defense)
+    const loss=(x:Unit,n:number)=>roster[x.kind].name+' −'+Math.min(x.hp,n)+' HP'+(n>=x.hp?' (lost)':'')
+    const result=g.modern?' Attacker '+(meta.skill==='strike'?meta.name+' retired':loss(u,taken))+
+      ' · Defender '+loss(enemy,dealt)+'.':''
+    news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.'+result,tile,'battle',u.id)
+    news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.'+result,tile,'defend',enemy.id)
+    casualties(g,enemy,dealt)
     if(meta.skill==='strike') {remove(g,u);return}
-    casualties(g,u,Math.ceil(35*defense/attack))
+    casualties(g,u,taken)
     if(meta.domain==='air') return
     if(u.hp<=0||g.units.some(x=>x.tile===tile && x.owner!==me)) return
   }

@@ -106,7 +106,7 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
   return out
 }
 export function growth(c:City) { return 12+6*c.population }
-export function strength(unit:Unit,p:Empire) {
+export function strength(unit:Unit,p:Pick<Empire,'techs'|'era'|'government'>) {
   const entry=roster[unit.kind]
   if(!entry.combat) return unit.kind==='explorer'?3:1
   const metal=unit.kind==='warrior' && p.techs.includes('metal')?3:0

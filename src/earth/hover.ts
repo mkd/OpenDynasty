@@ -2,6 +2,7 @@
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs } from './content.ts'
 import { onWatch } from './duty.ts'
+import { battleForecast } from './battle.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { icon } from './icons.ts'
 import { escapeHtml } from './names.ts'
@@ -56,7 +57,7 @@ function pages(city:City|undefined,units:Unit[],active:City|Unit) {
 
 /** Build only from the current player's projection. A foreign unit's redacted
  * orders look like an idle unit, so never interpret them as a real status. */
-export function hoverDetails(v:View,tile:number,id:number|null) {
+export function hoverDetails(v:View,tile:number,id:number|null,selected:number|null=null) {
   if(!v.visible.includes(tile)) return
   const city=v.cities.find(c=>c.tile===tile), units=v.units.filter(u=>u.tile===tile)
   const active=units.find(u=>u.id===id)??city??units[0]
@@ -105,6 +106,8 @@ export function hoverDetails(v:View,tile:number,id:number|null) {
     const moves=mine?u.moves+' / '+movement(u.kind,v.self)+' moves':''
     detail=meter('Health '+u.hp,u.hp,100,moves)
   }
+  const forecast=!mine&&battleForecast(v,selected,tile)
+  if(forecast) detail+='<small>'+escapeHtml(forecast.text)+'</small>'
   const html=`<div class="hc-header" style="--team:${nation.color}">
     <span class="hc-portrait">${image}</span>
     <div><small>${nation.name}</small><strong dir="auto">${title}</strong><span>${line}</span></div>
@@ -219,7 +222,7 @@ export class HoverCard {
   private show(id:number|null,refresh=false) {
     if(!this.active || !this.view || document.querySelector('dialog[open]')) return this.hide()
     const {tile,center,width}=this.active, box=this.box
-    const next=hoverDetails(this.view,tile,id)
+    const next=hoverDetails(this.view,tile,id,this.selected)
     // A multiplayer refresh must not redirect a click to a different unit.
     if(!next || refresh && next.id!==id) return this.hide()
     if(next.html!==this.card?.html) box.innerHTML=next.html

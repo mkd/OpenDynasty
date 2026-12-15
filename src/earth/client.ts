@@ -16,6 +16,7 @@ import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { frontierSites } from './frontier.ts'
 import { dismissTip, resetTips } from './frontier-guide.ts'
+import { battleForecast } from './battle.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
 import { cityName, escapeHtml } from './names.ts'
@@ -464,6 +465,10 @@ async function send(cmd:Command) {
     const field=document.querySelector<HTMLInputElement>('#found-name')
     if(field?.dataset.unit===String(cmd.unit) && field.value.trim())
       cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}
+  }
+  if(cmd.type==='move') {
+    const forecast=battleForecast(room.view,cmd.unit,cmd.tile)
+    if(forecast&&!confirm(forecast.text+'\nContinue?')) return
   }
   if(cmd.type==='religion'&&!confirm('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.')) return
   if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm('Declare war on '+civs[room.view.players[cmd.player].civ].name+'?')) return
