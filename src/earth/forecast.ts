@@ -1,13 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { production } from './content.ts'
+import { distance, withWorld } from './geography.ts'
 import { usesCitizen } from './roster.ts'
 import { cityIncome, growth } from './rules.ts'
-import type { City, View, Yield } from './types.ts'
+import type { City, Improvement, View, Yield } from './types.ts'
 
 export const capacity=(v:View)=>v.self.techs.includes('biology')?20:12
 
 export function growthTime(c:City,y:Yield) {
   return Math.max(1,Math.ceil((growth(c)-c.food)/y.food))
+}
+
+/** City yields at the next harvest if this is the only change. Each owned
+ * city sees three rings, so its entire two-ring work area is in the view. */
+export function improvementForecast(v:View,tile:number,choice:Improvement) {
+  const proposed={...v.improvements,[tile]:choice}
+  const cities=v.cities.filter(c=>c.owner===v.me && distance(c.tile,tile)<=2)
+  return withWorld(v.mapSeed,()=>cities.map(city=>({
+    city, before:v.yields[city.id], after:cityIncome(city,v.self,proposed)
+  })),v.players.length)
 }
 
 // Each server update delivers a fresh View. Reuse its estimates between the

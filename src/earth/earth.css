@@ -114,7 +114,7 @@ header nav button.plain{width:38px;border:var(--line);padding:0;border-radius:50
 .highlight ol{margin:6px 0;padding-left:22px}
 #details .row>*{flex:1}
 .choice,.highlight,.civil{text-align:left;padding:12px;gap:5px;line-height:1.3}
-.choice small{line-height:1.4}
+.choice small{line-height:1.4;overflow-wrap:anywhere}
 .highlight,.civil{border:var(--line);border-radius:6px;background:#06202a73}
 .civil .row{margin-top:6px}
 .civil button{font-size:13px;padding:7px}

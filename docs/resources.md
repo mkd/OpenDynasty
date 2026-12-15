@@ -26,6 +26,12 @@ Citizens prioritize food, then production, defense and gold. For example, a size
 
 Food, production and gold count each harvest. Workers can add farms, mines and roads separately. Resource production counts toward government bonuses and conversion into research. Each point of defense strengthens the defending unit on the city hex and adds to the +5 from walls. An empty city still needs a garrison.
 
+## Worker improvements
+
+Select a worker to preview each available order. A hex holds one farm, mine or road at a time. The order names any improvement it replaces and shows the net change per turn for each of your cities within two hexes. One improvement can benefit several cities.
+
+Each city counts up to one improvement of **each type** per citizen. A size-one city can benefit from a farm, a mine and a road at once. A second mine adds no production there until the city grows. Geometry increases each counted mine’s base production from one to two. The preview includes government bonuses and any conversion to research. Connected roads reduce movement cost even when a city has reached its limit for road income.
+
 ## Map and saved games
 
 [Resource placement](../src/earth/resources.ts) uses fixed Earth tile IDs, terrain and a small set of balanced starting districts. The locations are designed for gameplay and approximate each biome. Version 0.6 replaces deer with fruit in parts of Africa and Oceania, preserving the same food and research requirements. Cattle and horses represent domestic stock. Version 0.7 adds nine starting districts on Earth. For a given map and version, resources stay in place across solo games, multiplayer rooms and saved worlds, regardless of which civilizations are playing. Computer settlers only score resources on explored hexes.

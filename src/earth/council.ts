@@ -6,14 +6,14 @@ import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
 import { growthLabel } from './pieces.ts'
 import { resourceAt, resources as deposits } from './resources.ts'
 import { district, hexResource } from './resourceui.ts'
-import { forecast } from './forecast.ts'
+import { forecast, improvementForecast } from './forecast.ts'
 import { portrait } from './atlas.ts'
 import { roster, canAutomate, skills } from './roster.ts'
 import { mission, onWatch, readyForOrders } from './duty.ts'
 import { status } from './status.ts'
 import { buildError, localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
-import type { City, Command, Unit, View, Yield } from './types.ts'
+import type { City, Command, Improvement, Unit, View, Yield } from './types.ts'
 
 export const sections={land:'Map',science:'Research',state:'Society',world:'World'}
 export type Section=keyof typeof sections
@@ -24,6 +24,18 @@ const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h
 const bar=(now:number,max:number)=>`<div class="rail"><i style="width:${Math.min(100,100*now/max)}%"></i></div>`
 const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(riverTiles.has(i)?' · River':'')
 const rise=(value:number)=>value>0?'+'+value:String(value)
+function improvementHint(v:View,tile:number,choice:Improvement) {
+  const previous=v.improvements[tile], lines:string[]=[]
+  if(previous) lines.push('<span class="reason">Replaces the '+escapeHtml(previous)+'.</span>')
+  for(const {city,before,after} of improvementForecast(v,tile,choice)) {
+    const changes=(Object.keys(defs) as (keyof Yield)[]).filter(key=>before[key]!==after[key])
+      .map(key=>rise(after[key]-before[key])+' '+key)
+    const result=changes.length?changes.join(', ')+' per turn':'No change at this population'
+    lines.push('<bdi>'+escapeHtml(city.name)+'</bdi> · '+result)
+  }
+  if(choice==='road') lines.push('Travel between road hexes costs half a move.')
+  return lines.join('<br>')
+}
 export function resources(v:View) {
   return (Object.keys(defs) as (keyof Yield)[]).map(id=>{
     const value=id==='gold'||id==='faith'?v.self[id]:null
@@ -149,9 +161,10 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       }
       main+=problem?hexResource(v,tile):district(v,tile)
     }
-    if(meta.skill==='improve') main=(['farm','mine','road'] as const).map(choice=>act({type:'improve',unit:u.id,choice},
-      'Build '+choice,({farm:'+2 food',mine:'+1 production',road:'Faster movement and +1 gold'})[choice],
-      !u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements))).join('')
+    if(meta.skill==='improve') main=(['farm','mine','road'] as const).map(choice=>{
+      const reason=!u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements)
+      return act({type:'improve',unit:u.id,choice},'Build '+choice,reason?'':improvementHint(v,tile,choice),reason)
+    }).join('')
     if(canAutomate(u.kind)) main+=act({type:'auto',unit:u.id},meta.skill==='improve'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
     const job=mission(u,p,v.units,v.cities)
     if(job) main+=act({type:'mission',unit:u.id},job.label,job.help,job.error)
