@@ -52,16 +52,19 @@ export function chooseJob(v:View,u:Unit):Job|undefined {
     if(!sites.length) continue
     const before=cityIncome(city,v.self,planned,v.claims)
     for(const choice of ['farm','mine','road'] as const) {
-      // Equal improvements in the same district give the same output.
-      const tile=sites.find(t=>!improveError(t,choice,v.cities,v.me,v.self,planned,v.claims))
-      if(tile===undefined) continue
-      planned[tile]=choice
-      const gain=benefit(city,before,cityIncome(city,v.self,planned,v.claims),cap)
-      delete planned[tile]
-      if(gain<=0) continue
-      const step=reachable.get(tile)!
-      const score=gain/(1+step.cost/allowance)
-      if(!best||score>best.score) best={tile,choice,score,...step}
+      // Isolated and connected roads can have different yields. For
+      // uniform improvements the cheapest reachable site is sufficient.
+      const linked=choice==='road'&&v.self.living&&v.self.techs.includes('steam')
+      for(const tile of sites) {
+        if(improveError(tile,choice,v.cities,v.me,v.self,planned,v.claims)) continue
+        planned[tile]=choice
+        const gain=benefit(city,before,cityIncome(city,v.self,planned,v.claims),cap)
+        delete planned[tile]
+        const step=reachable.get(tile)!
+        const score=gain/(1+step.cost/allowance)
+        if(score>0&&(!best||score>best.score)) best={tile,choice,score,...step}
+        if(!linked) break
+      }
     }
   }
   return best

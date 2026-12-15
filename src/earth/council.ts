@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { infrastructurePanel } from './infrastructure.ts'
 import { displayDate, turnLabel } from './calendar.ts'
 import { prefs } from './preferences.ts'
 import { count, term, tr } from './i18n.ts'
@@ -76,7 +77,7 @@ export function summary(v:View) {
   ):tr('Alliances add 10% science and 2 gold per partner.','Cada alianza aporta un 10 % de ciencia y 2 de oro.')
   return `<p>${tr('Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.',
       'Cada cosecha aporta ciencia, oro y fe al imperio. Las ciudades usan alimentos para crecer y producción para construir.')}</p>
-    ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>'+tr('Found a city to begin earning resources.','Funda una ciudad para obtener recursos.')+'</p>'}
+    ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`+infrastructurePanel(v,c)).join('')||'<p>'+tr('Found a city to begin earning resources.','Funda una ciudad para obtener recursos.')+'</p>'}
     <p>${tr('Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.',
       'Cada habitante aprovecha un recurso en la ciudad o en un hexágono adyacente. Estos beneficios se incluyen en los ingresos de la ciudad. La defensa refuerza la guarnición.')}</p>
     <p>${partners} ${tr('Spend gold to finish city production early. Establish a faith to hold festivals.',
@@ -155,7 +156,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       '<div>'+localYield(y)+'</div><small>'+tr('Growth ','Crecimiento ')+(c.population>=cap?tr('at capacity','al máximo'):c.food+' / '+growth(c))+tr(' · Founded ',' · Fundación ')+displayDate(c.founded)+'</small>'+
       `<div class="highlight"><div class="between"><b>${term(b?.name??'Research')}</b><small>${c.building==='governor'?term('Governor'):tr('Your order','Tu orden')}</small></div>
       ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+tr(' gold to fund',' de oro para financiar'):tr(' · Funded',' · Financiado'))+'</small>':'<small>'+tr('Half of production becomes science.','La mitad de la producción se convierte en ciencia.')+'</small>'}</div>`+
-      `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+district(v,c)
+      `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+infrastructurePanel(v,c)+district(v,c)
   }
   function unit(u:Unit) {
     const tile=u.tile
