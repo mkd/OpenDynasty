@@ -27,7 +27,10 @@ function entry(name:string,form:Form,requires:string,cost:number,power:number,mo
   const domain:Domain=['sail','steamship','carrier','sub','storm'].includes(form)?'sea':
     ['plane','rotor','jet','orb','saucer'].includes(form)?'air':'land'
   const combat=power>0
-  return {name,form,requires,cost,power,moves,skill,domain,sight,combat,category:'unit' as const,
+  // Keep the historical weight for bot selection and refit eligibility.
+  // Civilian designs can defend even though they cannot initiate battle.
+  const attack=power, defense=power||(form==='explorer'?3:1)
+  return {name,form,requires,cost,power,attack,defense,moves,skill,domain,sight,combat,category:'unit' as const,
     detail:skills[skill]+' '+(combat?power+' strength · ':'')+moves+' base moves · '+sight+' sight'}
 }
 export const roster={

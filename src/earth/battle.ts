@@ -2,7 +2,7 @@
 import { term, tr } from './i18n.ts'
 import { neighbors, withWorld } from './geography.ts'
 import { roster } from './roster.ts'
-import { availableMoves, localDefense, strength } from './rules.ts'
+import { attackAt, availableMoves, localDefense, strength } from './rules.ts'
 import type { View } from './types.ts'
 
 export function battleDamage(attack:number,defense:number) {
@@ -24,7 +24,7 @@ export function battleForecast(v:View,id:number|null,tile:number) {
     if(!availableMoves(u,v.self,v.units,v.cities,v.relations,v.improvements).includes(tile)) return
     const city=v.cities.find(c=>c.tile===tile&&c.owner!==v.me)
     const skill=roster[u.kind].skill
-    const attack=strength(u,v.self)+(city&&skill==='siege'?6:0)
+    const attack=attackAt(u.kind,v.self,!!city)
     const unclear=neighbors(tile).some(t=>!v.visible.includes(t))
     let weak=0,strong=0
     for(const enemy of defenders) {

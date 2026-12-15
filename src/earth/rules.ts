@@ -10,7 +10,7 @@ import { cityResources } from './resources.ts'
 import type {City, Empire, Improvement, Kind, Unit, Yield} from './types.ts'
 
 export { radius }
-export function movement(kind:Kind,p:Empire) {
+export function movement(kind:Kind,p:Pick<Empire,'techs'>) {
   return roster[kind].moves+Number(p.techs.includes('engineering'))+Number(p.techs.includes('transport'))
 }
 export function passable(tile:number,p:Empire,kind?:Kind) {
@@ -124,14 +124,25 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
   return out
 }
 export function growth(c:City) { return 12+6*c.population }
-export function strength(unit:Pick<Unit,'kind'>,p:Pick<Empire,'techs'|'era'|'government'>) {
-  const entry=roster[unit.kind]
-  if(!entry.combat) return unit.kind==='explorer'?3:1
-  const metal=unit.kind==='warrior' && p.techs.includes('metal')?3:0
-  const veteran=unit.kind==='warrior'?p.era*2:0
-  return entry.power+metal+veteran+(p.government==='monarchy'?2:0)
+type Development=Pick<Empire,'techs'|'era'|'government'>
+// A design's ratings include permanent empire bonuses only. Its full
+// movement allowance is independent of moves already spent this turn.
+export function unitRatings(kind:Kind,p?:Development) {
+  const model=roster[kind]
+  const veteran=kind==='warrior'&&p?p.era*2+(p.techs.includes('metal')?3:0):0
+  const bonus=veteran+(model.combat&&p?.government==='monarchy'?2:0)
+  return {attack:model.attack+bonus,defense:model.defense+bonus,moves:p?movement(kind,p):model.moves}
 }
-export function localDefense(u:Unit,all:Unit[]) {
+export function strength(unit:Pick<Unit,'kind'>,p:Development) {
+  return unitRatings(unit.kind,p).defense
+}
+export function cityAttackBonus(kind:Kind) {
+  return roster[kind].skill==='siege'?6:0
+}
+export function attackAt(kind:Kind,p:Development,againstGarrison:boolean) {
+  return unitRatings(kind,p).attack+(againstGarrison?cityAttackBonus(kind):0)
+}
+function defensiveBonuses(u:Unit,all:Unit[]) {
   const skill=roster[u.kind].skill
   const fort=u.stance==='fortified'?Math.ceil(roster[u.kind].power*.35)+(skill==='guard'?4:0):0
   const terrainBonus=skill==='terrain' && ['forest','hills','mountains'].includes(terrain[u.tile])?4:0
@@ -142,7 +153,17 @@ export function localDefense(u:Unit,all:Unit[]) {
     if(helper==='rally') support=Math.max(support,3)
     if(helper==='patrol'&&!land(u.tile)) support=4
   }
-  return fort+terrainBonus+support
+  return {fort,terrainBonus,support,total:fort+terrainBonus+support}
+}
+export function localDefense(u:Unit,all:Unit[]) {
+  return defensiveBonuses(u,all).total
+}
+// Take the same unit and city into account for the HUD and for combat.
+export function fieldRatings(u:Unit,p:Empire,all:Unit[],home?:City) {
+  const base=unitRatings(u.kind,p)
+  const {fort,terrainBonus,support,total}=defensiveBonuses(u,all)
+  const city=home&&home.owner===u.owner&&home.tile===u.tile?cityDefense(home,p):0
+  return {...base,defense:base.defense+total+city,bonuses:{fort,terrain:terrainBonus,support,city}}
 }
 export function atWar(relation:string) {return relation==='war'||relation.startsWith('truce')}
 export function canFortify(u:Unit) {

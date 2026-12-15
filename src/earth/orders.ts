@@ -13,7 +13,7 @@ import { upgradeQuote } from './upgrades.ts'
 import { battleDamage } from './battle.ts'
 import { planRoute, type Route } from './route.ts'
 import { cityName, nextCityName } from './names.ts'
-import { movement, canFortify, localDefense, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, productionPrice, rushCost, siteError, strength } from './rules.ts'
+import { movement, canFortify, fieldRatings, availableMoves, buildError, cityDefense, currentBuild, growth, improveError, moveCost, productionPrice, rushCost, siteError, attackAt } from './rules.ts'
 import { check, news, observe, visible } from './state.ts'
 import type { Command, Game, Improvement, Unit } from './types.ts'
 
@@ -44,12 +44,12 @@ function enter(g:Game,u:Unit,tile:number) {
   check(availableMoves(u,p,g.units,g.cities,g.relations[me],g.improvements).includes(tile),'That tile is out of reach or occupied. Check movement, treaties and sailing.')
   u.moves-=moveCost(u.tile,tile,g.improvements)
   const city=g.cities.find(c=>c.tile===tile&&c.owner!==me)
-  const hold=(a:Unit)=>strength(a,g.players[a.owner])+localDefense(a,g.units)
+  const hold=(a:Unit)=>fieldRatings(a,g.players[a.owner],g.units).defense
   const enemy=g.units.filter(x=>x.tile===tile&&x.owner!==me).sort((a,b)=>hold(b)-hold(a))[0]
   const meta=roster[u.kind]
   if(enemy) {
     const garrison=city?cityDefense(city,g.players[city.owner]):0
-    const attack=strength(u,p)+(city && meta.skill==='siege'?6:0)
+    const attack=attackAt(u.kind,p,!!city)
     const defense=hold(enemy)+garrison
     u.moves=0
     u.task='clash'
