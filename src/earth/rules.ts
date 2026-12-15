@@ -131,9 +131,16 @@ export function canFortify(u:Unit) {
 export function cityDefense(city:City,p:Empire) {
   return cityResources(city,p).defense+(city.buildings.includes('walls')?5:0)
 }
+// Walk the project prerequisites once, counting shared discoveries only once.
+const marsTechs=new Set(projects.map(id=>production[id].requires))
+for(const id of marsTechs) for(const need of techs[id].requires) marsTechs.add(need)
 export function progress(p:Empire) {
-  const all=Object.keys(techs)
-  return Math.round(75*p.techs.length/all.length + 25*p.projects.length/projects.length)
+  const known=p.techs.filter(id=>marsTechs.has(id)).length
+  return Math.round(75*known/marsTechs.size + 25*p.projects.length/projects.length)
+}
+// The last human's elimination uses the original score, including optional civics.
+export function inheritanceScore(p:Empire) {
+  return Math.round(75*p.techs.length/Object.keys(techs).length + 25*p.projects.length/projects.length)
 }
 export function availableMoves(u:Unit,p:Empire,units:Unit[],cities:City[],relations:string[],improvements:Record<number,Improvement>) {
   return neighbors(u.tile).filter(tile=>{

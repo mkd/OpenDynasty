@@ -300,9 +300,12 @@ test('a civilization can reach Mars from the initial year through legal commands
   const build=(choice:string):Command=>({type:'build',city:g.cities[0].id,choice})
   g=until(g,s=>s.players[0].techs.includes('mars'),3000)
   assert.ok(g.players[0].techs.includes('fusion'))
+  assert.deepEqual(Object.keys(techs).filter(t=>!g.players[0].techs.includes(t)),['republic','parliament'])
+  assert.equal(project(g,0).self.progress,75)
   assert.throws(()=>issue(g,build('colony')))
   for(const id of projects) {
     assert.equal(g.winner,null)
+    assert.ok(project(g,1).players[0].progress<100)
     g=issue(g,build(id))
     assert.throws(()=>issue(g,{type:'rush',city:g.cities[0].id}))
     const pending=issue(g,end)
@@ -312,7 +315,25 @@ test('a civilization can reach Mars from the initial year through legal commands
   }
   assert.equal(g.winner,0)
   assert.match(g.reason,/Mars/)
+  assert.equal(g.players[0].progress,100)
+  assert.equal(project(g,1).players[0].progress,100)
+  const legacy=reload(g)
+  legacy.players[0].progress=95
+  assert.equal(project(legacy,0).self.progress,100)
+  assert.equal(legacy.players[0].progress,95)
   assert.throws(()=>issue(reload(g),end))
+})
+
+test('the last human falling still awards Earth by all discoveries, not the Mars display',()=>{
+  const g=createGame(['egypt'],2)
+  g.units=g.units.filter(u=>u.owner!==0)
+  g.players[1].techs=Object.keys(techs).filter(t=>!['republic','parliament'].includes(t))
+  g.players[2].techs=Object.keys(techs).filter(t=>t!=='mars')
+  const {players}=project(g,0)
+  assert.ok(players[1].progress>players[2].progress)
+  const final=issue(g,end)
+  assert.match(final.reason,/last human/)
+  assert.equal(final.winner,2)
 })
 
 test('navigation routes units across the date line, keeping a straight course in open water',()=>{

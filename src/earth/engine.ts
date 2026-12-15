@@ -3,7 +3,7 @@ import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
 import { withWorld } from './geography.ts'
 import { order, wakeWatch } from './orders.ts'
-import { cost, currentBuild, growth, movement, progress } from './rules.ts'
+import { cost, currentBuild, growth, inheritanceScore, movement, progress } from './rules.ts'
 import { automatic, runBot } from './rival.ts'
 import { addUnit, check, news, observe, researchTarget, totals } from './state.ts'
 import type { Command, Game, Kind } from './types.ts'
@@ -71,7 +71,7 @@ function checkSurvival(g:Game) {
   })
   finish(g)
   if(g.winner===null&&g.players.every(p=>p.bot||p.eliminated)) {
-    g.winner=g.players.map((_,i)=>i).filter(i=>!g.players[i].eliminated).sort((a,b)=>progress(g.players[b])-progress(g.players[a]))[0]
+    g.winner=g.players.map((_,i)=>i).filter(i=>!g.players[i].eliminated).sort((a,b)=>inheritanceScore(g.players[b])-inheritanceScore(g.players[a]))[0]
     g.reason='The last human civilization has fallen. The leading rival inherits Earth.'
   }
 }

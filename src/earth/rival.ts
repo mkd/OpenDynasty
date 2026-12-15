@@ -133,7 +133,8 @@ function guard(g:Game,me:number,u:Unit,view:View) {
 // Estimate the savings before spending. A project can never be bought,
 // and paying for next harvest's delivery cannot make it arrive any sooner.
 function invest(g:Game,v:View,cities:City[]) {
-  const p=v.self
+  // The projected leader is a snapshot. Read the actual remaining treasury after each order.
+  const p=g.players[v.me]
   const priority=['settler','library','university','factory','institute','granary','market']
   const queue=cities.map(city=>({city,key:currentBuild(city,p)}))
     .filter(x=>priority.includes(x.key)).sort((a,b)=>priority.indexOf(a.key)-priority.indexOf(b.key))

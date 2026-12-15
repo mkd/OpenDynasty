@@ -137,7 +137,8 @@ function playerView(g:Game,me:number):View {
     id:u.id,owner:u.owner,kind:u.kind,tile:u.tile,hp:u.hp,moves:u.moves,target:null,auto:false,asleep:false})
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
-  return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,self,units,cities,improvements,visible:[...sight],explored:self.explored,
+  return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
+    self:{...self,progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}
 }
 export function researchTarget(p:Empire) {
