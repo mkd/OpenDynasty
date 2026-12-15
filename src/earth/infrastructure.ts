@@ -37,12 +37,9 @@ export function infrastructure(c:City,p:Empire,works:Works,claims?:Borders) {
 export function infrastructureHint(p:Empire,id:string) {
   if(!p.living) return ''
   switch(id) {
-    case 'steam':return tr(' Rail freight adds 2 production per connected road at a factory, up to two roads per city.',
-      ' El tren de mercancías suma 2 de producción por camino conectado a una fábrica, hasta dos por ciudad.')
-    case 'electricity':return tr(' A market with a connected road earns 2 more gold from the power grid.',
-      ' Un mercado con un camino conectado gana 2 de oro más gracias a la red eléctrica.')
-    case 'transport':case 'physics':return tr(' Global transport and Modern physics open an airport at research institutes with two connected roads. Visiting scholars add 4 science.',
-      ' Transporte mundial y Física moderna abren un aeropuerto en institutos con dos caminos conectados. Los visitantes suman 4 de ciencia.')
+    case 'steam':return tr(' Factory rail freight adds 2 production per road link, up to 2 links.',' El tren de mercancías suma 2 de producción por camino conectado a la fábrica. Máximo 2 caminos.')
+    case 'electricity':return tr(' Power adds 2 gold to markets with a road link.',' La red eléctrica da 2 de oro al mercado con un camino conectado.')
+    case 'transport':case 'physics':return tr(' Airports add 4 science. Requires Global transport, Modern physics, a research institute and 2 road links.',' Un aeropuerto suma 4 de ciencia. Requiere Transporte mundial, Física moderna, un instituto y 2 caminos conectados.')
     default:return ''
   }
 }
@@ -67,7 +64,6 @@ export function infrastructurePanel(v:View,c:City) {
       tr('+2 production per road','+2 de producción por camino'),production,'factory',[],1)+
     service(tr('Power grid','Red eléctrica'),tr('+2 gold','+2 de oro'),gold,'market',['electricity'],1)+
     service(tr('Airport','Aeropuerto'),tr('+4 science','+4 de ciencia'),science,'institute',['transport','physics'],2)+
-    '<p>'+tr('Start a road in or beside this city and extend it within its border. One resident works each link. Bonuses shown before government effects.',
-      'Empieza un camino en la ciudad o junto a ella y prolóngalo sin salir de su territorio. Cada tramo necesita un habitante. Bonificaciones antes de aplicar los efectos del gobierno.')+
+    '<p>'+tr('Link roads inside city borders, starting in or beside the city. Each link needs a resident. Bonuses exclude government effects.','Conecta caminos dentro del territorio desde la ciudad o una casilla vecina. Un habitante por tramo. Bonos sin efectos del gobierno.')+
     '</p></details>'
 }

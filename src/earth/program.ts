@@ -26,7 +26,7 @@ export function programPanel(v:View,act:Button) {
   const known=v.self.techs
   const learned=tr('Prerequisite already researched.','Requisito ya investigado.')
   const transport=(known.includes('navigation')?'':tr('Ocean passage. ','Navegación oceánica. '))+
-    tr('Extra movement and market income.','Más movimiento e ingresos de los mercados.')+
+    tr('More movement and market gold.','Más movimiento y oro del mercado.')+
     (v.self.living?tr(' Airports add 4 science at research institutes with two connected roads.',
       ' Los aeropuertos aportan 4 de ciencia a los institutos con dos caminos conectados.'):'')
   const benefit={
@@ -35,7 +35,7 @@ export function programPanel(v:View,act:Button) {
   }
   if(v.self.techs.includes('flight')) return '<small>'+tr('Orbital flight via ','Vuelo orbital por ')+name[selected]+'</small>'
   return '<div class="highlight"><details data-section="program"><summary>'+tr('Flight program','Programa espacial')+' · '+name[selected]+'</summary>'+
-    '<p>'+tr('Choose the second prerequisite alongside Modern physics. Estimates use today’s science. The other path stays available.','Elige el segundo requisito además de Física moderna. Los cálculos usan la ciencia actual. La otra vía seguirá disponible.')+'</p>'+
+    '<p>'+tr('You need Modern physics and one path below. You can switch paths. Times use current science.','Necesitas Física moderna y una de estas rutas. Puedes cambiar de ruta. Plazos según la ciencia actual.')+'</p>'+
     (['transport','consortium'] as const).map(choice=>{
       const {turns}=estimateProgram(v,choice)
       return act({type:'program',choice},name[choice],(Number.isFinite(turns)?duration(turns,v.turn):tr('Awaiting science','Sin ciencia'))+' · '+benefit[choice],

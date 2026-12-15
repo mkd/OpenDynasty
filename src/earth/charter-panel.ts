@@ -27,9 +27,9 @@ export function civicPanel(v:View,act:Button) {
   const p=v.self, cities=v.cities.filter(c=>c.owner===v.me)
   if(!p.modern||!cities.length) return ''
   const h=p.heritage, label=tr('Tradition','Tradición')
-  const desc={tide:tr('Gold · stronger near the coast','Oro · mejora junto a la costa'),
-    terrace:tr('Food · stronger near grassland or rivers','Comida · mejora en praderas o ríos'),
-    forge:tr('Production · stronger near hills or mountains','Producción · mejora en colinas o montañas')}
+  const desc={tide:tr('More gold near coasts','Más oro junto a la costa'),
+    terrace:tr('More food near grassland or rivers','Más comida junto a praderas o ríos'),
+    forge:tr('More production near hills or mountains','Más producción junto a colinas o montañas')}
   const cards=(Object.keys(traditions) as Tradition[]).filter(key=>!h||h.choice===key).map(choice=>{
     const profits=cities.map(c=>escapeHtml(c.name)+' +'+benefits(c.tile,choice).amount).join(' · ')
     return act({type:'tradition',choice},h?tr('Rename tradition','Renombrar tradición'):term(traditions[choice]),desc[choice]+'<br>'+profits)
@@ -41,8 +41,8 @@ export function civicPanel(v:View,act:Button) {
   return tradition+'<div class="highlight"><details data-section="patron"><summary>'+tr('Patronage','Mecenazgo')+' · '+p.faith+'</summary><div class="trade-panel">'+
     (p.patron?'<small>'+tr('Seat of learning','Sede del saber')+' · '+escapeHtml(cities.find(c=>c.id===p.patron)?.name??tr('Occupied','Ocupada'))+'</small>':'')+
     cities.map(c=>'<b>'+escapeHtml(c.name)+'</b>'+
-    (p.patron?'':act({type:'patron',city:c.id},tr('Dedicate city · 30 faith','Consagrar ciudad · 30 de fe'),tr('Permanent seat · +3 science and +1 faith each turn','Sede permanente · +3 de ciencia y +1 de fe por turno'),p.faith<30?tr('Needs 30 faith','Requiere 30 de fe'):''))+
-    act({type:'assembly',city:c.id},tr('Assembly · 60 faith','Asamblea · 60 de fe'),'+'+assemblyScience(v.yields[c.id])+tr(' science now. Five-turn cooldown.',' de ciencia ahora. Espera cinco turnos.'),
+    (p.patron?'':act({type:'patron',city:c.id},tr('Dedicate city · 30 faith','Consagrar ciudad · 30 de fe'),tr('Permanent · +3 science, +1 faith per turn','Permanente · +3 de ciencia y +1 de fe por turno'),p.faith<30?tr('Needs 30 faith','Requiere 30 de fe'):''))+
+    act({type:'assembly',city:c.id},tr('Assembly · 60 faith','Asamblea · 60 de fe'),'+'+assemblyScience(v.yields[c.id])+tr(' science now · Every 5 turns',' de ciencia ahora · Cada 5 turnos'),
       (p.nextAssembly??0)>v.turn?tr('Next on turn ','Siguiente turno ')+p.nextAssembly:p.faith<60?tr('Needs 60 faith','Requiere 60 de fe'):'')).join('')+
     '</div></details></div>'
 }

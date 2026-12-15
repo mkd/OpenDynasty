@@ -120,8 +120,7 @@ function effects(view:View,steps:ReturnType<typeof studyPlan>) {
       ${moves?'<span>'+icon('route')+' +'+moves+tr(' movement',' movimiento')+'</span>':''}${amounts}
     </div>
     <small>${tr('Science still needed','Ciencia pendiente')} · ${number(science)}</small>
-    ${amounts?'<small>'+tr('Per turn across current cities, including prerequisites and any change in governor orders. Excludes trade and alliances.',
-      'Por turno en tus ciudades actuales, con requisitos y cambios de órdenes del gobernador. Se excluyen comercio y alianzas.')+'</small>':''}
+    ${amounts?'<small>'+tr('City totals per turn include prerequisites and governor changes. Trade and alliances excluded.','Totales urbanos por turno, con requisitos y cambios del gobernador. Sin comercio ni alianzas.')+'</small>':''}
   </section>`
 }
 
@@ -141,20 +140,20 @@ function details(view:View,id:string,steps:ReturnType<typeof studyPlan>) {
   const timing=last&&Number.isFinite(last.total)?
     `<strong>${time(last.total,view.turn)}</strong>
     <small>${tr('Estimated by ','Fecha estimada ')}${displayDate(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
-    : '<small>'+tr('Establish a city to start earning science.','Funda una ciudad para ganar ciencia.')+'</small>'
+    : '<small>'+tr('Found a city to earn science.','Funda una ciudad para ganar ciencia.')+'</small>'
   return `<div class="rt-name">${glyph(id)}<div>
     <span class="kicker">${ageLabel(techAge(id))}</span><h3>${term(t.name)}</h3></div></div>
     <div class="rt-estimate">
-      <small>${number(cost(id))}${tr(' science',' de ciencia')}${last?(steps.length>1?' · '+steps.length+tr(' steps in total',' pasos en total'):''):' · '+term('Discovered')}</small>
+      <small>${number(cost(id))}${tr(' science',' de ciencia')}${last?(steps.length>1?' · '+steps.length+tr(' steps',' pasos'):''):' · '+term('Discovered')}</small>
       ${last?timing:''}
     </div>
     <p class="rt-effect">${term(t.effect)}${infrastructureHint(view.self,id)}</p>
-    ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>'+tr('Change the prerequisites in Society → Flight program.','Cambia los requisitos en Sociedad → Programa espacial.')+'</p>':''}
+    ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>'+tr('Choose a path in Society → Flight program.','Elige la ruta en Sociedad → Programa espacial.')+'</p>':''}
     ${effects(view,steps)}
     ${unlocks?'<h4>'+tr('Unlocks','Desbloquea')+'</h4>'+unlocks:''}
     ${group('Requires',prerequisites(id,view.self.program))}${group('Leads to',successors(id,view.self.program))}
     ${steps.length>1?`<h4>${tr('Research order','Orden de investigación')}</h4>
-    <small>${tr('Scholars follow the steps automatically at the current science rate.','Los investigadores siguen los pasos automáticamente al ritmo científico actual.')}</small>
+    <small>${tr('Research follows this order automatically.','La investigación sigue este orden automáticamente.')}</small>
     <ol>${steps.map(s=>'<li>'+link(s.id,'<small>'+time(s.turns,view.turn+s.total-s.turns)+'</small>')+'</li>').join('')}</ol>`:''}`
 }
 
@@ -184,7 +183,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
       </nav>
       <div class="rt-tools">
         <select aria-label="${tr('Jump to discovery','Ir al descubrimiento')}">${options}</select>
-        <button data-cmd="focus" aria-pressed="false" aria-label="${tr('Trace path','Ver ruta')}" title="${tr('Highlight the steps to your selection','Resaltar los pasos hasta tu selección')}">${icon('route')} <span>${tr('Trace path','Ver ruta')}</span></button>
+        <button data-cmd="focus" aria-pressed="false" aria-label="${tr('Trace path','Ver ruta')}" title="${tr('Show the research path','Mostrar la ruta de investigación')}">${icon('route')} <span>${tr('Trace path','Ver ruta')}</span></button>
         <button data-cmd="out" aria-label="${tr('Zoom out','Alejar')}">−</button>
         <button data-cmd="reset" title="${tr('Reset zoom','Restablecer zoom')}" aria-label="${tr('Reset zoom','Restablecer zoom')}"></button>
         <button data-cmd="in" aria-label="${tr('Zoom in','Acercar')}">+</button>
