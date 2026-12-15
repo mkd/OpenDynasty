@@ -18,8 +18,8 @@ for candidate in "$(command -v node || true)" /opt/homebrew/bin/node /usr/local/
   fi
 done
 if [[ -z "$runtime" ]]; then echo "The preview needs Node.js 24.15 or later." >&2; exit 1; fi
-export OD_BIND=127.0.0.1 OD_PORT=5190 OD_ORIGIN='' OD_COOKIE_PATH=/api/ OD_GUEST=1 OD_SIGNUP=1
-export OD_DATA_DIR="${OD_PREVIEW_DATA:-$HOME/Library/Application Support/OpenDynasty/Preview-0.9}"
+export OD_BIND=127.0.0.1 OD_PORT=5192 OD_PREVIEW_ONE=1 OD_ORIGIN='' OD_COOKIE_PATH=/api/ OD_GUEST=1 OD_SIGNUP=1
+export OD_DATA_DIR="${OD_PREVIEW_DATA:-$HOME/Library/Application Support/OpenDynasty/Preview-1.0}"
 url="http://$OD_BIND:$OD_PORT/"
 open_preview() {
   echo "Play locally at $url"
@@ -29,7 +29,7 @@ same_build() {
   curl -q --noproxy '*' -fsS --max-time 2 "$url" 2>/dev/null | cmp -s - dist/index.html
 }
 if same_build; then open_preview; exit 0; fi
-echo "OpenDynasty 0.9 preview · Solo → Living Frontiers"
+echo "OpenDynasty 1.0 RC 1 · Solo → Living Frontiers"
 echo "Keep this window open while you play. Press Control-C to stop."
 "$runtime" server/index.mjs &
 pid=$!

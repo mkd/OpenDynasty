@@ -44,7 +44,7 @@ async function payload(req) {
   throw new RequestError(400, 'Send a valid JSON object.')
 }
 
-export function createHost({ dist, database, restore, origin, cookiePath = '/', signup = true, guest = true }) {
+export function createHost({ dist, database, restore, origin, previewOne = false, cookiePath = '/', signup = true, guest = true }) {
   if (!/^\/(?:[A-Za-z0-9_-]+\/)*$/.test(cookiePath))
     throw new Error('OD_COOKIE_PATH must be a path such as / or /opendynasty/.')
   const files = publicFiles(dist)
@@ -60,7 +60,8 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
   const rooms = openRooms(store.db)
   const deliver = viewDelivery()
   // The __Host- prefix requires Path=/. Use a separate cookie on shared hosts.
-  const cookie = cookiePath === '/' ? (origin ? '__Host-od' : 'od')
+  // Local HTTP cookies are shared across ports. Keep earlier previews signed in.
+  const cookie = previewOne && !origin ? 'od_preview_one' : cookiePath === '/' ? (origin ? '__Host-od' : 'od')
     : (origin ? '__Secure-opendynasty' : 'opendynasty')
   function setCookie(res, token) {
     res.setHeader('Set-Cookie', `${cookie}=${token}; Path=${cookiePath}; HttpOnly; SameSite=Strict; Max-Age=${token ? lifetime : 0}`

@@ -35,6 +35,7 @@ if (directory === dist || directory.startsWith(dist + sep))
 const server = createHost({
   dist, database: join(directory, 'campaigns.sqlite'), origin, restore,
   cookiePath: process.env.OD_COOKIE_PATH,
+  previewOne: bind === '127.0.0.1' && process.env.OD_PREVIEW_ONE === '1',
   signup: process.env.OD_SIGNUP !== '0',
   guest: process.env.OD_GUEST !== '0',
 })
