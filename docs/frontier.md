@@ -18,7 +18,7 @@ Scouts use the same path planner as **Go to**. If the route is blocked, or if no
 
 ## Persistence and tests
 
-New saves pin `rulesVersion` to `classic-v2` or `frontier-v2` and `mapVersion` to `earth-hex-4` or `new-world-v1`. Earlier saves keep their first-ruleset starts and decisions. Existing unpinned worlds load as classic. Seed and seat count distinguish the original and expanded New World placement families. Unknown or mismatched recipes are rejected before taking orders. No new database column is required.
+New [Living World](ages.md) campaigns pin `rulesVersion` to `classic-v3` or `frontier-v3` and `mapVersion` to `earth-hex-4` or `new-world-v1`. Earlier saves retain their original v1 or v2 rules and opening sites. Existing unpinned worlds load as classic. Seed and seat count distinguish the original and expanded New World placement families. Unknown or mismatched recipes are rejected before taking orders. No new database column is required.
 
 Both hosts accept `frontier: true` only on a host's start request for a seeded world containing one human and one bot. The host chooses the seed when creating the lobby. A start request cannot replace it.
 
