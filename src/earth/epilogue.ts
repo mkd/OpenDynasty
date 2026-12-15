@@ -4,7 +4,7 @@
 import { civs } from './content.ts'
 import { hexCenter, neighbors, WIDTH } from './grid.ts'
 import type { Memory } from './history.ts'
-import { newsText, term, tr } from './i18n.ts'
+import { tr } from './i18n.ts'
 import type { RoomSummary, View } from './types.ts'
 
 export function campaignResult(v:View) {
@@ -35,27 +35,6 @@ export function hallRecords(rooms:RoomSummary[],user:string|null) {
     return [{code,turn,difficulty,frontier,mapSeed,opponents:players.length+bots-1,
       self:seat.civ,victor,won:victor?.civ===seat.civ}]
   })
-}
-
-// The result can include the simultaneous-colony tiebreak. Translate the
-// engine's complete reason, retaining the actual reserve or seating decision.
-export function victoryReason(text:string) {
-  const base='Established a permanent colony on Mars. Simultaneous colonies. '
-  if(text.startsWith(base)) {
-    const tiebreak=text.slice(base.length)
-    const prefix=tr(base,'Se fundaron colonias en Marte a la vez. ')
-    if(tiebreak==='Science reserves tied. Earlier seat order decided the race.')
-      return prefix+tr(tiebreak,'Con reservas científicas iguales, decidió el orden inicial.')
-    if(tiebreak==='The larger remaining science reserve decided the race.')
-      return prefix+tr(tiebreak,'Ganó la mayor reserva científica restante.')
-  }
-  return term(text)
-}
-
-export function passage(e:Memory) {
-  if(e.key==='victory'&&typeof e.params?.reason==='string'&&typeof e.params.civ==='string')
-    return tr(e.params.civ+' wins. ','Victoria de '+e.params.civ+'. ')+victoryReason(e.params.reason)
-  return newsText(e)
 }
 
 export const personalArchive=(v:View)=>(v.self.history??[]).filter(e=>e.audience===v.me&&e.turn<=v.turn)

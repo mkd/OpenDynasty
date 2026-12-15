@@ -2,9 +2,9 @@
 import type { Server } from './api.ts'
 import { turnDate } from './calendar.ts'
 import { civs } from './content.ts'
-import { campaignResult, campaignStats, hallRecords, passage, personalArchive, replayCamera, replayFrame, victoryReason } from './epilogue.ts'
+import { campaignResult, campaignStats, hallRecords, personalArchive, replayCamera, replayFrame } from './epilogue.ts'
 import { flightScenes, flightTitles } from './flight.ts'
-import { count, numberText, term, tr } from './i18n.ts'
+import { count, newsText, numberText, term, tr } from './i18n.ts'
 import { icon } from './icons.ts'
 import { glyph, mapName } from './lobby.ts'
 import { mediaPath } from './media.ts'
@@ -106,11 +106,11 @@ function hero(v:View,archive:boolean) {
   const headline=mars?tr('A home on Mars','Un hogar en Marte'):tr('A world united','Un mundo unido')
   const outcome=won?victory():tr('The campaign ends','Fin de la campaña')
   return `<div class="od-hero">
-    <div class="od-end-source">${flag(id)}<div><b>${leader.name} · ${tr('Winner','Ganador')}</b><small>${turnDate(v.turn)}</small></div></div>
+    <div class="od-end-source">${flag(id)}<div><b>${term(leader.name)} · ${tr('Winner','Ganador')}</b><small>${turnDate(v.turn)}</small></div></div>
     <div class="od-message">
       <div class="od-eyebrow">${outcome}</div>
       <h2 tabindex="-1">${headline}</h2>
-      <p>${escapeHtml(victoryReason(v.reason))}</p>
+      <p>${escapeHtml(term(v.reason))}</p>
       <div class="od-controls">
         ${archive?action('dismiss',hallTitle(),true):action('dismiss',tr('Inspect Earth','Ver el mapa'),true)+action('home',tr('Return to worlds','Volver a tus mundos'))}
       </div>
@@ -134,11 +134,11 @@ export function finalStats(v:View) {
   const stats=campaignStats(v)
   const leaders=v.players.map((p,id)=>({p,id})).sort((a,b)=>Number(b.id===v.winner)-Number(a.id===v.winner)||
     Number(a.p.eliminated)-Number(b.p.eliminated)||b.p.progress-a.p.progress)
-  return `<p>${civs[v.self.civ].name} · ${turnDate(v.turn)}</p>
+  return `<p>${term(civs[v.self.civ].name)} · ${turnDate(v.turn)}</p>
     <dl class="od-totals">${stats.map(([label,n])=>`<div><dt>${label}</dt><dd>${numberText(n)}</dd></div>`).join('')}</dl>
     <h3>${tr('Final standings','Clasificación final')}</h3>
     <ol class="od-ranks">${leaders.map(({id,p})=>`<li>
-      <span style="color:${civs[p.civ].color}">${id===v.winner?icon('crown'):glyph(p.civ)} ${civs[p.civ].name}${id===v.me?' · '+term('You'):''}</span>
+      <span style="color:${civs[p.civ].color}">${id===v.winner?icon('crown'):glyph(p.civ)} ${term(civs[p.civ].name)}${id===v.me?' · '+term('You'):''}</span>
       <span>${id===v.winner?tr('Winner','Ganador'):p.eliminated?term('Fallen'):''}</span>
       <span>${numberText(p.progress)}% ${tr('toward Mars','hacia Marte')}</span></li>`).join('')}</ol>`
 }
@@ -169,7 +169,7 @@ export function replayArtwork(data:ReturnType<typeof replayFrame>) {
     </div>
     <div class="od-reading">
       <div class="od-eyebrow">${turnDate(event.turn)}</div>
-      <p>${escapeHtml(passage(event))}</p>
+      <p>${escapeHtml(newsText(event))}</p>
       <small>${tr('Last recorded holdings','Últimas posesiones registradas')} · ${held.length}${held.length?' · '+held.map(c=>escapeHtml(c.name)).join(', '):''}</small>
       ${partial?`<small>${tr('Some older reports may be missing.','Pueden faltar informes antiguos.')}</small>`:''}
     </div>`
@@ -183,7 +183,7 @@ function story(host:HTMLElement,v:View) {
     return ()=>{}
   }
   const last=history.length-1
-  body.innerHTML=`<p>${civs[v.self.civ].name} · ${tr('Recorded settlements and surrounding terrain. A cross marks a lost city.','Asentamientos registrados y terreno conocido. Una cruz indica una ciudad perdida.')}</p>
+  body.innerHTML=`<p>${term(civs[v.self.civ].name)} · ${tr('Recorded settlements and surrounding terrain. A cross marks a lost city.','Asentamientos registrados y terreno conocido. Una cruz indica una ciudad perdida.')}</p>
     <div class="od-controls">
       ${action('previous',tr('Previous','Anterior'))}
       ${action('play',tr('Play','Reproducir'),true)}
@@ -211,7 +211,7 @@ function story(host:HTMLElement,v:View) {
     next.disabled=n===last
     counter.textContent=(n+1)+' / '+history.length
     slider.value=String(n)
-    slider.setAttribute('aria-valuetext',turnDate(history[n].turn)+' · '+passage(history[n]))
+    slider.setAttribute('aria-valuetext',turnDate(history[n].turn)+' · '+newsText(history[n]))
     scene.innerHTML=replayArtwork(replayFrame(history,n))
   }
   prev.onclick=()=>{pause();show(index-1)}
@@ -290,9 +290,9 @@ export async function openHall(api:Archive) {
       panel.replaceChildren()
       for(const row of wins?won:records) {
         const {self,turn,victor,won,opponents}=row
-        const title=victor?(won?victory():tr('Winner','Ganador')+' · '+civs[victor.civ].name)+' · '+(victor.route==='mars'?tr('Mars','Marte'):term('Earth')):tr('Finished','Terminada')
+        const title=victor?(won?victory():tr('Winner','Ganador')+' · '+term(civs[victor.civ].name))+' · '+(victor.route==='mars'?tr('Mars','Marte'):term('Earth')):tr('Finished','Terminada')
         const button=document.createElement('button')
-        button.innerHTML=`<span>${won?icon('crown'):glyph(self)} ${civs[self].name} · ${title}</span>
+        button.innerHTML=`<span>${won?icon('crown'):glyph(self)} ${term(civs[self].name)} · ${title}</span>
           <small>${mapName(row.mapSeed,row.frontier)} · ${count(opponents,'opponent','opponents','rival','rivales')} · ${turnDate(turn)}</small>`
         button.onclick=async()=>{
           if(panel.inert) return

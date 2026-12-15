@@ -2,9 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
-import { campaignResult,campaignStats,hallRecords,passage,personalArchive,replayCamera,replayFrame,victoryReason } from '../src/earth/epilogue.ts'
+import { campaignResult,campaignStats,hallRecords,personalArchive,replayCamera,replayFrame } from '../src/earth/epilogue.ts'
 import { neighbors, WIDTH } from '../src/earth/grid.ts'
-import { setLanguage } from '../src/earth/i18n.ts'
 import type { Memory } from '../src/earth/history.ts'
 import type { RoomSummary } from '../src/earth/types.ts'
 
@@ -54,13 +53,6 @@ test('victory route handles legacy Mars and Earth outcomes, losses, ties and sea
   v.reason='Established a permanent colony on Mars. Simultaneous colonies. Science reserves tied. Earlier seat order decided the race.'
   assert.equal(campaignResult(v)?.mars,true)
   assert.equal(campaignResult(v)?.won,true)
-  const event={turn:8,key:'victory',params:{civ:'Suomi',reason:v.reason},text:'Suomi wins. '+v.reason}
-  assert.equal(passage(event),event.text)
-  setLanguage('es')
-  try {
-    assert.match(passage(event),/Victoria de Suomi.*orden inicial/)
-    assert.match(victoryReason(v.reason.replace(/Science reserves.+/,'The larger remaining science reserve decided the race.')),/mayor reserva/)
-  } finally {setLanguage('en')}
 })
 
 test('Hall includes retained finished rooms for this user, even if the host changed or summary predates results',()=>{

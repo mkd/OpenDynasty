@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import './ignore-css.mts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { personalArchive, replayFrame } from '../src/earth/epilogue.ts'
-import { setLanguage } from '../src/earth/i18n.ts'
+import { setLanguage,term } from '../src/earth/i18n.ts'
 import type { View } from '../src/earth/types.ts'
 const { finalStats, openOutcome, replayArtwork }=await import('../src/earth/endgame.ts')
 
@@ -50,6 +50,7 @@ test('live outcomes have map and worlds actions, archives retain the current wor
   try {
     assert.match(cover(mars,true),/Un hogar en Marte/)
     assert.match(cover(earth,false),/Salón de la fama/)
+    assert.ok(cover(earth,false).includes(term('Egypt')+' · Ganador'))
     assert.match(finalStats(mars),/Proyectos espaciales/)
   } finally {setLanguage('en')}
 })
