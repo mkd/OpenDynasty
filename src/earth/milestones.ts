@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ageIndex, ageLabel, publicAge } from './ages.ts'
 import { combatCue } from './duty.ts'
-import { newsText, tr } from './i18n.ts'
+import { newsText, term, tr } from './i18n.ts'
 import type { EventKind, News, View } from './types.ts'
 import type { Voice } from './instruments.ts'
 
@@ -77,7 +77,7 @@ export function milestoneBatch(before:View|null|undefined,v:View,fresh:News[]):A
   if(v.winner!==null && before.winner===null) {
     if(v.winner===v.me) {
       if(v.self.projects.includes('colony')) add('arrival',tr('Mars colony','Colonia en Marte'))
-      add('victory',v.reason)
+      add('victory',term(v.reason))
     } else add('loss',tr('Campaign ended','Fin de la campaña'))
   } else if(!before.self.eliminated && v.self.eliminated) {
     add('loss',tr('Civilization lost','Civilización perdida'))

@@ -147,7 +147,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
     (mode==='join'?`<label class="between">${tr('Invitation code','Código de invitación')}<input id="code" maxlength="384" value="${escapeHtml(invite)}" placeholder="${tr('Code or invite link','Código o enlace')}" autocapitalize="characters" autocomplete="off"></label>`:
       mapPicker(mode,frontier,seed)+botSetup(mode,frontier?1:bots,level,frontier))+
     (mode==='host'?`<label class="pace">${tr('Turn clock','Reloj de turnos')}<select id="clock-minutes">${[0,5,60,1440].map((n,i)=>
-      `<option value="${n}" ${n===minutes?'selected':''}>${n?[null,'5 min','1 h','24 h'][i]+' + '+(n===5?1:5)+tr(' min grace',' min de margen'):tr('Unlimited','Sin límite')}</option>`).join('')}</select></label>`:'')+
+      `<option value="${n}" ${n===minutes?'selected':''}>${n?[null,'5 min','1 h','24 h'][i]+' + '+(n===5?1:5)+tr(' min grace',' min de cortesía'):tr('Unlimited','Sin límite')}</option>`).join('')}</select></label>`:'')+
     `<button data-do="create" class="gold" aria-describedby="selected-nation">
       ${term(mode==='solo'?'Begin civilization':mode==='host'?'Create multiplayer room':'Join world')}
       <span id="selected-nation" aria-hidden="true">${term(civs[id].name)}</span>${icon('next')}</button>`

@@ -82,6 +82,10 @@ test('Spanish captions use the localized news and preserve literal names',t=>{
   const result=milestoneBatch(view(),view(event),[event])!
   assert.equal(result.title,'Obra terminada')
   assert.equal(result.detail,'Library completó Mercado.')
+  const won=view()
+  won.winner=won.me
+  won.reason='Established a permanent colony on Mars.'
+  assert.equal(milestoneBatch(view(),won,[])?.detail,'Se fundó una colonia permanente en Marte.')
 })
 
 test('muted and reduced-motion captions appear immediately, replace one another and respect local preference',t=>{

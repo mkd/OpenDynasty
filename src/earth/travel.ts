@@ -20,7 +20,6 @@ export class Travel {
 
   constructor(canvas:HTMLCanvasElement) {
     this.badge.className='travel-time'
-    this.badge.setAttribute('aria-label',tr('Route preview','Vista previa de ruta'))
     this.badge.hidden=true
     canvas.after(this.badge)
   }
@@ -44,7 +43,10 @@ export class Travel {
     const offscreen=end.x<0||end.x>width||end.y<0||end.y>height
     const box=this.badge
     if(!offscreen) {
-      if(box.textContent!==label) box.textContent=label
+      if(box.textContent!==label) {
+        box.setAttribute('aria-label',tr('Route preview','Vista previa de ruta'))
+        box.textContent=label
+      }
       box.hidden=false
       const x=clamp(end.x,84,width-84)
       const offset=clamp(.32*w,30,58)
