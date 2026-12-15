@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { displayDate, duration } from './calendar.ts'
 import { term, tr, numberText } from './i18n.ts'
-import { ageLabel, techAge } from './ages.ts'
+import { ageIndex, ageLabel, techAge } from './ages.ts'
 import { ageGroups, studyPlan, immediateEffects } from './study-plan.ts'
 import { infrastructureHint } from './infrastructure.ts'
-import { mediaPath } from './media.ts'
+import { ageImage } from './age-image.ts'
 import { governments, prerequisites, type Program, production, techs } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
@@ -107,7 +107,7 @@ function chart(program?:Program) {
 
 function effects(view:View,steps:ReturnType<typeof studyPlan>) {
   if(!steps.length)return ''
-  const {change,moves,science,progress}=immediateEffects(view,steps)
+  const {change,moves,science,progress,age}=immediateEffects(view,steps)
   const icons={food:'grain',gold:'coin',faith:'sun',science:'lore',production:'wood'} as const
   const amounts=(Object.keys(change) as (keyof typeof icons)[]).filter(key=>change[key]).map(key=>
     '<span data-down="'+(change[key]<0)+'">'+icon(icons[key])+' '+(change[key]>0?'+':'')+
@@ -115,6 +115,7 @@ function effects(view:View,steps:ReturnType<typeof studyPlan>) {
   return `<section class="rt-impact">
     <h4>${tr('If learned today','Si lo aprendieras hoy')}</h4>
     <div class="rt-impact-values">
+      ${age>ageIndex(view.self)?'<span>'+icon('sun')+' '+ageLabel(age)+'</span>':''}
       ${progress!==view.self.progress?'<span>'+glyph('mars')+' '+view.self.progress+'% → '+progress+tr('% toward Mars','% hacia Marte')+'</span>':''}
       ${moves?'<span>'+icon('route')+' +'+moves+tr(' movement',' movimiento')+'</span>':''}${amounts}
     </div>
@@ -141,7 +142,7 @@ function details(view:View,id:string,steps:ReturnType<typeof studyPlan>) {
     `<strong>${time(last.total,view.turn)}</strong>
     <small>${tr('Estimated by ','Fecha estimada ')}${displayDate(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
     : '<small>'+tr('Establish a city to start earning science.','Funda una ciudad para ganar ciencia.')+'</small>'
-  return `<div class="rt-name" style="--art:url('${mediaPath('panoramas/age-'+techAge(id)+'.webp')}')">${glyph(id)}<div>
+  return `<div class="rt-name">${glyph(id)}<div>
     <span class="kicker">${ageLabel(techAge(id))}</span><h3>${term(t.name)}</h3></div></div>
     <div class="rt-estimate">
       <small>${number(cost(id))}${tr(' science',' de ciencia')}${last?(steps.length>1?' · '+steps.length+tr(' steps in total',' pasos en total'):''):' · '+term('Discovered')}</small>
@@ -209,6 +210,8 @@ export function openResearch(view:View,choose:(id:string)=>void) {
   const ages=Array.from(dialog.querySelectorAll<HTMLButtonElement>('[data-age]'))
   const flyout=get('.rt-flyout')
   let selected=researchTarget(view.self)||ids.find(id=>!view.self.techs.includes(id))||'mars'
+  // Scale cards and paths together. Resizing text alone breaks the geometry.
+  const textScale=Number(document.documentElement.style.getPropertyValue('--read-scale'))||1
   let scale=1,fit=false
 
   function update(v:View) {
@@ -254,6 +257,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     const top=detail.scrollTop
     const focused=detail.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.jump:''
     detail.innerHTML=details(view,selected,steps)
+    detail.style.setProperty('--art',ageImage(techAge(selected)))
     if(focused) detail.querySelector<HTMLElement>('[data-jump="'+focused+'"]')?.focus({preventScroll:true})
     detail.scrollTop=top
     const reason=known.includes(selected)?'Already discovered':p.goal===selected?'Current goal':
@@ -273,9 +277,12 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     scroll.scrollTop=(y+height/2)*scale-scroll.clientHeight/2
   }
   const fitScale=()=>Math.min(scroll.clientWidth/canvasWidth,scroll.clientHeight/canvasHeight,1)
+  const readingZoom=()=>Math.min(textScale,Math.max(.78,Math.min(
+    (scroll.clientWidth-24)/width,(scroll.clientHeight-34)/height
+  )))
   function zoom(next:number,overview=false) {
     fit=overview
-    scale=overview?fitScale():Math.max(fitScale(),Math.min(1.6,next))
+    scale=overview?fitScale():Math.max(fitScale(),Math.min(Math.max(1.6,textScale),next))
     canvas.style.transform='scale('+scale+')'
     bounds.style.width=Math.floor(canvasWidth*scale)+'px'
     bounds.style.height=Math.floor(canvasHeight*scale)+'px'
@@ -288,7 +295,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     showAge()
     detail.scrollTop=0
     update(view)
-    if(scale<.65) zoom(.9)
+    if(scale<.65) zoom(readingZoom())
     else if(jump) center()
     if(focusNode) get('[data-tech="'+id+'"]').focus({preventScroll:true})
   }
@@ -331,7 +338,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
       case 'out':return zoom(scale-.15)
       case 'in':return zoom(scale+.15)
       case 'fit':return zoom(1,true)
-      case 'reset':return zoom(1)
+      case 'reset':return zoom(textScale)
       case 'choose':
         if(action.disabled) return
         dialog.close()
@@ -386,6 +393,6 @@ export function openResearch(view:View,choose:(id:string)=>void) {
   document.body.append(dialog)
   update(view)
   dialog.showModal()
-  zoom(Math.min(1,Math.max(.78,(scroll.clientHeight-12)/canvasHeight)))
+  zoom(textScale>1?readingZoom():Math.min(1,Math.max(.78,(scroll.clientHeight-12)/canvasHeight)))
   resize.observe(scroll)
 }

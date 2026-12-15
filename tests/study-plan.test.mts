@@ -45,3 +45,9 @@ test('space research plans respect program, saved science and absence of cities'
   assert.deepEqual(immediateEffects(opening,studyPlan(opening,'writing')).change,
     {food:0,production:0,science:0,faith:0,gold:0})
 })
+
+test('dialog painting URLs retain the app base when served under a prefix',async()=>{
+  const {ageImage}=await import('../src/earth/age-image.ts')
+  assert.equal(ageImage(2,'https://example.test/games/earth/?invite=abcd'),
+    'url("https://example.test/games/earth/panoramas/age-2.webp")')
+})

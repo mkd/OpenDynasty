@@ -13,7 +13,7 @@ import { plans, planPreview } from './plans.ts'
 import { production, civs } from './content.ts'
 import { portrait } from './atlas.ts'
 import { ageIndex, ageName } from './ages.ts'
-import { mediaPath } from './media.ts'
+import { ageImage } from './age-image.ts'
 import { icon } from './icons.ts'
 import type { Command, View } from './types.ts'
 import type { Memory } from './history.ts'
@@ -99,7 +99,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
   const turns=(n:number)=>isFinite(n)?'<span title="'+duration(n,current!.turn)+'">'+numberText(n)+' t</span>':'—'
   function summary(){
     const v=current!,counts=empireTotals(v)
-    header.style.setProperty('--age-art',"url('"+mediaPath('panoramas/age-'+ageIndex(v.self)+'.webp')+"')")
+    header.style.setProperty('--age-art',ageImage(ageIndex(v.self)))
     header.querySelector('small')!.textContent=term(civs[v.self.civ].name)+' · '+ageName(v.self)+' · '+turnDate(v.turn)
     header.querySelector('.ed-figures')!.innerHTML=`
       <span><small>${tr('Population','Población')}</small>${numberText(counts.population)}</span>
