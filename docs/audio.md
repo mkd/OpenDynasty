@@ -8,7 +8,7 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 | Tides of Time | The original flute and harp theme returns on horn. Low strings now answer the choir. Short bows and timpani support the final climb. | [Suite and playlist](../src/earth/music.ts) |
 | Atlas of Stars | A nocturne in three for soft piano, ringing glass and strings. The pulse shifts into two groups of three under the high melody, then returns to a waltz. | [Nocturne](../src/earth/stars.ts) |
 
-The browser synthesizes instrument samples locally at 48 kHz on first use and caches them for the life of the Web Audio context. There are no soundfonts, third-party recordings or streaming services.
+The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 5.19 MB to the full distribution.
 
 ## Arranging the score
 
@@ -63,6 +63,33 @@ Call `play(cue)` once per relevant event. In addition to combat, the player supp
 Muting with `setEnabled(false)` or hiding the tab fades the mix and suspends the audio context. The score resumes when the page is visible and sound is enabled. Call `dispose()` on permanent teardown to release the audio context and listeners.
 
 Run `node --test tests/audio*.test.mts tests/fx.test.mts` to check arrangements, environmental layers, generated samples, movement, combat timing, faders and the audio lifecycle. For a listening check, turn down the music, move an explorer and then move a warrior. Compare the individual footsteps with marching ranks. Fund a new unit and listen for the horn call at the next harvest. Mute effects and switch between a coastal hex and a city. Listen for the change in ambience over the next two seconds. Switch tabs during playback and return. Audio should resume without a burst of overdue notes.
+
+## Sample sources
+
+The four MP3s in [public/audio](../public/audio) are edited stereo banks at 44.1 kHz. They contain excerpts, combinations and arrangements of the following materials. The source authors retain their original terms. No author endorses the project.
+
+| Bank | Original credits and permissions | Processing |
+| --- | --- | --- |
+| tides | [VS Chamber Orchestra Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e), recorded by Sam Gossner and Simon Dalzell, cut by Elan Hickler/Soundemote, [CC0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) | Six flute, eight harp, thirteen bowed string and five horn notes. Trimmed attacks, filtered rumble, shaped levels and fades. Each slot spans five seconds. |
+| forest | [Forest Ambience](https://opengameart.org/content/forest-ambience) by TinyWorlds, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | A 64-second bed made from the supplied 44.74-second stereo ambience. A second pass starts at 40 seconds with reversed channels and a lower pitch. |
+| shore | [Alkai Beach](https://freesound.org/people/jasinski/sounds/18363/) by jasinski, four [Beach Ocean Waves](https://opengameart.org/content/beach-ocean-waves) excerpts supplied by qubodup, [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | Three independently timed series of waves at varying speed, level and stereo location, filtered and faded over 64 seconds. |
+| foley | The selected gravel, gallop, wood, metal, stone and coin recordings listed below | Nine families of four one-second cues, built from edited transients, variations of speed, layering, filtering, panning and fades. |
+
+The effect bank uses only the following clips from the published collections.
+
+- [Gravel Footsteps](https://freesound.org/people/Ali_6868/packs/21608/) by Ali_6868, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The ten gravel cuts are from [Footsteps on Different Surfaces](https://opengameart.org/content/footsteps-on-different-surfaces), mastered by congusbongus under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The soft-soil sound is filtered gravel. The stony variation mixes a second layer over it.
+- [Single Horse Galopp](https://freesound.org/people/D4XX/sounds/564628/) by D4XX, [SRS Foley Horse Galloping](https://freesound.org/people/StephenSaldanha/sounds/165532/) by StephenSaldanha and [SFX Horse Trot](https://freesound.org/people/MrFizzywig/sounds/581834/) by MrFizzywig, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The ground, grass and muffled cuts are from [Horse Gallop on Different Surfaces](https://opengameart.org/content/horse-gallop-on-different-surfaces), adapted by congusbongus under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- [100 Metal and Wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) and [80 RPG SFX](https://opengameart.org/content/80-cc0-rpg-sfx) by rubberduck, [CC0](https://creativecommons.org/publicdomain/zero/1.0/). The selected clips are metal hits, hammer taps, wood hits and slams, stone and coin sounds.
+
+### Rebuild the banks
+
+The [rebuild script](audio-sources.py) contains exact source paths, SHA-256 digests, slice order and mix parameters. Run from the repository root with Python 3.12, NumPy, SciPy, SoundFile, curl and FFmpeg with libmp3lame on the executable path. Builds were tested with SciPy 1.18.1, SoundFile 0.14.0 and FFmpeg 9.0. Use a private scratch directory for the original downloads. Only the four edited MP3 banks go into the distribution. No download is needed for a normal build.
+
+```sh
+python3 docs/audio-sources.py "$(mktemp -d)"
+```
+
+The renderer checks each source before opening it. Encoder versions may change the output bytes. To check a rebuild, decode the banks in stereo at 44.1 kHz. Tides should span 160 seconds of separate dry notes, each landscape 64 seconds and Foley 36 seconds. The score itself is a live performance of 96 bars.
 
 ## Credits
 
