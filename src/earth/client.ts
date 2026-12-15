@@ -145,6 +145,10 @@ function syncPending() {
 }
 async function submitOrder(cmd?:Command) {
   if(!room?.view) return
+  // A plan closes the dashboard immediately. Keep its menu button in
+  // sync with the pending order so a quick reopen cannot be discarded.
+  const dashboard=el('open-empire') as HTMLButtonElement
+  if(cmd?.type==='applyPlan') dashboard.disabled=true
   orderStatus(tr('Sending order…','Enviando orden…'))
   try {
     const next=cmd?await api.change(room,cmd):await api.retry(room)
@@ -156,6 +160,8 @@ async function submitOrder(cmd?:Command) {
     syncPending()
     if(!delivery.hidden) throw new Failure('No confirmation yet. Close any open panels and use Retry to check the original order.',503)
     throw error
+  } finally {
+    if(cmd?.type==='applyPlan') dashboard.disabled=false
   }
 }
 function updateClock() {
