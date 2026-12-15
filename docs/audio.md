@@ -37,6 +37,8 @@ Run `node --test tests/audio-arrangement.test.mts`. The test passes through all 
 
 At 15, 30 and 45 minutes the calculated music buffer footprint was 92.48, 92.48 and 93.95 MiB. This combines two stereo banks at 48 kHz with the measured lengths of cached synthesis buffers for the remaining voices. It excludes nature, actions, effect nodes, the hall, decoder overhead and the browser itself. This deterministic scheduling test cannot judge a listener's perception of repetition or audio dropouts. For a listening check, compare the same melody over open terrain and a visible city, then trigger a battle and listen through the following 45 seconds. Verify the low strings give way to a harp or piano response without a restart.
 
+A separate [virtual audio clock check](../tests/audio-clock.test.mts) drives the production scheduler for 45 minutes with a 120 ms tick, no map ambience and muted effects. It verifies both banks are used across all three pieces and requested once each. The simulated device checks the start and stop times of every sampled note against its slot and playback speed. In this scenario 12,267 recorded notes fit their slots. The longest interval between written attacks was 3.93 seconds, including held notes and rests. The device mock emits no sound.
+
 ## Arranging the score
 
 Edit shared chord voicings in [orchestra.ts](../src/earth/orchestra.ts). Each measure starts with a chord name, followed by alternating MIDI pitches and lengths in eighth notes. Zero means a rest. Each bar contains twelve eighth notes for Crown, eight for Tides and six for Stars. Repeated phrases vary by soloist, tempo and dynamics. The scheduler uses the audio clock to place notes. Changes to the game era affect the next unscheduled measure.
