@@ -91,7 +91,7 @@ export function soundLibrary():Category[] {
     {name:tr('Travel','Viajes'),clips:(Object.keys(accents) as (keyof typeof accents)[])
       .map(sample=>({label:tr(...travel[sample]),sound:{ambient:false,sample}}))},
     {name:tr('Civilizations','Civilizaciones'),clips:Object.entries(themes)
-      .map(([id,line])=>song(civs[id].name,line,.175))},
+      .map(([id,line])=>song(term(civs[id].name),line,.175))},
     {name:tr('Discoveries','Descubrimientos'),clips:Object.entries(discoveries)
       .map(([id,line])=>song(term(techs[id].name),line,.121))},
     {name:tr('Construction','Construcción'),clips:Object.entries(construction)

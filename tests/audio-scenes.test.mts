@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { ages, cities, themes, construction, discoveries, recruits, endings,
   describeUpdate, sceneNotes, echoTheme, phraseNotes } from '../src/earth/cuebook.ts'
 import { scorePreviews, soundLibrary } from '../src/earth/sound-panel.ts'
-import { setLanguage } from '../src/earth/i18n.ts'
+import { setLanguage, term } from '../src/earth/i18n.ts'
 import { civs, techs, production } from '../src/earth/content.ts'
 import { createGame, project, applyCommand } from '../src/earth/engine.ts'
 import { kinds, roster } from '../src/earth/roster.ts'
@@ -108,6 +108,7 @@ test('all 150 sounds are available by name in English and Spanish',t=>{
     assert.equal(groups.length,9)
     assert.equal(groups.flatMap(g=>g.clips).length,150)
     assert.match(scorePreviews(),language==='es'?/Biblioteca sonora/:/Sound library/)
+    assert.equal(groups[2].clips[0].label,term('Egypt'))
     for(const [i,group] of groups.entries()) {
       assert.equal(new Set(group.clips.map(c=>c.label)).size,group.clips.length,group.name)
       for(const clip of group.clips) {
