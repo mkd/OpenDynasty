@@ -6,7 +6,7 @@ Count distance by the fewest edges crossed, ignoring terrain. Away from the pole
 
 Japan's four main islands have 158 connected land tiles in total. From Kyoto on Honshu, settlers can reach 97 tiles on foot, including 88 potential settlement sites before city spacing applies. Sailing opens coastal routes across the Tsugaru Strait, the Seto Inland Sea and the Kanmon Strait. Navigation allows deep ocean crossings.
 
-Computer players aim to found five cities. The old expansion target depended on seat order, and the two seats allowed to found six cities won every game in a 16-game test with seven rivals and a passive human. The shared target gives every rival the same opportunity. Geography, diplomacy and the quality of settlement sites still affect who reaches Mars first. Humans can keep founding cities wherever spacing allows.
+The [difficulty table](rivals.md) lists the expansion target for each level. All rivals in a campaign share that target, regardless of seat order. A coastline without a crossing, a crowded frontier or a lack of suitable sites can slow settlement. Human players can keep founding cities wherever spacing allows.
 
 ## Calendar
 
