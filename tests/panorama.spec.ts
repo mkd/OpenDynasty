@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { expect,test } from '@playwright/test'
+
+test('city panorama uses local terrain and returns to a working district without a turn change',async({page})=>{
+  test.setTimeout(60_000)
+  const button=(name:string|RegExp)=>page.getByRole('button',{name,exact:typeof name==='string'})
+  const identity=page.waitForResponse('**/api/session')
+  await page.goto('/')
+  await (await identity).finished()
+  await button(/^Suomi/).press('Enter')
+  await button('Living Frontiers').click()
+  await button('Begin civilization').click()
+  await button('Found city').click()
+  await button('City panorama').click()
+  const panorama=page.locator('dialog.panorama')
+  await expect(panorama).toBeVisible()
+  await expect(panorama).toContainText('Turku')
+  await expect(panorama.locator('img')).toHaveAttribute('src',/coast-0\.webp/)
+  await expect.poll(()=>panorama.locator('img').evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(1900)
+  await button('Worked land').click()
+  await expect(panorama).toBeHidden()
+  await expect(page.locator('.city-sheet .district')).toHaveAttribute('open','')
+  await button('Close city').click()
+  await expect(page.getByRole('heading',{name:'Turn 1',exact:true})).toBeVisible()
+})

@@ -9,6 +9,7 @@ import './session.css'
 import { pace, remaining } from './clock.ts'
 import './unitlist.css'
 import './hex-cursor.css'
+import { openOutcome, openHall } from './endgame.ts'
 import { openGallery } from './panorama-ui.ts'
 import { ageIndex } from './ages.ts'
 import { fullscreenAction } from './fullscreen.ts'
@@ -324,6 +325,7 @@ function menu() {
   modal('OpenDynasty',`
     <button data-do="display">${accessTitle()}</button>
     ${fullscreenAction()}
+    <button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button>
     <button data-do="gallery">${tr('Through the ages','A través del tiempo')}</button>
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">'+tr('Turn clock · ','Reloj de turnos · ')+remaining(room.clock,api.now())+'</button>':''}
@@ -506,12 +508,8 @@ function refreshRoster(v:View) {
   }
   el('content').scrollTop=y
 }
-function outcome() {
-  const v=room!.view!
-  if(v.winner===null) return
-  modal(v.winner===v.me?tr('Victory','Victoria'):tr('The campaign ends','Fin de la campaña'),`<h3>${civs[v.players[v.winner].civ].name} · ${turnDate(v.turn)}</h3>
-    <p>${escapeHtml(term(v.reason))}</p>${v.players.map(x=>`<div class="between line"><b>${civs[x.civ].name}</b><span>${x.eliminated?term('Fallen'):x.progress+tr('% toward Mars','% hacia Marte')}</span></div>`).join('')}
-    <button data-do="back" class="gold">${tr('Return to worlds','Volver a tus mundos')}</button><button data-do="close">${tr('Inspect Earth','Ver el mapa')}</button>`)
+function outcome(animate=false) {
+  if(room?.view) openOutcome(room.view,api,()=>void run(()=>home()),animate)
 }
 function receive(next:Room,cmd?:Command) {
   const before=room?.code===next.code?room.view:null
@@ -552,7 +550,7 @@ function receive(next:Room,cmd?:Command) {
   if(v.winner!==null&&before?.winner!==v.winner) {
     closeCity()
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
-    outcome()
+    outcome(!!before)
     if(result) score.play(result.cue,result.response)
   } else if(!before) score.play('join')
   else {
@@ -729,6 +727,7 @@ async function control(key:string) {
       el('content').querySelector<HTMLButtonElement>('[data-do="'+key+'"]')?.focus()
       return
     }
+    case 'hall':dialog.close();return openHall(api)
     case 'gallery':dialog.close();return openGallery(v?ageIndex(v.self):0)
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
     case 'mapstyle':
