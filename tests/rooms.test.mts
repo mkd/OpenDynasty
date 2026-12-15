@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
+import { createGame, project } from '../src/earth/engine.ts'
 import { createHost } from '../server/app.mjs'
 import type { Room } from '../src/earth/types.ts'
 
@@ -466,4 +467,38 @@ test('guest expiry is server-issued and never grants another guest an expired se
   assert.equal((await request('checkpoints/restore',fresh,{id})).status,404)
   assert.deepEqual((await (await request('checkpoints',fresh)).json()).saves,[])
   assert.deepEqual(await (await request('session')).json(),{user:null,registrationOpen:false})
+})
+
+test('registering a returning guest preserves both active seats and saved v1 rule sets on a second device',async t=>{
+  const {request,identify,room,database,restart}=await fixture(t)
+  const guest=await identify()
+  const records=[]
+  for(const frontier of [false,true]) {
+    const lobby=await room('',guest,{civ:'finland',bots:1,mapSeed:17})
+    const {code,revision}=await room('/start',guest,{...lobby,frontier})
+    const legacy=createGame(['finland'],1,17,'normal',frontier,false)
+    const db=new DatabaseSync(database)
+    try { db.prepare('UPDATE rooms SET game=? WHERE code=?').run(JSON.stringify(legacy),code) }
+    finally {db.close()}
+    const {id}=await (await request('checkpoints',guest,{code,revision,name:legacy.rulesVersion})).json()
+    assert.ok(id)
+    records.push({code,id,frontier,view:JSON.parse(JSON.stringify(project(legacy,0)))})
+  }
+  await restart()
+  const details={user:'Helsinki',password:'The quiet northern coast'}
+  await identify('register',details,guest)
+  const second=await identify('login',details)
+  const {saves}=await (await request('checkpoints',second)).json()
+  assert.equal(saves.length,2)
+  for(const {id,code,frontier,view} of records) {
+    assert.equal(!!saves.find(save=>save.id===id).frontier,frontier)
+    assert.deepEqual((await room('/'+code,second)).view,view)
+    const copy=await (await request('checkpoints/restore',second,{id})).json()
+    assert.deepEqual(copy.view,view)
+    assert.equal(!!copy.frontier,frontier)
+    const continued=await room('/command',second,{code:copy.code,revision:copy.revision,command:{type:'end'}})
+    assert.equal(continued.turn,2)
+    assert.equal(continued.view!.modern,undefined)
+    assert.equal(!!continued.view!.frontier,frontier)
+  }
 })
