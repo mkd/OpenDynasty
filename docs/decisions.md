@@ -92,3 +92,15 @@ Next balance checks should compare human expansion and technology paths against 
 - Compare classic runs with `node tests/campaign-matrix.mjs --check`. The expanded CSV preserves the 104 baseline rows and adds observations about the active rules and behavior. Report the three play policies separately.
 - Keep the music playable without recordings. Load the stereo collections as needed and display only successfully decoded collections. Add sampled instruments to one theme before expanding the set.
 - Check browser layouts and transitions with `npm run test:browser -- tests/frontier.spec.ts`. Attach screenshots, timing and available heap data to each run. Human onboarding tests, listening comparisons and cross-device performance remain release checks.
+
+## 2026-12-15 · OD-014 · Campaign systems (0.10)
+
+- Preserve the original campaign rules for saved worlds. New games use the second ruleset for [city priorities and queues](city-management.md), district assignments, trade, civic choices and alternative research requirements. Only the two parties see a trade agreement. Store geography with each private milestone as the player knew it at the time.
+- Keep the one-rival fair as an introduction to negotiation. Match coastal expansion space, yields and distance before assigning frontier starts. Choose the rival’s founding belief independently of seat. See the [opening trials](opening-trials.md).
+- Keep the founding city style under new ownership. Add vector districts and vary the detail by zoom level. Share [five sampled banks](audio.md) across the music and effects, with a synthesized fallback.
+
+## 2026-12-15 · OD-015 · Release candidate (1.0)
+
+- Combine 0.10 and the multiplayer, accessibility and release work in [one candidate](release-1.0.md). Keep unlimited turns by default. Resolve expired clocks on requests, deduplicate orders with receipts and send a fresh snapshot after a missing baseline.
+- Treat the release archive as a separate test target. Verify runtime inputs, source and media, start a temporary server and rehearse a checkpoint restore. Keep the [0.9 upgrade and rollback drill](recovery.md) isolated from real players.
+- Preserve the earlier Mac preview by separating browser cookies, storage and ports. Running the local preview never starts a production deployment.
