@@ -1,6 +1,6 @@
 # Deploying one OpenDynasty server
 
-Use a single Linux host with Docker Engine, Docker Compose and Git. One Node process owns the game simulation, human seats, bots and SQLite database. Caddy is optional. For direct Node installation and account settings see [hosting](hosting.md).
+Use a single Linux host with Docker Engine, Docker Compose, Git and tar. One Node process owns the game simulation, human seats, bots and SQLite database. Caddy is optional. For direct Node installation and account settings see [hosting](hosting.md).
 
 ## Local installation
 
@@ -75,7 +75,7 @@ Verify a saved match and play a turn. Upgrade this test copy first. To roll back
 
 ## Source and release checks
 
-The build script archives the selected paths from Git HEAD. Commit the public release files before building. Uncommitted files stay out of the build context. The [allowlist](../.dockerignore) limits what the image copies. Extend both it and [the build script](../deploy/build.sh) when adding new kinds of source files. Follow [release preparation](../LICENSES/README.md) for license texts. The build stage packages the exact source inputs, runs unit tests and compiles the browser client. The runtime image has no npm dependency tree.
+The build script archives the selected paths from Git HEAD and checks that every required artwork sheet is present in the tar before starting Docker. Commit the public release files before building. Uncommitted files stay out of the build context. The [allowlist](../.dockerignore) limits what the image copies. Extend both it and [the build script](../deploy/build.sh) when adding new kinds of source files. Follow [release preparation](../LICENSES/README.md) for license texts. The build stage packages the exact source inputs, runs unit tests and compiles the browser client. The runtime image has no npm dependency tree.
 
 Download `/source.zip` from the running game. Verify the archive contains both client and server code, artwork, notices, build scripts and deployment files. To rebuild from an unmodified source ZIP without a Git repository, unpack it into an empty directory, enter its OpenDynasty folder and run `docker build --pull --tag "opendynasty:${OD_TAG:-local}" .` in place of the Git build script. Do this only in a clean extract. Everything copied into the build is published in the source ZIP.
 

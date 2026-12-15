@@ -3,6 +3,7 @@
 **
 !.dockerignore
 !.gitignore
+!.gitattributes
 !Dockerfile
 !compose.yaml
 !deploy/Caddyfile
@@ -30,7 +31,7 @@
 !src/earth/*.ts
 !src/earth/*.css
 !tests/*.spec.ts
-!tests/*.test.mts
+!tests/*.mts
 !drizzle/*.sql
 !deploy/worker.mjs
 !deploy/gateway.mjs
