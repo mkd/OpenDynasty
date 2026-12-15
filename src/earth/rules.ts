@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { addCharterYield } from './charter.ts'
 // This module is shared by the server, order previews and bot decisions.
 import { roster, isUnit } from './roster.ts'
 import { civs, production, projects, techs, prerequisites, type Program } from './content.ts'
@@ -109,6 +110,7 @@ export function cityIncome(c:City,p:Empire,improvements:Record<number,Improvemen
   if(p.religion==='Keepers of the Flame') out.production+=2
   if(p.religion==='The Open Sky') out.science+=2
   if(p.religion==='Path of the Sun') out.gold+=3
+  if(p.modern) addCharterYield(out,c,p)
   if(p.government==='planned') out.production=Math.ceil(out.production*1.4)
   if(currentBuild(c,p)==='research') out.science+=Math.ceil(out.production/2)
   if(p.government==='democracy') out.science=Math.ceil(out.science*1.35)

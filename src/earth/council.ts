@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { civicPanel,reformHint } from './charter-panel.ts'
 import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
 import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs, year } from './content.ts'
@@ -68,7 +69,7 @@ export function summary(v:View) {
   return `<p>Every harvest adds science, gold and faith to your empire. Cities use food to grow and production to build.</p>
     ${list.map(c=>`<div class="between line"><b dir="auto">${escapeHtml(c.name)}</b><span>${localYield(v.yields[c.id])}</span></div>`).join('')||'<p>Found a city to begin earning resources.</p>'}
     <p>Each citizen automatically works one local resource within one hex of the city. City income includes these bonuses. Defense boosts the garrison.</p>
-    <p>Alliances add 10% science and 2 gold per partner. Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
+    <p>${v.partnership?'Alliances add '+v.partnership.science+' science and '+(2*v.partnership.allies)+' gold. Exchange income adds '+v.partnership.trade.gold+' gold and '+v.partnership.trade.science+' science.':'Alliances add 10% science and 2 gold per partner.'} Spend gold to finish city production early. Establish a faith to hold festivals.</p>`
 }
 export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   const p=v.self
@@ -92,9 +93,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       (p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
   }
   function domestic() {
-    return heading('Politics & belief',governments[p.government].name)+programPanel(v,act)+
+    return heading('Politics & belief',governments[p.government].name)+civicPanel(v,act)+programPanel(v,act)+
       '<p>'+governments[p.government].effect+'. Reforms stand for eight turns.</p>'+
-      Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,f.effect,p.government===id?'In force':
+      Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,f.effect+reformHint(v,id),p.government===id?'In force':
         f.requires&&!p.techs.includes(f.requires)?'Requires '+techs[f.requires].name:p.policyTurn>v.turn?'Next reform on turn '+p.policyTurn:'')).join('')+
       '<h3>Religion · '+p.faith+' faith</h3>'+
       (p.religion?`<div class="highlight"><b>${p.religion}</b><small>${religions[p.religion]}</small></div><p>Spend 40 faith in a city to hold a festival.</p>`:

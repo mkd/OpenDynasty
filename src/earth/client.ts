@@ -497,7 +497,7 @@ async function send(cmd:Command) {
       cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}
   }
   if(cmd.type==='upgrade') {
-    const v=room.view, unit=v.units.find(x=>x.owner===v.me&&x.id===cmd.unit)
+    const v=room.view, id=cmd.unit, unit=v.units.find(x=>x.owner===v.me&&x.id===id)
     if(!unit) return
     const {price,problem,cancelled}=upgradeQuote(unit,cmd.choice,v.self,v.cities)
     if(problem) return message(problem)
@@ -507,6 +507,11 @@ async function send(cmd:Command) {
   if(cmd.type==='move') {
     const forecast=battleForecast(room.view,cmd.unit,cmd.tile)
     if(forecast&&!confirm(forecast.text+'\nContinue?')) return
+  }
+  if(cmd.type==='tradition') {
+    const name=document.querySelector<HTMLInputElement>('#heritage-name')?.value.trim()
+    if(!room.view.self.heritage&&!confirm('This tradition will last for the whole campaign. Continue?')) return
+    if(name) cmd={...cmd,name}
   }
   if(cmd.type==='religion'&&!confirm('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.')) return
   if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm('Declare war on '+civs[room.view.players[cmd.player].civ].name+'?')) return

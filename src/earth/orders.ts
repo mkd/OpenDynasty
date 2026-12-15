@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { charterOrder } from './charter.ts'
 import { commerceOrder } from './commerce.ts'
 import { planOrder, setBuild } from './plans.ts'
 import { report } from './messages.ts'
@@ -202,6 +203,7 @@ function completeMission(g:Game,u:Unit) {
 export function order(g:Game,me:number,c:Command) {
   const p=g.players[me]
   switch(c.type) {
+    case 'tradition': case 'assembly': case 'patron': return charterOrder(g,me,c)
     case 'program':
       check(g.modern&&!p.techs.includes('flight')&&(c.choice==='consortium'||c.choice==='transport'),'Choose a flight program before discovering Orbital flight.')
       p.program=c.choice

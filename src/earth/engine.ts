@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { botCharter } from './charter.ts'
 import { settleExchanges, botCommerce } from './commerce.ts'
 import { report } from './messages.ts'
 import { checkTrade, recordTrade } from './trade.ts'
@@ -88,7 +89,7 @@ function resolveRound(g:Game) {
   for(let me=0;me<g.players.length;me++) {
     const p=g.players[me]
     if(p.eliminated) continue
-    if(p.bot) {runBot(g,me);if(g.modern) { settleExchanges(g); botCommerce(g,me) }}
+    if(p.bot) {runBot(g,me);if(g.modern) { settleExchanges(g); botCommerce(g,me); botCharter(g,me) }}
     automatic(g,me)
     checkSurvival(g)
     if(g.winner!==null) return

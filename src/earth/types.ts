@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { CivicOrder, Heritage } from './charter.ts'
 import type { Program } from './content.ts'
 import type { Exchange, CommerceCommand, Partnership } from './commerce.ts'
 import type { Trade } from './trade.ts'
@@ -38,6 +39,7 @@ export type Leader = {
 }
 export type Empire = Leader & {
   modern?:true, cooling?:Record<number,number>,
+  heritage?:Heritage, patron?:number, nextAssembly?:number,
   plans?:Plan[], program?:Program,
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
@@ -62,7 +64,7 @@ export type View = {
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,
   visible:number[], explored:number[], relations:string[], income:Yield, yields:Record<number,Yield>
 }
-export type Command = CommerceCommand
+export type Command = CivicOrder | CommerceCommand
  | {type:'end'|'retire'}
  | {type:'sentry'|'fortify'|'recover'|'wait'|'mission',unit:number}
  | {type:'upgrade',unit:number,choice:Kind}
