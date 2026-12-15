@@ -32,6 +32,14 @@ A guest session lasts 14 days. Register before it expires to recover your games 
 
 On a self-hosted server, use **Save game** to name a solo position. **My games** resumes live worlds. **Load a save** restores a named turn in an independent world. The managed preview uses automatic saves only.
 
+## Version 0.8.1
+
+- The road to Mars reaches 100% when you complete the required research and four projects. Optional civic discoveries stay available. The **World** tab and city production panel explain which projects you still need.
+- Select a Worker to see what a farm, mine or road would replace and how each nearby city’s [income](docs/resources.md) would change.
+- The map keeps visible terrain in memory when zoomed out. The Docker build checks for all twelve artwork sheets, and source downloads include both [license texts](LICENSES/README.md).
+
+Reload open tabs after upgrading. You can continue your existing campaigns. The rules for winning, research costs and city income are unchanged.
+
 ## Version 0.8.0
 
 **Opponents.** Choose **Easy** for peaceful exploration, **Normal** for the original pace or **Hard** for rivals that invest early in expansion and science. The host chooses one level for the campaign. Older games use Normal. All levels play by the same economic rules.

@@ -77,3 +77,10 @@ Next balance checks should compare human expansion and technology paths against 
 - Derive [units awaiting orders](../src/earth/unitlist.ts) from the current player’s view. Store the recruitment turn on newly trained units until their first order or the following turn. This also handles simultaneous completions and reloads. Keep ending a turn with idle units possible.
 - Share the roster rows between the order list, stacks and garrison. Open a stack when selecting a crowded hex. Keep the city label as a direct path to the city.
 - Generate [three scores and a changing outdoor mix](audio.md) locally. Keep music, ambience and effects on separate volume controls. Combine movement and recruitment cues per update to avoid a burst of simultaneous sounds.
+
+## 2026-12-15 · OD-012 · 0.8.1
+
+- Keep the existing save format and victory rules. Derive displayed Mars progress from the shared prerequisites of the four projects. Retain the previous scoring formula to decide which rival inherits Earth when all humans fall.
+- Use the production rules to explain project requirements and the harvest calculation to preview [worker orders](resources.md). Distinguish the end of a chosen research path from completing all discoveries.
+- Keep visible terrain patches resident during redraws. Allow up to 64 patches on larger displays, then return to the usual 48 when the view shrinks.
+- Validate the art in the committed Docker archive before building and include the publisher’s full license texts in the [source downloads](deployment.md#source-and-release-checks).
