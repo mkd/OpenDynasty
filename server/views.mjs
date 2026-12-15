@@ -32,12 +32,17 @@ function delta(before, after, base) {
       }
     }
   }
-  const samePrefix=before.explored.length<=after.explored.length &&
-    before.explored.every((tile,i)=>tile===after.explored[i])
-  if (!samePrefix) changed.explored=after.explored
+  const matches=(tile,i)=>tile===after.explored[i]
+  const samePrefix=before.explored.every(matches)
+  // D1 packs dense exploration into a bitset. Its next read enumerates the
+  // old tiles in ascending order, then simulation appends new discoveries.
+  const sortedPrefix=!samePrefix && before.explored.length>=8192 &&
+    before.explored.slice().sort((a,b)=>a-b).every(matches)
+  if (!samePrefix && !sortedPrefix) changed.explored=after.explored
   return {
     ...base, changed, removed, lists,
-    ...(samePrefix ? {exploredCount:before.explored.length, additions:after.explored.slice(before.explored.length)} : {}),
+    ...(sortedPrefix ? {sortExplored:true} : {}),
+    ...(samePrefix || sortedPrefix ? {exploredCount:before.explored.length, additions:after.explored.slice(before.explored.length)} : {}),
   }
 }
 

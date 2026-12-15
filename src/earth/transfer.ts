@@ -4,7 +4,7 @@ import type {Room, View} from './types.ts'
 type Patch={
   token:string, revision:number, seat:number, changed:Partial<View>, removed:(keyof View)[],
   lists:Partial<Record<'news'|'history',{length:number,prefix:number,start:number,tail:unknown[]}>>,
-  exploredCount?:number, additions?:number[]
+  exploredCount?:number, additions?:number[], sortExplored?:true
 }
 type Delivery=Room & {delta?:Patch}
 
@@ -20,7 +20,8 @@ export function unpack(room:Delivery,base?:Room):Room|null {
     for(const key of delta.removed) Reflect.deleteProperty(view,key)
     if(delta.exploredCount!==undefined) {
       if(base.view.explored.length!==delta.exploredCount || !Array.isArray(delta.additions)) return null
-      view.explored=base.view.explored.concat(delta.additions)
+      const prior=delta.sortExplored?base.view.explored.slice().sort((a,b)=>a-b):base.view.explored
+      view.explored=prior.concat(delta.additions)
     }
     for(const field of ['news','history'] as const) {
       const log=delta.lists[field]

@@ -151,8 +151,9 @@ the previous opaque view token. After checking identity and membership, both
 hosts compare the current **seat projection** with the corresponding earlier
 projection. The delta identifies its baseline revision, token and seat.
 Exploration appends and rolling news and history updates retain common
-records, including the first 64 entries of a full archive. Full replacements
-handle reordered arrays. The client keeps its previous view intact.
+records, including the first 64 entries of a full archive. When D1 reloads a dense
+exploration bitset in tile order, the client sorts a copy of the previous
+tiles and appends the new ones. Other permutations use full replacements. The client keeps its previous view intact.
 
 A restart, a different Worker isolate, an evicted token or an incompatible
 baseline returns a complete snapshot. If the client has lost the named

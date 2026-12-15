@@ -43,7 +43,7 @@ function server() {
     assert.equal(session.status,200)
     assert.equal(session.data.managed,true)
     assert.ok(!JSON.stringify(session.data).includes(name))
-    return (path:string,body?:object,map?:string)=>call(name,'rooms'+path,body,session.data.user,map)
+    return (path:string,body?:object,map?:string,token?:string)=>call(name,'rooms'+path,body,session.data.user,map,token)
   }
   return {client,call,db}
 }
@@ -151,7 +151,7 @@ test('managed saved worlds expand old exploration and keep dense maps compact ac
   assert.equal(read.status,200)
   assert.equal(snapshot().game.version,1)
   assert.ok(read.data.view.explored.length>=16000)
-  const command=await host('/command',{code,revision:room.data.revision,command:{type:'found',unit:1}})
+  const command=await host('/command',{code,revision:room.data.revision,command:{type:'found',unit:1}},undefined,'full')
   assert.equal(command.status,200)
   const stored=snapshot()
   assert.equal(stored.game.version,2)
@@ -160,6 +160,17 @@ test('managed saved worlds expand old exploration and keep dense maps compact ac
   const resumed=await host('/'+code)
   assert.deepEqual(new Set(resumed.data.view.explored),new Set(command.data.view.explored))
   assert.deepEqual(resumed.data.view.cities,command.data.view.cities)
+  const base=unpack(command.data)!
+  const prior=base.view!.explored.slice()
+  const next=await host('/command',{code,revision:base.revision,command:{type:'end'}},undefined,base.viewToken)
+  assert.equal(next.data.delta.sortExplored,true)
+  assert.equal(next.data.delta.changed.explored,undefined)
+  const result=unpack(next.data,base)!
+  assert.deepEqual(base.view!.explored,prior)
+  assert.deepEqual(result.view!.explored,resumed.data.view.explored.concat(next.data.delta.additions))
+  const storedView=(await host('/'+code)).data.view
+  assert.deepEqual(new Set(result.view!.explored),new Set(storedView.explored))
+  assert.ok(JSON.stringify(next.data).length<JSON.stringify(storedView).length/10)
 })
 
 test('managed maps are fixed by the host at creation and survive commands, lists and reconnects',async t=>{
