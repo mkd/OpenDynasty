@@ -79,3 +79,16 @@ test('income, technology requirements and launch milestones use Spanish while ci
     assert.match(world,/Última ventana de lanzamiento/)
   } finally {setLanguage('en')}
 })
+
+test('short purchase receipts preserve the saved report and literal names',t=>{
+  t.after(()=>setLanguage('en'))
+  const event=report('funded',{city:'Library',item:'Library'})
+  const saved=JSON.stringify(event)
+  assert.equal(newsText(event),'Library bought Library.')
+  assert.equal(newsText({text:event.text}),event.text)
+  assert.equal(newsText({...event,params:{city:'Library'}}),event.text)
+  setLanguage('es')
+  assert.equal(newsText(event),'Library compró Biblioteca.')
+  assert.equal(newsText({text:event.text}),event.text)
+  assert.equal(JSON.stringify(event),saved)
+})

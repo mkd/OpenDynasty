@@ -46,15 +46,30 @@ export function term(text:string):string {
   return text
 }
 const terms=new Set(['civ','unit','item','tech','effect','work','task','relation','policy','faith','region','path','era','reason','cargo'])
+// Keep stored reports and replay hashes intact. Only the displayed wording
+// changes, with the original text as fallback for older unstructured saves.
+const shortReports:Partial<Record<keyof typeof messages,readonly [string,string]>>={
+  funded:['{city} bought {item}.','{city} compró {item}.'],
+  finalRace:['{civ} finished all 3 orbital projects. A Mars colony can win the race.','{civ} completó los 3 proyectos orbitales. Colonizar Marte puede dar la victoria.'],
+  workerBlocked:['No work in reach. Move closer to a city or change orders.','Sin tareas al alcance. Acércate a una ciudad o cambia la orden.'],
+  warehouse:['Depot built. +2 gold per harvest on this route.','Almacén construido. +2 de oro por cosecha en esta ruta.'],
+  festival:['{city} celebrates. Growth next harvest.','Fiesta en {city}. Crece en la próxima cosecha.'],
+  decline:['Passage declined. Try again on turn {turn}.','Paso rechazado. Vuelve a negociar en el turno {turn}.'],
+  closed:['River Fair closed. Take a detour or renew to resume payments.','Feria del Río cerrada. Toma un desvío o renueva para volver a cobrar.']
+}
 export function newsText(event:Pick<News,'key'|'params'|'text'>) {
   const {key,params,text}=event
-  if(active==='en'||!key||!Object.hasOwn(messages,key)||!params) return text
-  const template=messages[key as keyof typeof messages][1]
+  if(!key||!Object.hasOwn(messages,key)||!params) return text
+  const id=key as keyof typeof messages
+  const brief=shortReports[id]
+  if(active==='en'&&!brief) return text
+  const template=(brief??messages[id])[active==='en'?0:1]
   const values:Record<string,string|number>={}
   for(const [,name] of template.matchAll(/\{(\w+)\}/g)) {
     if(!Object.hasOwn(params,name)) return text
     const arg=params[name]
-    if(typeof arg==='number') values[name]=numberText(arg)
+    if(active==='en') values[name]=arg
+    else if(typeof arg==='number') values[name]=numberText(arg)
     else if(name==='name'&&params.authored===1&&(key==='tradition'||key==='traditionRename')) values[name]=term(arg)
     else if(name==='items'&&key==='queueBatch') {
       // Only production names and rule explanations appear in this field.
