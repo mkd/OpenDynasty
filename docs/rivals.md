@@ -22,3 +22,9 @@ In each local test the human chose Suomi, founded the capital immediately and en
 These 24 runs measure the speed of the rivals’ economies when left alone. Active diplomacy, competing for territory and human choices will affect the result. Compare levels using the same map, seat count and civilization.
 
 Run the [automated checks](../tests/difficulty.test.mts) with `node --test tests/difficulty.test.mts`. They cover legal spending, replay after saving, older games, expansion, diplomacy, industrial planning and the maximum player count.
+
+## Replay the release baseline
+
+From the checkout root, run `node tests/campaign-matrix.mjs --check > campaigns.csv` with Node 24.15 or later. This optional, slower comparison runs 104 scripted campaigns. It checks all 25 original columns against the reference at `a58ad37` and adds the seat, seed, rules, geography, observed alliance pairs, activity types and outcome. Use `--baseline` to print only the reference columns. Empty seeds mean Earth.
+
+The three seat-zero policies are shown separately on standard error. The first two play Suomi with one, three or fifteen rivals across all difficulties. The final group uses the Hard policy in the first seat across all civilizations. The scripts sample units and relations once per turn. They can miss brief events and do not estimate human win rates.

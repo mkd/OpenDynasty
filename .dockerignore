@@ -32,6 +32,7 @@
 !src/earth/*.css
 !tests/*.spec.ts
 !tests/*.mts
+!tests/campaign-matrix.mjs
 !drizzle/*.sql
 !deploy/worker.mjs
 !deploy/gateway.mjs
