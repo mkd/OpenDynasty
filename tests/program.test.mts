@@ -2,7 +2,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand,createGame,project } from '../src/earth/engine.ts'
-import { estimateProgram } from '../src/earth/program.ts'
+import { estimateProgram,programPanel } from '../src/earth/program.ts'
 import { buildError } from '../src/earth/rules.ts'
 import { nextTech,production,projects,techs } from '../src/earth/content.ts'
 
@@ -33,4 +33,25 @@ for(const choice of ['consortium','transport'] as const) test(choice+' can win w
   }
   assert.equal(g.winner,0)
   assert.equal(project(g,0).self.progress,100)
+})
+
+import { duration } from '../src/earth/calendar.ts'
+import { setLanguage } from '../src/earth/i18n.ts'
+
+test('flight options use the current date and distinguish new airport service from known research',()=>{
+  const make=(rules:true|'living')=>project(applyCommand(
+    createGame(['finland','egypt'],0,undefined,'normal',false,rules),0,{type:'found',unit:1}),0)
+  const v=make('living')
+  v.turn=98
+  const display=(view=v)=>programPanel(view,(_cmd,label,hint)=>label+' '+hint)
+  assert.ok(display().includes(duration(estimateProgram(v,'transport').turns,v.turn)))
+  assert.match(display(),/Airports add 4 science/)
+  assert.doesNotMatch(display(make(true)),/Airports/)
+  try {
+    setLanguage('es')
+    assert.match(display(),/Transporte mundial.*aeropuertos/)
+  } finally {setLanguage('en')}
+  v.self.techs.push('transport')
+  assert.match(display(),/Prerequisite already researched/)
+  assert.doesNotMatch(display(),/Airports/)
 })
