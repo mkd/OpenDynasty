@@ -258,6 +258,7 @@ async function home(keepInvite=false) {
     invite='';taken=[];inviteSeats=0;invitationSeed=undefined
     history.replaceState(null,'',location.pathname)
   }
+  score.setFrontier(false)
   score.setLocation()
   score.setEra(0)
   rooms=[]
@@ -402,6 +403,7 @@ function receive(next:Room,cmd?:Command) {
   else if(u) s.tile=u.tile
   else s.unit=null
   if(cmd) s.route=false
+  score.setFrontier(!!v.frontier)
   score.setEra(v.self.era)
   const fresh=freshEvents(before,v)
   const highlights=eventHighlights(fresh)
@@ -421,7 +423,8 @@ function receive(next:Room,cmd?:Command) {
     const manual=cmd?.type==='move'||cmd?.type==='goto'||cmd?.type==='seek'
     const move=(changed||manual)?movementCue(before,v):undefined
     if(cue) score.play(cue)
-    else if(headline?.kind==='trade'||headline?.kind==='contact') score.play('join')
+    else if(headline?.kind==='trade') score.play('trade')
+    else if(headline?.kind==='contact') score.play('join')
     else if(learned) score.play('research')
     else if(recruited) score.play('recruit')
     else if(move) score.move(move.unit,move.to)
