@@ -31,21 +31,22 @@ export type Leader = {
   government:string, religion:string, progress:number
 }
 export type Empire = Leader & {
+  modern?:true,
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
 }
 export type Frontier = { crossing:number, harbor:number, inland:number }
 export type Game = {
-  rulesVersion?:'classic-v1'|'frontier-v1', mapVersion?:'earth-hex-4'|'new-world-v1',
-  frontier?:Frontier, trade?:Trade,
+  rulesVersion?:'classic-v1'|'frontier-v1'|'classic-v2'|'frontier-v2', mapVersion?:'earth-hex-4'|'new-world-v1',
+  modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   version:2, hex?:true, turn:number, winner:number|null, reason:string, players:Empire[], cities:City[], units:Unit[],
   improvements:Record<number,Improvement>, relations:string[][], nextId:number
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
-  frontier?:Frontier, trade?:Trade,
+  modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,
   me:number, turn:number, winner:number|null, reason:string, players:Leader[],
   self:Empire, cities:City[], units:Unit[], improvements:Record<number,Improvement>,

@@ -73,15 +73,15 @@ export function observe(g:Game,owner:number) {
   }
 }
 export { origin }
-export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal',frontier=false):Game {
+export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal',frontier=false,modern=false):Game {
   const count=humans.length+bots
   check(humans.length && count>=2 && count<=MAX_PLAYERS && Number.isInteger(bots) && bots>=0,'A game needs 2 to '+MAX_PLAYERS+' participants.')
   check(humans.every(c=>Object.hasOwn(civs,c)) && new Set(humans).size===humans.length,'Choose different civilizations.')
   check(validDifficulty(difficulty),'Choose Easy, Normal or Hard.')
   check(validFrontier(frontier,humans.length,bots,mapSeed),frontierRequirement)
-  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed,frontier),count)
+  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed,frontier,modern),count)
 }
-function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number,frontier=false):Game {
+function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number,frontier=false,modern=false):Game {
   const names=[...humans]
   // Place some neighbors close enough for early diplomacy, others overseas.
   const pool=Object.keys(civs).filter(c=>!names.includes(c))
@@ -97,8 +97,9 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:2,hex:true,...campaignRecipe(mapSeed,frontier),difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,hex:true,...campaignRecipe(mapSeed,frontier,modern),difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
+  if(modern) { game.modern=true; for(const p of game.players) p.modern=true }
   if(mapSeed!==undefined) game.mapSeed=mapSeed
   const sites=frontier?frontierSites():undefined
   if(sites) game.frontier={...sites.frontier}
@@ -155,6 +156,7 @@ function playerView(g:Game,me:number):View {
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
+    ...(g.modern?{modern:true}:{}),
     ...(g.frontier?{frontier:{...g.frontier}}:{}),
     ...(g.frontier&&g.trade?{trade:g.trade}:{}),
     self:{...self,news:self.news.slice(),progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,

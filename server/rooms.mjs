@@ -192,7 +192,7 @@ export function openRooms(db) {
         throw new RequestError(409, 'Invite another player to start this world.')
       if (!validFrontier(body.frontier, humans.length, room.bots, room.mapSeed))
         throw new RequestError(400, frontierRequirement)
-      game = createGame(humans, room.bots, room.mapSeed ?? undefined, room.difficulty, body.frontier)
+      game = createGame(humans, room.bots, room.mapSeed ?? undefined, room.difficulty, body.frontier, true)
     } else {
       if (room.status !== 'active') throw new RequestError(409, 'This world is not taking orders.')
       if (typeof body.command?.type !== 'string' || body.command.type === 'retire')

@@ -50,16 +50,17 @@ export function frontierSites() {
 
 // Older saves without a pin are always classic. A missing frontier definition
 // must never silently turn a new scenario back into a classic game.
-export function campaignRecipe(seed?:number,frontier=false) {
+export function campaignRecipe(seed?:number,frontier=false,modern=false) {
   return {
-    rulesVersion:frontier?'frontier-v1':'classic-v1',
+    rulesVersion:modern?(frontier?'frontier-v2':'classic-v2'):(frontier?'frontier-v1':'classic-v1'),
     mapVersion:seed===undefined?'earth-hex-4':'new-world-v1'
   } as const
 }
-export function supportedRecipe(g:Pick<Game,'mapSeed'|'players'|'rulesVersion'|'mapVersion'|'frontier'>) {
+export function supportedRecipe(g:Pick<Game,'mapSeed'|'players'|'rulesVersion'|'mapVersion'|'frontier'|'modern'>) {
   const f=g.frontier
-  if(g.rulesVersion===undefined&&g.mapVersion===undefined) return f===undefined
-  const recipe=campaignRecipe(g.mapSeed,!!f)
+  if(g.modern!==undefined&&g.modern!==true||g.players.some(p=>p.modern!==g.modern)) return false
+  if(g.rulesVersion===undefined&&g.mapVersion===undefined) return f===undefined&&!g.modern
+  const recipe=campaignRecipe(g.mapSeed,!!f,!!g.modern)
   if(g.rulesVersion!==recipe.rulesVersion||g.mapVersion!==recipe.mapVersion) return false
   if(!f) return f===undefined
   if(!validMapSeed(g.mapSeed)||g.players.length!==2||!g.players.some(p=>p.bot)) return false

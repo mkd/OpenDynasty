@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 export const WIDTH = 720, HEIGHT = 360
-export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex-5`
+export const MAP_VERSION=`${WIDTH}x${HEIGHT}-hex-6`
 export const CELL_DEGREES = 360 / WIDTH
 export type Terrain = 'ocean' | 'coast' | 'plains' | 'forest' | 'desert' | 'hills' |
   'mountains' | 'tundra' | 'ice' | 'grass' | 'jungle'
