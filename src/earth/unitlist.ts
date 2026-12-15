@@ -7,12 +7,36 @@ import { escapeHtml } from './names.ts'
 import { roster } from './roster.ts'
 import { movement } from './rules.ts'
 import { status } from './status.ts'
-import type { Unit, View } from './types.ts'
+import type { News, Unit, View } from './types.ts'
+
+const groups=['New recruits','Blocked routes','Decisions','Arrivals'] as const
+type Entry={unit:Unit,group:typeof groups[number],reason?:string}
+
+// Use unit state to decide who needs orders. A recent private event can
+// explain *why* but never brings a departed or busy unit into the queue.
+function entries(v:View):Entry[] {
+  if(v.winner!==null || v.self.eliminated || v.self.ready) return []
+  const recent=new Map<number,News>()
+  for(const note of v.self.news) {
+    // Movement during the harvest is stamped with the turn just resolved.
+    if(note.audience!==v.me || !note.unit || note.turn<v.turn-1 || note.turn>v.turn) continue
+    if(note.kind==='arrival' || note.kind==='blocked') recent.set(note.unit,note)
+  }
+  const list:Entry[]=[]
+  for(const unit of v.units) {
+    if(unit.owner!==v.me || !readyForOrders(unit)) continue
+    const event=recent.get(unit.id)
+    if(unit.trained===v.turn) list.push({unit,group:'New recruits'})
+    else if(event?.tile===unit.tile && event.kind==='blocked')
+      list.push({unit,group:'Blocked routes',reason:event.text})
+    else if(event?.tile===unit.tile && event.kind==='arrival') list.push({unit,group:'Arrivals'})
+    else list.push({unit,group:'Decisions'})
+  }
+  return list.sort((a,b)=>groups.indexOf(a.group)-groups.indexOf(b.group))
+}
 
 export function awaiting(v:View) {
-  if(v.winner!==null || v.self.eliminated || v.self.ready) return []
-  return v.units.filter(u=>u.owner===v.me && readyForOrders(u))
-    .sort((a,b)=>Number(b.trained===v.turn)-Number(a.trained===v.turn))
+  return entries(v).map(row=>row.unit)
 }
 
 export function unitRow(v:View,u:Unit,selected=false,detail='') {
@@ -38,12 +62,20 @@ function position(v:View,u:Unit) {
 }
 
 export function orderList(v:View,selected:number|null) {
-  const list=awaiting(v)
-  const rows=list.map(u=>unitRow(v,u,selected===u.id,position(v,u))).join('')
+  const list=entries(v)
+  const rows=groups.map(group=>{
+    const members=list.filter(row=>row.group===group)
+    if(!members.length) return ''
+    return `<section class="queue-group" aria-label="${group}">
+      <h3>${group} <span>${members.length}</span></h3>
+      <div class="unit-rows">${members.map(({unit,reason})=>
+        unitRow(v,unit,selected===unit.id,position(v,unit)+(reason?' · '+reason:''))).join('')}</div>
+    </section>`
+  }).join('')
   const count=list.length
   return `<div class="order-summary"><b>${count} ${count===1?'unit':'units'} ready</b> <small>Turn ${v.turn}</small></div>
-    ${count?'<div class="unit-rows">'+rows+'</div>':'<p>All units have orders or have used their moves.</p>'}
-    <small>Choose a unit to give orders. Use Wait to skip this turn or Sentry to keep watch.</small>`
+    ${count?rows:'<p>All units have orders or have used their moves.</p>'}
+    <small>Choose a unit to locate it on the map. You can end the turn with orders still waiting.</small>`
 }
 
 export function stackList(v:View,tile:number,selected:number|null) {
@@ -57,15 +89,21 @@ export function stackList(v:View,tile:number,selected:number|null) {
 
 // A marker lasts until the first order or the following turn. Multiple
 // completions share one alert, even when research pushes them out of the log.
-export function report(v:View,queue:Unit[]) {
+export function report(v:View,queue:Unit[],dismissed='') {
   const recruits=queue.filter(u=>u.trained===v.turn)
-  if(!recruits.length) {
+  const blocked=recruits.length?[]:entries(v).filter(row=>row.group==='Blocked routes').map(row=>row.unit)
+  const units=recruits.length?recruits:blocked
+  const key=v.turn+'-'+(recruits.length?'new':'blocked')+'-'+units.map(u=>u.id).join('-')
+  if(!units.length || dismissed===key) {
     const story=v.self.news.at(-1)
+    if(dismissed===key) return `<button data-do="log">${icon('log')}<span>Chronicle</span></button>`
     return story?`<button data-do="log">${icon('log')}<span>${escapeHtml(story.text)}</span></button>`:''
   }
-  const first=recruits[0], single=recruits.length===1
+  const first=units[0], single=units.length===1
   const action=single?'data-pick-unit="'+first.id+'"':'data-do="orders"'
-  const text=single?roster[first.kind].name+' ready in '+escapeHtml(position(v,first)):recruits.length+' new units awaiting orders'
-  return `<div class="recruit-alert"><button ${action}>${portrait(first.kind)}<span>${text}</span>${icon('next')}</button>
-    <button data-do="log" title="Chronicle" aria-label="Chronicle">${icon('log')}</button></div>`
+  const text=blocked.length?(single?roster[first.kind].name+' needs a new route':blocked.length+' blocked routes'):
+    single?roster[first.kind].name+' ready in '+escapeHtml(position(v,first)):recruits.length+' new units awaiting orders'
+  return `<div class="recruit-alert" data-alert="${key}"><button ${action}>${portrait(first.kind)}<span>${text}</span>${icon('next')}</button>
+    <button data-do="log" title="Chronicle" aria-label="Chronicle">${icon('log')}</button>
+    <button data-do="dismiss-orders" title="Dismiss alert" aria-label="Dismiss alert">×</button></div>`
 }

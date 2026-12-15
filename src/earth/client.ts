@@ -48,7 +48,7 @@ let room:Room|null=null,rooms:RoomSummary[]=[]
 let map:EarthMap|null=null
 let busy=false,polling=false,muted=readPref("muted")==="true",noticeTimer=0
 let s:Selection={unit:null,tile:0,section:'land',route:false}
-let lastReport=''
+let lastReport='',dismissedOrders=''
 let actions:Command[]=[],legal:number[]=[]
 const audioButton=el('sound')
 audioButton.textContent='♫'
@@ -241,6 +241,7 @@ function clearWorld() {
   room=null
   map=null
   lastReport=''
+  dismissedOrders=''
   el('report').replaceChildren()
   s={unit:null,tile:0,section:'land',route:false}
 }
@@ -313,7 +314,7 @@ function renderGame(reset=true) {
          <b>${open}</b><span>${open?'Awaiting<br>orders':'All orders<br>given'}</span></button>
        <button data-do="next" aria-label="Next unit" title="Next unit (N)" ${open?'':'disabled'}>${icon('next')}</button>
      </div><button data-do="end" class="gold">End turn ${icon('next')}</button>`
-  const story=report(v,queue)
+  const story=report(v,queue,dismissedOrders)
   if(story!==lastReport) {
     lastReport=story
     el('report').innerHTML=story
@@ -570,6 +571,9 @@ async function control(key:string) {
     }
     case 'result':return outcome()
     case 'end':return send({type:'end'})
+    case 'dismiss-orders':
+      dismissedOrders=el('report').querySelector<HTMLElement>('[data-alert]')?.dataset.alert??''
+      return renderGame(false)
     case 'orders':return showRoster(v!)
     case 'stack':return showRoster(v!,s.tile)
     case 'next':{

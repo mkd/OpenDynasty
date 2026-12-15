@@ -108,3 +108,51 @@ test('foreign orders stay private, and inactive players cannot have an actionabl
   assert.equal(ready(g).length,0)
   assert.match(orderList(view(g),null),/All units have orders/)
 })
+
+test('two recruits and a blocked route remain distinct decisions beside an arrival',()=>{
+  let g=capital()
+  const settler=addUnit(g,0,'settler',coord(-97,40))
+  g=applyCommand(g,0,{type:'found',unit:settler.id})
+  const worker=g.units.find(u=>u.owner===0 && u.kind==='worker')!
+  const explorer=g.units.find(u=>u.owner===0 && u.kind==='explorer')!
+  const from=coord(16,20)
+  worker.tile=from
+  worker.target=from+1
+  addUnit(g,1,'warrior',from+1)
+  explorer.tile=from+4
+  explorer.target=from+5
+  g=train(g)
+  const v=view(g)
+  const list=orderList(v,null)
+  const recruits=g.units.filter(u=>u.trained===v.turn)
+  assert.equal(recruits.length,2)
+  assert.match(list,/New recruits.*2/)
+  assert.match(list,/Blocked routes[\s\S]*Route blocked/)
+  assert.match(list,/Arrivals[\s\S]*Explorer/)
+  assert.match(list,/Decisions[\s\S]*Warrior/)
+  assert.deepEqual(ready(g).slice(0,3),[...recruits.map(u=>u.id),worker.id])
+  const ids=[...list.matchAll(/data-pick-unit="(\d+)"/g)].map(m=>Number(m[1]))
+  assert.deepEqual(ids,ready(g))
+  assert.equal(new Set(ids).size,ids.length)
+  const key=alert(g).match(/data-alert="([^"]+)"/)![1]
+  assert.doesNotMatch(report(v,awaiting(v),key),/recruit-alert/)
+  assert.deepEqual(ready(g),ids)
+  for(const u of recruits) g=applyCommand(g,0,{type:'wait',unit:u.id})
+  assert.match(alert(g),/Worker needs a new route/)
+  const after=applyCommand(g,0,{type:'end'})
+  assert.equal(after.players[0].ready,true)
+  assert.equal(ready(after).length,0)
+})
+
+test('old, moved, foreign and currently busy units never appear in a blocked group',()=>{
+  const v=view(start())
+  for(const unit of v.units) {
+    if(unit.owner!==v.me) continue
+    v.self.news.push({turn:v.turn,tile:unit.tile,kind:'blocked',audience:1,unit:unit.id,text:'Foreign'})
+    v.self.news.push({turn:v.turn-2,tile:unit.tile,kind:'blocked',audience:0,unit:unit.id,text:'Stale'})
+    v.self.news.push({turn:v.turn,tile:unit.tile+1,kind:'blocked',audience:0,unit:unit.id,text:'Moved'})
+  }
+  v.units[0].target=v.units[0].tile+5
+  v.self.news.push({turn:v.turn,tile:v.units[0].tile,kind:'blocked',audience:0,unit:v.units[0].id,text:'Busy'})
+  assert.doesNotMatch(orderList(v,null),/Blocked routes|Foreign|Stale|Moved|Busy/)
+})

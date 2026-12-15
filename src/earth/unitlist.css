@@ -65,3 +65,15 @@ button.unit-row[aria-pressed=true]{background:linear-gradient(115deg,#d9af6420,#
   .unit-row .unit-portrait{width:35px;height:35px}
   .unit-info b{font-size:17px}
 }
+.queue-group {min-width:0}
+.queue-group h3 {
+  display:flex; gap:7px; align-items:center; margin:0 0 7px;
+  color:var(--dim); font:620 12px/1.35 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.09em;
+}
+.queue-group h3 span {font-variant-numeric:tabular-nums; color:var(--ink)}
+.queue-group[aria-label="New recruits"] h3 {color:var(--mint)}
+.queue-group[aria-label="Blocked routes"] h3,.queue-group[aria-label="Blocked routes"] .unit-info small {color:#ffd29b}
+.queue-group[aria-label="Blocked routes"] .unit-row {border-color:#eaa76e75}
+#report .recruit-alert button {min-width:0}
+#report .recruit-alert button:not(:first-child) {flex:none; justify-content:center; width:40px; padding:4px}
+#report .recruit-alert button[data-do=dismiss-orders] {font-size:21px}
