@@ -1,6 +1,6 @@
 # City resources
 
-A city can work its own hex and the six hexes touching it. Each citizen works one available resource automatically. The three-hex minimum between city centers prevents two cities from claiming the same resource.
+A city can work its own hex and the six hexes touching it. Each citizen works one available resource. In a new campaign you can [set a priority or pin a deposit](city-management.md). The three-hex minimum between city centers prevents two cities from claiming the same resource.
 
 On Earth, every starting location has fruit or deer available immediately and one resource to unlock through research. Founding Kyoto on Japan’s starting hex gives your first citizen deer. With Sailing and a second citizen, the city also gains food from the coastal fish.
 
@@ -22,13 +22,13 @@ On [New World](newworld.md), every starting position offers fruit and stone on n
 
 Select a settler to see what the first citizen would work. In a city, open **Local resources** to check the benefits, location and missing requirements for each hex. Fish are most common along coasts. Schools farther out to sea can be beyond the reach of any city.
 
-Citizens prioritize food, then production, defense and gold. For example, a size-one city with fruit and cattle starts with fruit. Researching Agriculture shifts that citizen to cattle, keeping the food and adding production. At size two, both resources contribute. A change of ownership, population or technology immediately updates the assignment.
+By default citizens prioritize food, then production, defense and gold. Industry favors production first. For example, a size-one city with fruit and cattle starts with fruit. Researching Agriculture shifts that citizen to cattle, keeping the food and adding production. At size two, both resources contribute. A change of ownership, population or technology immediately updates the assignment.
 
 Food, production and gold count each harvest. Workers can add farms, mines and roads separately. Resource production counts toward government bonuses and conversion into research. Each point of defense strengthens the defending unit on the city hex and adds to the +5 from walls. An empty city still needs a garrison.
 
 ## Worker improvements
 
-Select a worker to preview each available order. A hex holds one farm, mine or road at a time. The order names any improvement it replaces and shows the net change per turn for each of your cities within two hexes. One improvement can benefit several cities.
+Select a worker to preview each available order. A hex holds one farm, mine or road at a time. The order names any improvement it replaces and shows the net change per turn for the assigned city within two hexes. The nearest city claims the improvement, with ties going to the earlier founding turn and then the lower city ID. Earlier saves keep shared income for all cities in reach.
 
 Each city counts up to one improvement of **each type** per citizen. A size-one city can benefit from a farm, a mine and a road at once. A second mine adds no production there until the city grows. Geometry increases each counted mine’s base production from one to two. The preview includes government bonuses and any conversion to research. Connected roads reduce movement cost even when a city has reached its limit for road income.
 
