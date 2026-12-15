@@ -8,6 +8,7 @@ import { roster, canAutomate } from './roster.ts'
 import { civs, governments, production, religions, techs } from './content.ts'
 import { cityResources } from './resources.ts'
 import { terrain } from './geography.ts'
+import { upgradeQuote } from './upgrades.ts'
 import { battleDamage } from './battle.ts'
 import { planRoute, type Route } from './route.ts'
 import { cityName, nextCityName } from './names.ts'
@@ -281,6 +282,19 @@ export function order(g:Game,me:number,c:Command) {
       if(name===city.name) return
       news(g,me,report('rename',{city:city.name,name}),city.tile)
       city.name=name
+      return
+    }
+    case 'upgrade': {
+      const old=unitOf(g,me,c.unit)
+      const {price,problem}=upgradeQuote(old,c.choice,p,g.cities)
+      check(!problem,problem)
+      const {id,owner,tile,hp,origin}=old
+      // Replace the order state wholesale, including queued jobs and travel.
+      g.units[g.units.indexOf(old)]={id,owner,tile,hp,kind:c.choice,moves:0,asleep:false,target:null,auto:false,
+        ...(origin===undefined?{}:{origin})}
+      p.gold-=price
+      news(g,me,roster[old.kind].name+' upgraded to '+roster[c.choice].name+' for '+price+' gold.',tile,'build',id)
+      observe(g,me)
       return
     }
     case 'mission':case 'sentry':case 'fortify':case 'recover':case 'wait':

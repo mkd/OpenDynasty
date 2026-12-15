@@ -6,6 +6,7 @@ import { readyForOrders } from './duty.ts'
 import { icon } from './icons.ts'
 import { escapeHtml } from './names.ts'
 import { roster } from './roster.ts'
+import { alternatives } from './upgrades.ts'
 import { movement } from './rules.ts'
 import { status } from './status.ts'
 import type { News, Unit, View } from './types.ts'
@@ -46,7 +47,9 @@ export function unitRow(v:View,u:Unit,selected=false,detail='') {
   const fresh=u.trained===v.turn && active
   const name=roster[u.kind].name, duty=status(u), max=movement(u.kind,v.self)
   const task=active?'Awaiting orders':duty.label
-  const location=escapeHtml(detail)
+  const option=v.modern&&v.cities.some(c=>c.owner===v.me&&c.tile===u.tile)?alternatives(v,u)[0]:undefined
+  const available=option&&!option.problem?'Upgrade from '+option.price+' gold':''
+  const location=escapeHtml([detail,available].filter(Boolean).join(' · '))
   const label=[(active?'Give orders to ':'Review ')+name,task,u.moves+' of '+max+' moves',
     fresh?'New unit':'',location,'Health '+u.hp].filter(Boolean).join(' · ')
   return `<button type="button" class="unit-row" data-pick-unit="${u.id}" aria-label="${label}" aria-pressed="${selected}">

@@ -77,3 +77,7 @@ button.unit-row[aria-pressed=true]{background:linear-gradient(115deg,#d9af6420,#
 #report .recruit-alert button {min-width:0}
 #report .recruit-alert button:not(:first-child) {flex:none; justify-content:center; width:40px; padding:4px}
 #report .recruit-alert button[data-do=dismiss-orders] {font-size:21px}
+
+.unit-upgrades summary{cursor:pointer;color:var(--mint);padding:5px 0}
+.unit-upgrades .choice{width:100%;margin-top:7px}
+.unit-upgrades .choice:disabled{opacity:.8}

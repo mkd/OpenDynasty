@@ -16,6 +16,7 @@ import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
 import { frontierSites } from './frontier.ts'
 import { dismissTip, resetTips } from './frontier-guide.ts'
+import { upgradeQuote } from './upgrades.ts'
 import { battleForecast } from './battle.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
@@ -465,6 +466,14 @@ async function send(cmd:Command) {
     const field=document.querySelector<HTMLInputElement>('#found-name')
     if(field?.dataset.unit===String(cmd.unit) && field.value.trim())
       cmd={...cmd,name:cityName(field.value,citiesOf(room.view))}
+  }
+  if(cmd.type==='upgrade') {
+    const v=room.view, unit=v.units.find(x=>x.owner===v.me&&x.id===cmd.unit)
+    if(!unit) return
+    const {price,problem,cancelled}=upgradeQuote(unit,cmd.choice,v.self,v.cities)
+    if(problem) return message(problem)
+    if(!confirm('Upgrade '+roster[unit.kind].name+' to '+roster[cmd.choice].name+' for '+price+' gold? '+
+      'Uses all movement.'+(cancelled?' Cancels '+cancelled+'.':''))) return
   }
   if(cmd.type==='move') {
     const forecast=battleForecast(room.view,cmd.unit,cmd.tile)

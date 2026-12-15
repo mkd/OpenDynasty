@@ -64,6 +64,7 @@ export type View = {
 export type Command = CommerceCommand
  | {type:'end'|'retire'}
  | {type:'sentry'|'fortify'|'recover'|'wait'|'mission',unit:number}
+ | {type:'upgrade',unit:number,choice:Kind}
  | {type:'seek',unit:number}
  | {type:'move'|'goto',unit:number,tile:number}
  | {type:'found',unit:number,name?:string}

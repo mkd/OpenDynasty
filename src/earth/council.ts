@@ -5,6 +5,7 @@ import { civs, eras, governments, idleResearch, nextTech, production, projects, 
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
+import { alternatives, comparison } from './upgrades.ts'
 import { frontierGuide } from './frontier-guide.ts'
 import { growthLabel } from './pieces.ts'
 import { resourceAt, resources as deposits } from './resources.ts'
@@ -148,8 +149,13 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const home=mine.find(c=>c.tile===tile)
     const defense=localDefense(u,v.units)+(home?cityDefense(home,p):0)
     const combat=meta.combat||defense?' · Strength '+strength(u,p)+(defense?' (+'+defense+' defending)':''):''
+    const options=alternatives(v,u)
+    const compare=options.length?`<details class="unit-upgrades"><summary>Compare upgrades · ${options.filter(x=>!x.problem).length} ready</summary>
+      <small>Keep health and identity. Uses all movement.${options[0].cancelled?' Cancels '+options[0].cancelled+'.':''}</small>
+      ${options.map(({kind,price,problem})=>act({type:'upgrade',unit:u.id,choice:kind},
+        roster[kind].name+' · '+price+' gold',comparison(v,u,kind)+'<br>'+skills[roster[kind].skill],problem)).join('')}</details>`:''
     const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+deposits[deposit].name:''} · ${tilePosition(tile)}</div><div class="between"><h2>${meta.name}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
-      `<div class="order-state">${duty.glyph}<b>${duty.label}</b><span>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</span></div>`
+      `<div class="order-state">${duty.glyph}<b>${duty.label}</b><span>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</span></div>`+compare
     if(u.stance||u.asleep||u.auto||u.target!==null) {
       const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
