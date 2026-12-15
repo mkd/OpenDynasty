@@ -89,6 +89,8 @@ The MP3 bank is optional. Build without `public/audio` to use synthesis alone. A
 
 ### Backups and upgrades
 
+Run the [disposable recovery drills](recovery.md) to compare a clean restore and rollback across versions. The guide lists save and recovery features for each distribution.
+
 1. Stop the process cleanly. Copy the complete private data directory to a protected backup. Treat the copy as sensitive, including active sessions. Record the deployed Git revision.
 2. Before upgrading, prepare a separate checkout, install dependencies, run the tests and rebuild. Verify a restore with a copy of the data and the previous release before switching. Test the new release with that copy on another loopback port. Play a turn from an existing campaign and inspect its revision.
 3. If rollback is necessary, stop the new process and restore both the previous release and its matching data directory. Set ownership to the server user with directory permissions `0700` and file permissions `0600`. Before restarting an old backup, invalidate restored sessions using `sqlite3 /path/to/campaigns.sqlite 'DELETE FROM sessions;'` to prevent revoked sessions becoming valid again. This also invalidates guest access. A restored database loses changes made after that backup.
