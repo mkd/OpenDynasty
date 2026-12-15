@@ -52,6 +52,7 @@ An expired multiplayer clock resolves at most one round on the next authenticate
 ## What to check before a public release
 
 - In the [opening trials](opening-trials.md), the scripted player won 24 of 144 games from the first position and 126 of 144 from the second in the original validation comparison. After matching coastal districts more closely and removing a seat-dependent belief choice, the counts were 70 and 67. Each count covers a separate set of games against a rival. All 288 final validation games reached Mars. None included a war.
+- In [30 deliberate disputes](conflict-trials.md), Hard rivals declared war in four of ten games. All 60 replays matched their original outcomes. The tests cover diplomacy and trade continuity. Battle balance needs further playtesting.
 - Invite new players to try the opening without coaching. Compare voluntary replay, trade clarity and time to the first meaningful decision. The trials measure bot behavior. Only human testers can assess enjoyment.
 - High-density rendering uses the existing illustrated sheets and new vector detail. A 1920 × 1080 layout check does not establish native resolution for every illustrated asset. Cold zoom transitions can still stall. Test a lower-memory phone and sustained audio on headphones before promoting this candidate.
 - Spanish covers the main play loop and common reports. Some advanced explanations, account screens and help remain in English. Legacy reports keep their original text.
