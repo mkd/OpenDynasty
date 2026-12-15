@@ -34,8 +34,9 @@ export function civicPanel(v:View,act:Button) {
     const profits=cities.map(c=>escapeHtml(c.name)+' +'+benefits(c.tile,choice).amount).join(' · ')
     return act({type:'tradition',choice},h?tr('Rename tradition','Renombrar tradición'):term(traditions[choice]),desc[choice]+'<br>'+profits)
   }).join('')
-  const tradition='<div class="highlight"><details data-section="heritage"><summary>'+label+' · '+(h?escapeHtml(h.name):tr('Choose once','Elección permanente'))+'</summary><div class="trade-panel">'+
-    '<label>'+tr('Custom name (optional)','Nombre propio (opcional)')+'<input id="heritage-name" maxlength="32" value="'+escapeHtml(h?.name??'')+'"></label>'+cards+'</div></details></div>'
+  const displayed=h?.authored?term(h.name):h?.name
+  const tradition='<div class="highlight"><details data-section="heritage"><summary>'+label+' · '+(displayed?escapeHtml(displayed):tr('Choose once','Elección permanente'))+'</summary><div class="trade-panel">'+
+    '<label>'+tr('Custom name (optional)','Nombre propio (opcional)')+'<input id="heritage-name" maxlength="32" placeholder="'+escapeHtml(displayed??'')+'" value="'+escapeHtml(h?.authored?'':h?.name??'')+'"></label>'+cards+'</div></details></div>'
   if(!p.religion) return tradition
   return tradition+'<div class="highlight"><details data-section="patron"><summary>'+tr('Patronage','Mecenazgo')+' · '+p.faith+'</summary><div class="trade-panel">'+
     (p.patron?'<small>'+tr('Seat of learning','Sede del saber')+' · '+escapeHtml(cities.find(c=>c.id===p.patron)?.name??tr('Occupied','Ocupada'))+'</small>':'')+

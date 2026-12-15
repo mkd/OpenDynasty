@@ -46,7 +46,11 @@ function harvest(g:Game,me:number) {
       p.projects.push(key)
       if(g.modern&&p.projects.length===3) for(let j=0;j<g.players.length;j++)
         news(g,j,report('finalRace',{civ:civs[p.civ].name}),undefined,'build')
-      for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,report('complete',{place:civs[p.civ].name,item:item.name}),undefined,'build')
+      for(let j=0;j<g.players.length;j++) if(j!==me) {
+        const civ=civs[p.civ].name
+        const update=p.living?report('rivalProject',{civ,item:item.name}):report('complete',{place:civ,item:item.name})
+        news(g,j,update,undefined,'build')
+      }
     } else c.buildings.push(key)
     news(g,me,report('complete',{place:c.name,item:item.name}),c.tile,recruitId?'recruit':'build',recruitId)
     nextOrder(g,c)

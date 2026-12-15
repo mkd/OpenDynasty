@@ -7,7 +7,7 @@ import type { City,Empire,Game,Yield } from './types.ts'
 
 export const traditions={tide:'Tide readers',terrace:'Terrace keepers',forge:'Hill guilds'}
 export type Tradition=keyof typeof traditions
-export type Heritage={choice:Tradition,name:string}
+export type Heritage={choice:Tradition,name:string,authored?:true}
 export type CivicOrder=
  | {type:'tradition',choice:Tradition,name?:string}
  | {type:'patron'|'assembly',city:number}
@@ -37,8 +37,11 @@ export function charterOrder(g:Game,me:number,c:CivicOrder) {
     check(!p.heritage||p.heritage.choice===c.choice,'Founding traditions last for this campaign.')
     const name=c.name===undefined?traditions[c.choice]:cityName(c.name,[])
     const renamed=!!p.heritage
-    p.heritage={choice:c.choice,name}
-    return news(g,me,renamed?report('traditionRename',{name}):report('tradition',{name}))
+    // A player can type the exact English name of a built-in tradition.
+    // Only the server-selected default is safe to translate on display.
+    const authored=p.living&&c.name===undefined
+    p.heritage=authored?{choice:c.choice,name,authored:true}:{choice:c.choice,name}
+    return news(g,me,report(renamed?'traditionRename':'tradition',authored?{name,authored:1}:{name}))
   }
   const city=g.cities.find(x=>x.id===c.city&&x.owner===me)
   check(city&&p.religion,'Choose a city and establish a faith first.')

@@ -55,6 +55,7 @@ export function newsText(event:Pick<News,'key'|'params'|'text'>) {
     if(!Object.hasOwn(params,name)) return text
     const arg=params[name]
     if(typeof arg==='number') values[name]=numberText(arg)
+    else if(name==='name'&&params.authored===1&&(key==='tradition'||key==='traditionRename')) values[name]=term(arg)
     else if(name==='items'&&key==='queueBatch') {
       // Only production names and rule explanations appear in this field.
       values[name]=arg.replace(/([^(),]+?) \(([^()]+)\)/g,(_,item:string,reason:string)=>

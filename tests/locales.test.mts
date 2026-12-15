@@ -10,6 +10,7 @@ import { fieldGuide } from '../src/earth/help.ts'
 import { createGame, applyCommand, project } from '../src/earth/engine.ts'
 import { waitForAbsent } from '../server/turns.mjs'
 import { announce } from '../src/earth/trade.ts'
+import { civicPanel } from '../src/earth/charter-panel.ts'
 import { hoverDetails } from '../src/earth/hover.ts'
 import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
 
@@ -136,4 +137,44 @@ test('v2 campaigns keep text-only turn reminders and frontier notices',()=>{
     assert.equal(event.params,undefined)
     assert.equal(newsText(event),event.text)
   }
+})
+
+test('a custom name matching a built-in tradition stays literal, including after reload',t=>{
+  const adopt=(living:boolean,name?:string)=>{
+    const start=createGame(['finland'],1,17,'normal',false,living?'living':true)
+    const town=applyCommand(start,0,{type:'found',unit:1,name:'Library'})
+    const game=applyCommand(town,0,{type:'tradition',choice:'forge',name})
+    return project(JSON.parse(JSON.stringify(game)),0)
+  }
+  const old=adopt(false), builtIn=adopt(true), named=adopt(true,'Hill guilds')
+  assert.deepEqual(old.self.heritage,{name:'Hill guilds',choice:'forge'})
+  assert.deepEqual(old.self.news.at(-1)?.params,{name:'Hill guilds'})
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  for(const v of [old,named,builtIn]) {
+    const expected=v===builtIn?'Gremios de las colinas':'Hill guilds'
+    assert.equal(newsText(v.self.news.at(-1)!),'Se estableció la tradición de '+expected+'.')
+    assert.ok(civicPanel(v,()=>'(action)').includes('Tradición · '+expected))
+  }
+})
+
+test('public rival projects localize the civilization without interpreting the owner’s city name',t=>{
+  const complete=(living:boolean)=>{
+    const game=applyCommand(createGame(['rome','finland'],0,17,'normal',false,living?'living':true),0,{type:'found',unit:1,name:'Rome'})
+    game.players[0].techs=Object.keys(techs)
+    game.cities[0].production=production.orbit.cost
+    const building=applyCommand(game,0,{type:'build',city:game.cities[0].id,choice:'orbit'})
+    return applyCommand(applyCommand(building,0,{type:'end'}),1,{type:'end'})
+  }
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  const game=complete(true)
+  const mine=game.players[0].news.find(n=>n.key==='complete')!
+  const other=game.players[1].news.find(n=>n.key==='rivalProject')!
+  assert.equal(newsText(mine),'Rome completó Astillero orbital.')
+  assert.equal(newsText(other),'Roma completó Astillero orbital.')
+  assert.equal(mine.text,other.text)
+  const old=complete(false).players[1].news.find(n=>n.key==='complete')!
+  assert.deepEqual(old.params,{place:'Rome',item:'Orbital shipyard'})
+  assert.equal(newsText(old),newsText(mine))
 })

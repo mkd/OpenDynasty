@@ -29,6 +29,7 @@ export const messages = {
   funded:['{city} funded {item}.','{city} financió {item}.'],
   refund:['{city} refunded {amount} gold.','{city} devolvió {amount} de oro.'],
   festival:['{city} celebrates. Population will grow at the next harvest.','{city} está de fiesta. La población crecerá en la próxima cosecha.'],
+  rivalProject:['{civ} completed {item}.','{civ} completó {item}.'],
   complete:['{place} completed {item}.','{place} completó {item}.'],
   discover:['Discovered {tech}. {effect}','Se descubrió {tech}. {effect}'],
   government:['Adopted {policy}.','Se adoptó el sistema de {policy}.'],
