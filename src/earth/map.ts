@@ -17,6 +17,7 @@ import { Landscape, mapColor, index, ellipse, minimumZoom, squash } from './pain
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { drawFormation } from './models.ts'
+import { workingArea, paintWorkArea } from './workarea.ts'
 import { drawWaymarks, drawQuay, fairSites } from './waymarks.ts'
 import { drawCrest } from './heraldry.ts'
 import { civs } from './content.ts'
@@ -69,6 +70,7 @@ export class EarthMap {
   private view?:View
   private seen=new Set<number>()
   private visible=new Set<number>()
+  private area?:ReturnType<typeof workingArea>
   private ownership=new Map<number,number>()
   private clashes:ReturnType<typeof impacts>=[]
   private get quiet() {return this.reduced.matches||prefs.reduceMotion}
@@ -141,6 +143,7 @@ export class EarthMap {
     this.canvas.style.cursor=choosing?'crosshair':'pointer'
     this.card.update(view,selectedUnitId)
     this.view=view
+    this.area=choosing?undefined:workingArea(view,selectedTile)
     this.selected=selectedTile
     this.unit=selectedUnitId
     this.legal=new Set(legal)
@@ -389,6 +392,7 @@ export class EarthMap {
     // the seabed, then paint controls and visible units over the composite.
     c.imageSmoothingEnabled=true
     c.drawImage(this.fog,(Math.floor(left)-1-left)*w,(Math.floor(top)-1-top)*h,this.fog.width*w/fogScale,this.fog.height*h/fogScale)
+    if(this.area) paintWorkArea(c,this.area,tile=>this.screen(tile),w,h,this.width,this.height)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
       hex(c,x,y,w,h)
