@@ -214,3 +214,29 @@ test('managed solo frontiers require a boolean choice, an immutable seed and exa
   assert.equal(seek.data.view.units[2].seeking,true)
   assert.deepEqual((await host('/'+code)).data,seek.data)
 })
+
+test('managed clocks resolve a missed deadline once, including a conditional poll',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:1_800_000_000_000})
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const a=await client('clock-host'),b=await client('clock-other')
+  const {code}=(await a('',{civ:'egypt',bots:0,clockMinutes:60})).data
+  const joined=await b('/join',{code,civ:'rome'})
+  const game=(await a('/start',{code,revision:joined.data.revision})).data
+  assert.equal(game.clock.deadline,Date.now()+3600000)
+  assert.equal((await b('/clock',{code,revision:game.revision,pause:true})).status,403)
+  const paused=(await a('/clock',{code,revision:game.revision,pause:true})).data
+  t.mock.timers.tick(4000000)
+  assert.equal((await b('/'+code)).data.turn,1)
+  const now=(await a('/clock',{code,revision:paused.revision,pause:false})).data
+  const url='/'+code+'?since='+now.revision
+  t.mock.timers.tick(3899999)
+  assert.equal((await b(url)).data.unchanged,true)
+  t.mock.timers.tick(1)
+  await Promise.all([a(url),b(url)])
+  const next=(await b('/'+code)).data
+  assert.equal(next.turn,2)
+  assert.equal(next.revision,now.revision+1)
+  assert.match(next.view.self.news.at(-1).text,/keep your seat/)
+  assert.equal(next.view.self.bot,false)
+})

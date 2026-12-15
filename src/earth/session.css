@@ -1,0 +1,11 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+#session-tools {display:flex;flex-wrap:wrap;position:absolute;top:90px;left:16px;gap:6px;max-width:70%;font-variant-numeric:tabular-nums}
+#session-tools button {background:#0b1d24ef;color:var(--gold);font-size:13px;border:1px solid #dfcf9e70;padding:7px 11px}
+#session-tools button[disabled] {opacity:1;color:var(--mint);pointer-events:none}
+#session-tools button[data-grace=true] {border-color:#f1ac71;color:#ffcc90}
+#settings .pace {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px}
+#settings .pace select {font-size:13px;padding:5px}
+@media (max-width:720px) {
+  #session-tools {top:48px;left:7px;max-width:90%}
+  #session-tools button {font-size:12px;padding:5px 8px}
+}

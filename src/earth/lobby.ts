@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { civs, year } from './content.ts'
+import { pace } from './clock.ts'
 import { icon } from './icons.ts'
 import { difficulties, MAX_PLAYERS, type Difficulty, type Room, type RoomSummary } from './types.ts'
 
@@ -65,7 +66,7 @@ function botSetup(mode:Mode,bots:number,level:Difficulty,frontier:boolean) {
   </div>`
 }
 
-export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite:string,managed:boolean,taken:string[],seed?:number,level:Difficulty='normal',frontier=false) {
+export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite:string,managed:boolean,taken:string[],seed?:number,level:Difficulty='normal',frontier=false,minutes=0) {
   byId('setup-heading').innerHTML=`<nav class="modes">${(Object.keys(modes) as Mode[]).map(k=>
     `<button data-mode="${k}" aria-pressed="${mode===k}">${modes[k]}${k==='resume'&&rooms.length?' ('+rooms.length+')':''}</button>`).join('')}</nav>
     ${mode==='resume'?'<h2>Your worlds</h2>':`<div class="choose-heading"><h2>Choose a civilization</h2>
@@ -76,7 +77,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
   roster.className=mode==='resume'?'stack':'grid'
   if(mode==='resume') {
     roster.innerHTML=rooms.map(room=>`<button class="choice" data-resume="${room.code}"><b>${room.status==='lobby'?'Waiting room':year(room.turn)} · ${room.code}</b>
-      <small>${mapName(room.mapSeed,room.frontier)} · ${room.players.map(p=>civs[p.civ].name).join(', ')} · ${botLabel(room.bots,room.difficulty)} · ${room.status==='active'?'Turn '+room.turn:room.status}</small></button>`).join('')||
+      <small>${mapName(room.mapSeed,room.frontier)} · ${room.players.map(p=>civs[p.civ].name).join(', ')} · ${botLabel(room.bots,room.difficulty)} · ${room.clock?pace(room.clock)+' · ':''}${room.status==='active'?'Turn '+room.turn:room.status}</small></button>`).join('')||
       '<p>No saved worlds in this session. Sign in to resume on another device.</p>'
   } else {
     roster.innerHTML=Object.entries(civs).map(([key,c])=>`<button class="flag" style="--flag:${c.color}" data-civ="${key}" ${taken.includes(key)?'disabled':''} aria-pressed="${key===id}">
@@ -88,6 +89,8 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
     (hint?`<p class="hint">${hint}</p>`:'')+
     (mode==='join'?`<label class="between">Invitation code<input id="code" maxlength="384" value="${invite}" placeholder="Code or invite link" autocapitalize="characters" autocomplete="off"></label>`:
       mapPicker(mode,frontier,seed)+botSetup(mode,frontier?1:bots,level,frontier))+
+    (mode==='host'?`<label class="pace">Turn clock<select id="clock-minutes">${[0,5,60,1440].map((n,i)=>
+      `<option value="${n}" ${n===minutes?'selected':''}>${['Unlimited','5 min + 1 min grace','1 h + 5 min grace','24 h + 5 min grace'][i]}</option>`).join('')}</select></label>`:'')+
     `<button data-do="create" class="gold">${mode==='solo'?'Begin civilization':mode==='host'?'Create multiplayer room':'Join world'} ${icon('next')}</button>`
 }
 export function waiting(room:Room,user:string) {
@@ -99,9 +102,11 @@ export function waiting(room:Room,user:string) {
   byId('roster').className='stack'
   byId('roster').innerHTML=`<div class="code"><div class="kicker">Invitation code</div><strong>${room.code}</strong></div>
     <button class="share" data-do="copy">Copy invite link</button>
+    ${room.clock?`<p><b>${pace(room.clock)}</b> per turn. The host can pause. Unissued orders wait after grace and everyone keeps their seat.</p>`:''}
     <p>Send this link to a friend. They can open it in a different browser or on another device, choose an unused civilization and join before you start.</p>
     ${room.players.map(p=>`<div class="between line"><span>${displayName(p.user)}${p.user===user?' · You':''}</span><b style="color:${civs[p.civ].color}">${civs[p.civ].name}</b></div>`).join('')}
     <small>${botLabel(room.bots,room.difficulty)} · ${MAX_PLAYERS-n} open ${MAX_PLAYERS-n===1?'seat':'seats'}</small>`
-  byId('settings').innerHTML=(isHost?`<button data-do="start" class="gold" ${n<2?'disabled':''}>${n<2?'Waiting for a rival':'Start world'}</button>`:
+  const ready=n>=2&&(!room.clock||room.players.length>=2)
+  byId('settings').innerHTML=(isHost?`<button data-do="start" class="gold" ${!ready?'disabled':''}>${!ready?'Waiting for a rival':'Start world'}</button>`:
     '<p>Waiting for '+displayName(room.host)+' to begin…</p>')+'<div class="between"><button data-do="back">Back to worlds</button><button data-do="leave">Leave room</button></div>'
 }

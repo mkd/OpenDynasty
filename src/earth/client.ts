@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {version} from '../../package.json'
 import './hover.css'
+import './session.css'
+import { pace, remaining } from './clock.ts'
 import './unitlist.css'
 import { awaiting, orderList, report, stackList } from './unitlist.ts'
 import { isSoundtrack, soundtracks, type Soundtrack } from './music.ts'
@@ -43,7 +45,7 @@ let taken:string[]=[]
 let inviteSeats=0
 const storedTrack=readPref('soundtrack')
 let soundtrack:Soundtrack=isSoundtrack(storedTrack)?storedTrack:'auto'
-let frontier=false
+let frontier=false,clockMinutes=0
 let seed:number|undefined, invitationSeed:number|undefined
 const previewSeed=()=>room?room.mapSeed:mode==='join'?invitationSeed:mode==='resume'?undefined:seed
 function randomMap() {
@@ -100,7 +102,24 @@ function modal(title:string,html:string) {
   el('content').scrollTop=0
   if(!dialog.open) dialog.showModal()
 }
+const sessionTools=document.createElement('div')
+sessionTools.id='session-tools'
+el('board').append(sessionTools)
+const clockButton=document.createElement('button')
+clockButton.dataset.do='timer'
+clockButton.title='Turn clock and grace period'
+sessionTools.append(clockButton)
+function updateClock() {
+  const clock=room?.view&&room.clock
+  clockButton.hidden=!clock
+  if(clock) {
+    const text=remaining(clock,api.now())
+    if(text!==clockButton.textContent) clockButton.textContent=text
+    clockButton.dataset.grace=String(text.startsWith('Grace'))
+  }
+}
 function profile() {
+  updateClock()
   document.body.classList.toggle("playing",!!room?.view)
   const guest=api.guest
   el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??'Sign in'
@@ -217,6 +236,7 @@ function help() {
 function menu() {
   modal('OpenDynasty',`
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
+    ${room?.clock&&room.view?'<button data-do="timer">Turn clock · '+remaining(room.clock,api.now())+'</button>':''}
     ${canSave()?'<button data-do="save">Save game</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
     ${room?.view?`<button data-do="log">Chronicle</button>
@@ -247,7 +267,7 @@ function renderLobby() {
   }
   else {
     if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
-    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier)
+    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier,clockMinutes)
     spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined)
   }
 }
@@ -273,7 +293,7 @@ async function home(keepInvite=false) {
   score.setLocation()
   score.setEra(0)
   rooms=[]
-  mode='solo';bots=3;frontier=false
+  mode='solo';bots=3;frontier=false;clockMinutes=0
   renderLobby()
   rooms=await api.list()
   mode=keepInvite?'join':rooms.length?'resume':'solo'
@@ -550,7 +570,7 @@ async function create() {
     finally {profile()}
   }
   const scenario=mode==='solo'&&frontier
-  const made=await api.create(id,scenario?1:bots,seed,difficulty)
+  const made=await api.create(id,scenario?1:bots,seed,difficulty,mode==='host'?clockMinutes:0)
   seed=undefined
   frontier=false
   if(mode==='solo') {
@@ -562,6 +582,17 @@ async function create() {
 async function control(key:string) {
   const v=room?.view
   switch(key) {
+    case 'timer': {
+      if(!room?.clock) return
+      const clock=room.clock
+      return modal('Turn clock',`<p>${pace(clock)} · ${remaining(clock,api.now())}</p>
+        <p>During grace you can still give orders. After grace, the next visit or update ends unfinished turns. Existing routes continue and everyone keeps their seat.</p>
+        <p>Pausing freezes the countdown. Everyone can still issue orders and finish the turn.</p>
+        ${api.user===room.host?`<button data-do="clock-toggle">${clock.remainingMs===undefined?'Pause':'Resume'} clock</button>`:'<small>Only the host can pause or resume.</small>'}`)
+    }
+    case 'clock-toggle':
+      if(room?.clock) receive(await api.clock(room,room.clock.remainingMs===undefined))
+      return dialog.close()
     case 'save':return saveGame()
     case 'saves':return saves()
     case 'motion':case 'contrast': {
@@ -662,6 +693,7 @@ document.addEventListener('submit',e=>{
 })
 document.addEventListener('input',e=>{
   const input=e.target as HTMLInputElement
+  if(input.id==='clock-minutes') clockMinutes=Number(input.value)
   if(input.id==='find-nation') return filterNations(input.value)
   if(input.id==='code') {
     const previous=taken.join(','), priorSeed=invitationSeed, priorSeats=inviteSeats
@@ -780,6 +812,7 @@ document.addEventListener('keydown',e=>{
   const choice=({e:'end',n:'next',u:'orders',g:'route',escape:'menu','?':'help','+':'in','-':'out'} as Record<string,string>)[key]
   if(choice) void run(()=>control(choice))
 })
+window.setInterval(updateClock,1000)
 window.setInterval(async()=>{
   if(dialog.open) showPlaying()
   if(polling||busy||!room||document.hidden||room.status==='finished'||(room.view&&room.players.length===1)) return

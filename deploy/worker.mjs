@@ -17,7 +17,7 @@ const assets = Object.values(media.assets).map(entry=>entry.source)
 const sourceFiles = [
   'index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts',
   '.gitattributes', 'LICENSE.md', 'LICENSES/README.md', 'LICENSES/AGPL-3.0-only.txt', 'LICENSES/CC-BY-SA-4.0.txt',
-  'README.md', 'server/edge.mjs', 'server/media.mjs', 'tests/licenses.test.mts',
+  'README.md', 'server/edge.mjs', 'server/turns.mjs', 'server/media.mjs', 'tests/licenses.test.mts',
   'deploy/media.mjs', 'tests/media.test.mts',
   ...(existsSync('docs/audio-sources.py')?['docs/audio-sources.py']:[]),
   'deploy/gateway.mjs', 'deploy/worker.mjs', 'drizzle/0000_worlds.sql',

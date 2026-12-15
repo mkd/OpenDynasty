@@ -8,6 +8,8 @@ import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
+import { expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
+
 const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const encoder = new TextEncoder()
 const conflict = 'The world changed. Refresh before sending another order.'
@@ -70,6 +72,7 @@ function player(user, civ, seat) {
 function summary(code, revision, members, state) {
   const { host, bots, turn, status } = state
   return { code, revision, host, bots, turn, status, mapSeed: state.mapSeed ?? undefined,
+    ...(state.clock ? {clock:state.clock} : {}),
     ...(state.game?.frontier || state.frontier ? { frontier: true } : {}),
     difficulty: state.difficulty ?? 'normal',
     players: members.map(({ user, civ }) => ({ user, civ })) }
@@ -86,10 +89,10 @@ async function list(db, user) {
   const rows = await db.prepare(`SELECT code, revision, members,
     json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
     json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status,
-    json_type(state, '$.game.frontier') AS frontier,
+    json_type(state, '$.game.frontier') AS frontier, json_extract(state,'$.clock') AS timer,
     json_extract(state, '$.mapSeed') AS mapSeed, json_extract(state, '$.difficulty') AS difficulty
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
-  return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), row)) }
+  return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), {...row,clock:row.timer && JSON.parse(row.timer)})) }
 }
 
 async function checkCapacity(db, user) {
@@ -98,12 +101,13 @@ async function checkCapacity(db, user) {
   check(row.n < 24, 409, 'Leave an unused room before creating or joining another.')
 }
 
-async function create(db, user, { civ, bots, mapSeed, difficulty = 'normal' }) {
+async function create(db, user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes }) {
+  check(validClock(clockMinutes),400,clockError)
   check(Number.isInteger(bots) && bots >= 0 && bots < MAX_PLAYERS, 400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
   check(validDifficulty(difficulty), 400, 'Choose Easy, Normal or Hard difficulty.')
   check(mapSeed === undefined || validMapSeed(mapSeed), 400, 'Choose a map seed between 1 and 2147483647.')
   const members = [player(user, civ, 0)]
-  const state = { format: 1, host: user, bots, mapSeed, difficulty, turn: 0, status: 'lobby', game: null }
+  const state = { format: 1, host: user, bots, mapSeed, difficulty, clock:lobbyClock(clockMinutes), turn: 0, status: 'lobby', game: null }
   await checkCapacity(db, user)
   for (let attempt = 0; attempt < 4; attempt++) {
     const code = hex(crypto.getRandomValues(new Uint8Array(4))).toUpperCase()
@@ -130,7 +134,7 @@ async function dispatch(request, db) {
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
   } else {
-    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command))?$/.test(path),
+    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command|clock))?$/.test(path),
       404, 'Unknown endpoint.')
     check(request.headers.get('origin') === url.origin, 403, 'Use the same site to play.')
     check(supplied, 400, 'Specify the current player.')
@@ -147,20 +151,25 @@ async function dispatch(request, db) {
   const code = rawCode.trim().toUpperCase()
   const since = read ? url.searchParams.get('since') : null
   const row = await db.prepare(`SELECT revision, members,
-    CASE WHEN CAST(revision AS TEXT) = ? THEN NULL ELSE state END AS state
-    FROM worlds WHERE code = ?`).bind(since, code).first()
+    CASE WHEN CAST(revision AS TEXT) = ? AND
+      COALESCE(json_extract(state,'$.clock.deadline') + json_extract(state,'$.clock.graceMs') > ?,1)
+      THEN NULL ELSE state END AS state
+    FROM worlds WHERE code = ?`).bind(since, Date.now(), code).first()
   check(row, 404, 'Room unavailable.')
   const members = JSON.parse(row.members)
   let member = members.find(entry => entry.user === user)
   const joining = path === '/api/rooms/join'
   check(joining || member, 404, 'Room unavailable.')
   const revision = row.revision
-  if (read && since === String(revision)) return { unchanged: true, revision }
+  if (read && row.state === null) return { unchanged: true, revision }
   const state = readWorld(row.state)
-  if (read || (joining && member)) return describe(code, revision, members, state, member.seat)
-  if (!joining) check(body.revision === revision, 409, conflict)
+  const overdue = member && expired(state.clock)
+  if (!overdue && (read || (joining && member))) return describe(code, revision, members, state, member.seat)
+  if (!overdue && !joining) check(body.revision === revision, 409, conflict)
   const leaving = path === '/api/rooms/leave'
-  if (joining) {
+  if (overdue) {
+    state.game = waitForAbsent(state.game)
+  } else if (joining) {
     check(state.status === 'lobby', 409, 'This world has already started.')
     check(members.length + state.bots < MAX_PLAYERS, 409, 'All seats are taken.')
     check(!members.some(entry => entry.civ === body.civ), 409, 'Another player chose that civilization.')
@@ -180,7 +189,13 @@ async function dispatch(request, db) {
       if (state.status === 'active') state.game = applyCommand(state.game, member.seat, { type: 'retire' })
       state.bots++
     }
+  } else if (path === '/api/rooms/clock') {
+    check(state.host === user,403,'Only the host can pause the clock.')
+    const changed = state.game && clockChange(state.clock,body.pause)
+    check(changed,409,'No matching active turn clock.')
+    state.clock = changed
   } else if (path === '/api/rooms/start') {
+    check(!state.clock || members.length>=2,409,'Invite a second player to use the turn clock.')
     check(state.host === user, 403, 'Only the host can start the game.')
     check(!state.game, 409, 'This world has already started.')
     check(members.length + state.bots >= 2, 409, 'Invite another player to start this world.')
@@ -197,6 +212,7 @@ async function dispatch(request, db) {
     }
   }
   if (state.game) {
+    state.clock = nextClock(state.clock,state.turn,state.game)
     state.turn = state.game.turn
     state.status = state.game.winner === null ? 'active' : 'finished'
   }
@@ -206,6 +222,7 @@ async function dispatch(request, db) {
     members = ?, state = ?, updated = ? WHERE code = ? AND revision = ?`)
     .bind(JSON.stringify(members), packWorld(state), Date.now(), code, revision).run()
   check(updated.meta.changes === 1, 409, conflict)
+  if (overdue && !read) throw new Failure(409,timedOut)
   return leaving ? { left: true } : describe(code, revision + 1, members, state, member.seat)
 }
 

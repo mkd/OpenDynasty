@@ -1,6 +1,6 @@
 # Hosting OpenDynasty
 
-One Node process serves the browser client, resolves orders and runs the computer players. SQLite holds accounts, private rooms, and the complete state of every game. Closing the browser pauses your participation. A world advances when all active human players end their turns. There is no timer, and idle worlds require no background simulation.
+One Node process serves the browser client, resolves orders and runs the computer players. SQLite holds accounts, private rooms, and the complete state of every game. Closing the browser pauses your participation. A world advances when all active human players end their turns. Unlimited turns are the default. Timed worlds also need no background simulation.
 
 ## Run on your machine
 
@@ -23,7 +23,13 @@ Open [the server](http://127.0.0.1:8080/) using that exact hostname. The main ga
 4. Found a city. Check that the other player sees their own part of the map. End one player's turn, reload, and confirm the year has not changed. End the other player's turn and verify both browsers reach the next turn.
 5. Stop and restart the server with the same data directory. Each player can resume from their room list. Members can return to their own games without an invite. New participants can join only while the host is assembling the lobby.
 
-Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its automatic save. Named saves remain available. Closing a tab preserves the seat. A disconnected player can hold up the game until they return.
+Each human may belong to 24 open or active rooms at once. Leaving a lobby transfers hosting to the next human. Explicitly leaving an active game relinquishes that civilization to a bot. When the last member explicitly leaves, the server deletes the room and its automatic save. Named saves remain available. Closing a tab preserves the seat. With unlimited turns, a disconnected player can hold up the game until they return.
+
+### Optional turn clock
+
+In Host, select Unlimited, 5 minutes, 1 hour or 24 hours. Every player sees the choice in the lobby. A clock requires two human participants. Five-minute turns have one minute of grace. Longer turns have five. Players can still act through grace. The host can pause or resume the countdown from the clock on the map. Players may continue voluntarily during a pause. The clock stops if only one active human remains.
+
+The host stores UTC deadlines and paused time in the room. When grace ends, the next authenticated room visit, automatic poll or order resolves at most one round. Unissued orders wait, existing routes and automation continue, and players keep their seats. The chronicle explains why the turn advanced. A late order is rejected so it cannot affect the following turn. The next interval starts when the round resolves. An idle server never catches up multiple rounds at once. The clock survives restarts and host transfers on both adapters. It is separate from the simulation and from named solo saves.
 
 ### Accounts and guests
 

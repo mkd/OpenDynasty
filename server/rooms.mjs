@@ -9,6 +9,8 @@ import { migrateGame } from '../src/earth/migration.ts'
 import { openCheckpoints } from './checkpoints.mjs'
 import { RequestError } from './store.mjs'
 
+import { expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
+
 const roomFormat = 1 // Independent of the tile grid version inside each game.
 
 function codeOf(code) {
@@ -68,8 +70,10 @@ export function openRooms(db) {
     db.exec(`ALTER TABLE rooms ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'normal'
       CHECK (difficulty IN ('easy', 'normal', 'hard'))`)
 
+  if (!db.prepare('PRAGMA table_info(rooms)').all().some(column => column.name === 'turn_clock'))
+    db.exec('ALTER TABLE rooms ADD COLUMN turn_clock TEXT')
   const checkpoints = openCheckpoints(db)
-  const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed'
+  const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed, turn_clock AS timer'
   const tables = 'FROM rooms LEFT JOIN room_maps USING (code)'
   const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier
     ${tables} JOIN seats USING (code) WHERE user = ? ORDER BY updated DESC, rooms.code`)
@@ -80,10 +84,10 @@ export function openRooms(db) {
   const load = db.prepare('SELECT game, format FROM rooms WHERE code = ?')
   const active = db.prepare("SELECT COUNT(*) AS n FROM rooms JOIN seats USING (code) WHERE user = ? AND status != 'finished'")
   const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
-    revision = revision + 1, game = ?, updated = ? WHERE code = ? AND revision = ?`)
+    revision = revision + 1, game = ?, updated = ?, turn_clock = ? WHERE code = ? AND revision = ?`)
 
-  function summarize({ frontier, ...meta }) {
-    return { ...meta, ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
+  function summarize({ frontier, timer, ...meta }) {
+    return { ...meta, ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
@@ -99,15 +103,17 @@ export function openRooms(db) {
   }
   function write(meta, game) {
     const status = !game ? 'lobby' : game.winner === null ? 'active' : 'finished'
+    const clock = nextClock(meta.timer ? JSON.parse(meta.timer) : undefined,meta.turn,game)
     const result = commit.run(meta.host, meta.bots, status, game?.turn ?? 0,
-      game ? JSON.stringify(game) : null, Date.now(), meta.code, meta.revision)
+      game ? JSON.stringify(game) : null, Date.now(), clock ? JSON.stringify(clock) : null, meta.code, meta.revision)
     if (result.changes !== 1) throw new RequestError(409, 'The world changed. Refresh before sending another order.')
   }
   function response(code, user, game) {
     const { seat } = findSeat.get(code, user)
     return { ...summarize(find.get(code)), ...(game?.frontier ? { frontier: true } : {}), view: game ? project(game, seat) : null }
   }
-  function create(user, { civ, bots, mapSeed, difficulty = 'normal' }) {
+  function create(user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes }) {
+    if (!validClock(clockMinutes)) throw new RequestError(400,clockError)
     if (!Number.isInteger(bots) || bots < 0 || bots >= MAX_PLAYERS)
       throw new RequestError(400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
     if (!validDifficulty(difficulty)) throw new RequestError(400, 'Choose Easy, Normal or Hard difficulty.')
@@ -116,8 +122,8 @@ export function openRooms(db) {
     checkCapacity(user)
     let code
     do { code = randomBytes(4).toString('hex').toUpperCase() } while (find.get(code))
-    db.prepare('INSERT INTO rooms (code, host, bots, difficulty, format, updated) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(code, user, bots, difficulty, roomFormat, Date.now())
+    db.prepare('INSERT INTO rooms (code, host, bots, difficulty, format, updated, turn_clock) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(code, user, bots, difficulty, roomFormat, Date.now(), clockMinutes ? JSON.stringify(lobbyClock(clockMinutes)) : null)
     if (mapSeed !== undefined)
       db.prepare('INSERT INTO room_maps (code, mapSeed) VALUES (?, ?)').run(code, mapSeed)
     addSeat.run(code, user, civilization(civ), 0)
@@ -162,7 +168,7 @@ export function openRooms(db) {
     if (method === 'GET' && path === '/api/rooms') return { rooms: list.all(user).map(summarize) }
     if (method === 'POST' && path === '/api/rooms') return create(user, body)
     const read = method === 'GET' && /^\/api\/rooms\/[^/]+$/.test(path)
-    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command)$/.test(path)))
+    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command|clock)$/.test(path)))
       throw new RequestError(404, 'Unknown room operation.')
     const code = codeOf(read ? path.split('/').pop() : body.code)
     const room = find.get(code)
@@ -171,6 +177,13 @@ export function openRooms(db) {
       throw new RequestError(404, 'Room unavailable.')
     // Checks above run even for conditional reads, so a departed member
     // cannot tell whether the room has advanced.
+    const clock = room.timer && JSON.parse(room.timer)
+    if (membership && expired(clock)) {
+      const game = waitForAbsent(readGame(code))
+      write(room,game)
+      // Commit the timeout even when the request contained a stale order.
+      return read ? response(code,user,game) : new RequestError(409,timedOut)
+    }
     if (read) {
       if (since === String(room.revision)) return { unchanged: true, revision: room.revision }
       return response(code, user, readGame(code))
@@ -184,10 +197,16 @@ export function openRooms(db) {
       leave(room, user, membership.seat, game)
       return { left: true }
     }
-    if (path === '/api/rooms/start') {
+    if (path === '/api/rooms/clock') {
+      if (room.host !== user) throw new RequestError(403, 'Only the host can pause the clock.')
+      const changed = game && clockChange(clock,body.pause)
+      if (!changed) throw new RequestError(409, 'No matching active turn clock.')
+      room.timer = JSON.stringify(changed)
+    } else if (path === '/api/rooms/start') {
       if (room.host !== user) throw new RequestError(403, 'Only the host can start the game.')
       if (game) throw new RequestError(409, 'This world has already started.')
       const humans = members.all(code).map(p => p.civ)
+      if (clock && humans.length<2) throw new RequestError(409, 'Invite a second player to use the turn clock.')
       if (humans.length + room.bots < 2)
         throw new RequestError(409, 'Invite another player to start this world.')
       if (!validFrontier(body.frontier, humans.length, room.bots, room.mapSeed))
@@ -213,13 +232,15 @@ export function openRooms(db) {
   // bot actions and persist the next state in the same transaction.
   return (method, path, user, body, since) => {
     db.exec(method === 'GET' ? 'BEGIN' : 'BEGIN IMMEDIATE')
+    let result
     try {
-      const result = dispatch(method, path, user, body, since)
+      result = dispatch(method, path, user, body, since)
       db.exec('COMMIT')
-      return result
     } catch (error) {
       db.exec('ROLLBACK')
       throw error
     }
+    if (result instanceof RequestError) throw result
+    return result
   }
 }

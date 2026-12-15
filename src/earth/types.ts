@@ -86,7 +86,9 @@ export type Command = CommerceCommand
  | {type:'trade',choice:'offer',toll:1|2}
  | {type:'trade',choice:'accept'|'decline'|'counter'|'close'|'reroute'}
  | {type:'diplomacy',player:number,choice:'war'|'offer'|'accept'|'decline'|'cancel'}
+export type TurnClock = {minutes:number,graceMs:number,deadline?:number,remainingMs?:number}
 export type RoomSummary = {
+  clock?:TurnClock,
   frontier?:true,
   mapSeed?:number, difficulty?:Difficulty,
   code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,

@@ -14,6 +14,8 @@ export class Failure extends Error {
 export class Server {
   user:string|null=null
   managed=false
+  private offset=0
+  now() {return Date.now()+this.offset}
   get guest() { return this.user?.startsWith('Guest-') && this.user.length===18 }
   private async request<T>(path:string,body?:object):Promise<T> {
     const headers:Record<string,string>={Accept:'application/json','X-OpenDynasty-Map':MAP_VERSION}
@@ -23,6 +25,8 @@ export class Server {
       method:body?'POST':'GET',headers,body:JSON.stringify(body),credentials:'same-origin',mode:'same-origin',
       cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)
     })
+    const time=Date.parse(result.headers.get('date')??'')
+    if(Number.isFinite(time)) this.offset=time-Date.now()
     if(!result.headers.get('Content-Type')?.includes('application/json'))
       throw new Failure('Start the OpenDynasty game server to connect.',503)
     const data=await result.json()
@@ -37,9 +41,9 @@ export class Server {
   async list() {
     return this.user ? (await this.request<{rooms:RoomSummary[]}>('rooms')).rooms : []
   }
-  async create(civ:string,bots:number,mapSeed?:number,difficulty:Difficulty='normal') {
+  async create(civ:string,bots:number,mapSeed?:number,difficulty:Difficulty='normal',clockMinutes=0) {
     if(!this.user) await this.identify('guest')
-    return this.request<Room>('rooms',{civ,bots,mapSeed,difficulty})
+    return this.request<Room>('rooms',{civ,bots,mapSeed,difficulty,clockMinutes})
   }
   async join(civ:string,code:string) {
     if(!this.user) await this.identify('guest')
@@ -60,6 +64,9 @@ export class Server {
   }
   change({code,revision}:Room,command:Command) {
     return this.request<Room>('rooms/command',{code,revision,command})
+  }
+  clock({code,revision}:Room,pause:boolean) {
+    return this.request<Room>('rooms/clock',{code,revision,pause})
   }
   leave({code,revision}:Room) {return this.request('rooms/leave',{code,revision})}
 }
