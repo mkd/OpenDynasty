@@ -9,7 +9,7 @@ import { migrateGame } from '../src/earth/migration.ts'
 import { openCheckpoints } from './checkpoints.mjs'
 import { RequestError } from './store.mjs'
 
-import { expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
+import { receiptFor, expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
 
 const roomFormat = 1 // Independent of the tile grid version inside each game.
 
@@ -72,6 +72,10 @@ export function openRooms(db) {
 
   if (!db.prepare('PRAGMA table_info(rooms)').all().some(column => column.name === 'turn_clock'))
     db.exec('ALTER TABLE rooms ADD COLUMN turn_clock TEXT')
+  if (!db.prepare('PRAGMA table_info(seats)').all().some(column => column.name === 'order_history'))
+    db.exec("ALTER TABLE seats ADD COLUMN order_history TEXT NOT NULL DEFAULT '[]'")
+  const history = db.prepare('SELECT order_history FROM seats WHERE code=? AND user=?')
+  const remember = db.prepare('UPDATE seats SET order_history=? WHERE code=? AND user=?')
   const checkpoints = openCheckpoints(db)
   const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed, turn_clock AS timer'
   const tables = 'FROM rooms LEFT JOIN room_maps USING (code)'
@@ -177,6 +181,9 @@ export function openRooms(db) {
       throw new RequestError(404, 'Room unavailable.')
     // Checks above run even for conditional reads, so a departed member
     // cannot tell whether the room has advanced.
+    const receipt = !read && path === '/api/rooms/command' && body.requestId !== undefined
+      ? receiptFor(body,JSON.parse(history.get(code,user).order_history),RequestError) : null
+    if (receipt?.replay) return {...response(code,user,readGame(code)),ack:receipt.ack}
     const clock = room.timer && JSON.parse(room.timer)
     if (membership && expired(clock)) {
       const game = waitForAbsent(readGame(code))
@@ -225,6 +232,10 @@ export function openRooms(db) {
       }
     }
     write(room, game)
+    if (receipt) {
+      remember.run(JSON.stringify(receipt.next),code,user)
+      return {...response(code,user,game),ack:receipt.ack}
+    }
     return response(code, user, game)
   }
 

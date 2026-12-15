@@ -8,7 +8,7 @@ import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
-import { expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
+import { receiptFor, expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
 
 const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
 const encoder = new TextEncoder()
@@ -163,6 +163,9 @@ async function dispatch(request, db) {
   const revision = row.revision
   if (read && row.state === null) return { unchanged: true, revision }
   const state = readWorld(row.state)
+  const receipt = !read && path === '/api/rooms/command'
+    ? receiptFor(body,member.history??[],Failure) : null
+  if (receipt?.replay) return {...describe(code,revision,members,state,member.seat),ack:receipt.ack}
   const overdue = member && expired(state.clock)
   if (!overdue && (read || (joining && member))) return describe(code, revision, members, state, member.seat)
   if (!overdue && !joining) check(body.revision === revision, 409, conflict)
@@ -216,14 +219,25 @@ async function dispatch(request, db) {
     state.turn = state.game.turn
     state.status = state.game.winner === null ? 'active' : 'finished'
   }
+  if (receipt && !overdue) member.history = receipt.next
   // Commit membership, human orders and bot actions together. A concurrent
   // writer may have won since the read, in which case discard our simulation.
   const updated = await db.prepare(`UPDATE worlds SET revision = revision + 1,
     members = ?, state = ?, updated = ? WHERE code = ? AND revision = ?`)
     .bind(JSON.stringify(members), packWorld(state), Date.now(), code, revision).run()
+  if (!updated.meta.changes && receipt && !overdue) {
+    // A simultaneous retry can lose the CAS after another request succeeded.
+    const current=await db.prepare('SELECT revision, members, state FROM worlds WHERE code=?').bind(code).first()
+    const roster=JSON.parse(current?.members??'[]')
+    const seat=roster.find(entry=>entry.user===user)
+    if (seat && receiptFor(body,seat.history??[],Failure)?.replay)
+      return {...describe(code,current.revision,roster,readWorld(current.state),seat.seat),ack:receipt.ack}
+  }
   check(updated.meta.changes === 1, 409, conflict)
   if (overdue && !read) throw new Failure(409,timedOut)
-  return leaving ? { left: true } : describe(code, revision + 1, members, state, member.seat)
+  if (leaving) return { left:true }
+  const result = describe(code, revision + 1, members, state, member.seat)
+  return receipt ? {...result,ack:receipt.ack} : result
 }
 
 export async function serve(request, env) {

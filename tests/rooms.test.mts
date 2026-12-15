@@ -420,3 +420,26 @@ test('the optional clock survives restarts, pauses and resolves one delayed harv
   assert.equal((await request('rooms/command',b,{code,revision:next.revision,command:{type:'end'}})).status,409)
   assert.equal((await room('/'+code,a)).turn,3)
 })
+
+test('a lost purchase reply can be recovered after restart without charging twice',async t=>{
+  const {identify,create,room,request,restart}=await fixture(t)
+  const owner=await identify()
+  const {code,revision}=await create(owner,1)
+  const start=await room('/start',owner,{code,revision})
+  const founded=await room('/command',owner,{code,revision:start.revision,command:{type:'found',unit:1}})
+  const city=founded.view!.cities[0].id
+  const ordered=await room('/command',owner,{code,revision:founded.revision,command:{type:'build',city,choice:'warrior'}})
+  const purchase={code,revision:ordered.revision,requestId:'b'.repeat(32),command:{type:'rush',city}}
+  const paid=await room('/command',owner,purchase)
+  assert.ok(paid.view!.self.gold<founded.view!.self.gold)
+  await restart()
+  const repeat=await room('/command',owner,purchase)
+  assert.deepEqual(repeat,paid)
+  assert.equal((await request('rooms/command',owner,{...purchase,command:{type:'end'}})).status,409)
+  assert.equal((await request('rooms/command',owner,{...purchase,requestId:'c'.repeat(32)})).status,409)
+  const advanced=await room('/command',owner,{code,revision:paid.revision,command:{type:'end'}})
+  const latest=await room('/command',owner,purchase)
+  assert.deepEqual(latest.view,advanced.view)
+  assert.equal(latest.revision,advanced.revision)
+  assert.equal(JSON.stringify(await room('/'+code,owner)).includes(purchase.requestId),false)
+})

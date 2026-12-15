@@ -11,6 +11,8 @@ export class Failure extends Error {
     this.status=status
   }
 }
+type Pending = {code:string,revision:number,requestId:string,command:Command}
+
 export class Server {
   user:string|null=null
   managed=false
@@ -62,8 +64,46 @@ export class Server {
   start({code,revision}:Room,frontier=false) {
     return this.request<Room>('rooms/start',{code,revision,...(frontier?{frontier}: {})})
   }
-  change({code,revision}:Room,command:Command) {
-    return this.request<Room>('rooms/command',{code,revision,command})
+  private readonly pendingOrders=new Map<string,Pending>()
+  private key(code:string) {return 'opendynasty:pending:'+this.user+':'+code}
+  pending(room:Room): Pending|undefined {
+    const key=this.key(room.code)
+    if(this.pendingOrders.has(key)) return this.pendingOrders.get(key)
+    try {
+      const entry=JSON.parse(sessionStorage.getItem(key)??'null')
+      if(entry?.code===room.code && typeof entry.command?.type==='string' && /^[a-f0-9]{32}$/.test(entry.requestId))
+        return entry as Pending
+    } catch { /* storage disabled */ }
+  }
+  private async submit(order:Pending) {
+    const key=this.key(order.code)
+    this.pendingOrders.set(key,order)
+    try {sessionStorage.setItem(key,JSON.stringify(order))} catch { /* memory only */ }
+    const clear=()=>{
+      this.pendingOrders.delete(key)
+      try {sessionStorage.removeItem(key)} catch { /* memory only */ }
+    }
+    try {
+      const next=await this.request<Room&{ack?:{id:string,revision:number}}>('rooms/command',order)
+      if(next.ack?.id!==order.requestId || next.ack.revision!==order.revision+1 || next.revision<next.ack.revision)
+        throw new Failure('Confirmation unavailable. Check this order again.',503)
+      clear()
+      return next
+    } catch(error) {
+      // Only a definitive rejection can clear a pending request.
+      if(error instanceof Failure && error.status<500 && ![408,429].includes(error.status)) clear()
+      throw error
+    }
+  }
+  change(room:Room,command:Command) {
+    if(this.pending(room)) throw new Failure('Check your previous order first.',425)
+    const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+    return this.submit({code:room.code, revision:room.revision, requestId, command})
+  }
+  retry(room:Room) {
+    const order=this.pending(room)
+    if(!order) throw new Failure('No order awaits confirmation.',400)
+    return this.submit(order)
   }
   clock({code,revision}:Room,pause:boolean) {
     return this.request<Room>('rooms/clock',{code,revision,pause})

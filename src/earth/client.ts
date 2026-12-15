@@ -115,6 +115,38 @@ const clockButton=document.createElement('button')
 clockButton.dataset.do='timer'
 clockButton.title='Turn clock and grace period'
 sessionTools.append(clockButton)
+const delivery=document.createElement('button')
+delivery.hidden=true
+delivery.dataset.do='retry'
+delivery.setAttribute('aria-live','polite')
+sessionTools.append(delivery)
+let confirmation=0
+function orderStatus(text='',retry=false) {
+  clearTimeout(confirmation)
+  delivery.textContent=text
+  delivery.disabled=!retry
+  delivery.hidden=!text
+}
+function syncPending() {
+  const prior=room?.view&&api.pending(room)
+  if(prior) orderStatus('Check '+prior.command.type+' order · Retry',true)
+  else if(!room?.view || !delivery.disabled) orderStatus()
+}
+async function submitOrder(cmd?:Command) {
+  if(!room?.view) return
+  orderStatus('Sending order…')
+  try {
+    const next=cmd?await api.change(room,cmd):await api.retry(room)
+    receive(next,cmd)
+    orderStatus('Order confirmed')
+    confirmation=window.setTimeout(()=>orderStatus(),1800)
+  } catch(error) {
+    orderStatus()
+    syncPending()
+    if(!delivery.hidden) throw new Failure('No confirmation yet. Close any open panels and use Retry to check the original order.',503)
+    throw error
+  }
+}
 function updateClock() {
   const clock=room?.view&&room.clock
   clockButton.hidden=!clock
@@ -126,6 +158,7 @@ function updateClock() {
 }
 function profile() {
   updateClock()
+  syncPending()
   document.body.classList.toggle("playing",!!room?.view)
   const guest=api.guest
   el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??'Sign in'
@@ -527,7 +560,7 @@ async function send(cmd:Command) {
   }
   if(cmd.type==='religion'&&!confirm('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.')) return
   if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm('Declare war on '+civs[room.view.players[cmd.player].civ].name+'?')) return
-  receive(await api.change(room,cmd),cmd)
+  return submitOrder(cmd)
 }
 function quickOrder(action:HoverAction) {
   const view=room?.view
@@ -573,7 +606,7 @@ async function onTile(tile:number,cityLabel:boolean) {
   renderGame()
 }
 async function run(work:()=>void|Promise<void>) {
-  if(busy) return
+  if(busy) return message('Waiting for the server. Your next action has not been sent.')
   busy=true
   try {await work()}
   catch(error) {
@@ -608,6 +641,7 @@ async function create() {
 async function control(key:string) {
   const v=room?.view
   switch(key) {
+    case 'retry':return submitOrder()
     case 'timer': {
       if(!room?.clock) return
       const clock=room.clock

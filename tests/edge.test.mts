@@ -240,3 +240,24 @@ test('managed clocks resolve a missed deadline once, including a conditional pol
   assert.match(next.view.self.news.at(-1).text,/keep your seat/)
   assert.equal(next.view.self.bot,false)
 })
+
+test('managed retries confirm the same purchase and never publish private receipt contents',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('retry-host'),other=await client('retry-friend')
+  const {code}=(await host('',{civ:'egypt',bots:0})).data
+  const joined=await other('/join',{code,civ:'rome'})
+  const start=(await host('/start',{code,revision:joined.data.revision})).data
+  const founded=(await host('/command',{code,revision:start.revision,command:{type:'found',unit:1}})).data
+  const ordered=(await host('/command',{code,revision:founded.revision,command:{type:'build',city:founded.view.cities[0].id,choice:'warrior'}})).data
+  const purchase={code,revision:ordered.revision,requestId:'a'.repeat(32),command:{type:'rush',city:founded.view.cities[0].id}}
+  const [paid,retry]=await Promise.all([host('/command',purchase),host('/command',purchase)])
+  assert.equal(paid.status,200)
+  assert.deepEqual(paid,retry)
+  assert.equal(paid.data.ack.id,purchase.requestId)
+  assert.equal(paid.data.revision,ordered.revision+1)
+  assert.ok(paid.data.view.self.gold<founded.view.self.gold)
+  assert.equal((await host('/command',{...purchase,command:{type:'end'}})).status,409)
+  assert.equal((await other('/command',purchase)).status,409)
+  assert.ok(!JSON.stringify((await other('/'+code)).data).includes(purchase.requestId))
+})

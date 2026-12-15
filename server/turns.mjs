@@ -47,3 +47,20 @@ export function waitForAbsent(game) {
   })
   return game
 }
+
+// Receipts stay on the private seat, outside named saves and public projections.
+// Keep a small window. An older request still cannot pass the revision check.
+export function receiptFor(body, history, Failure) {
+  if (body.requestId===undefined) return
+  const {requestId:id, revision, command}=body
+  if (typeof id!=='string' || !/^[a-f0-9]{32}$/.test(id) || !Number.isSafeInteger(revision) ||
+      !command || typeof command!=='object' || Array.isArray(command))
+    throw new Failure(400,'Invalid order receipt.')
+  const signature=JSON.stringify(Object.entries(command).sort(([a],[b])=>a<b?-1:a>b?1:0))
+  if (signature.length>1536) throw new Failure(400,'Order too large.')
+  const existing=history.find(r=>r.id===id)
+  if (existing && (existing.signature!==signature || existing.revision!==revision+1))
+    throw new Failure(409,'This order identifier already belongs to a different order.')
+  const ack={id,revision:revision+1}
+  return {ack, replay:!!existing, next:[...history.slice(-7),{...ack,signature}]}
+}
