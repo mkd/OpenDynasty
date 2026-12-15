@@ -12,10 +12,17 @@ export function unitLayout(width:number,kind:Kind,surface:Terrain,formation:Form
   const afloat=domain==='sea'||(domain==='land'&&(surface==='coast'||surface==='ocean'))
   const foot=!afloat && ['worker','warrior','explorer','infantry','civil'].includes(form)
   const mounted=form==='rider'||form==='settler'||form==='wagon'||form==='beast'
-  // Painted feet-to-head span is roughly 65% of a figure frame. Keep a
-  // worker about two fifths the height of the first tents and houses together.
-  const frame=afloat?32+.31*width:foot?32+.096*width:mounted?33+.15*width:32+.225*width
-  const size=Math.min(frame*(tactical?.92:1),width*(.79-.38*garrison))
+  // Keep the distant silhouettes. As the camera approaches, enlarge the
+  // people in every formation by the same number of pixels. This preserves
+  // the extra width of vessels and vehicles without magnifying it again.
+  const progress=Math.max(0,(width-45)/200)
+  const person=32+.096*width
+  const frame=afloat?32+.31*width:foot?person:mounted?33+.15*width:32+.225*width
+  const enlarged=frame+person*1.2*progress
+  // Three broad pieces side by side extend past half their frame. Reserve
+  // space on the edge of a town as the formation moves into its garrison.
+  const townLimit=!foot&&formation==='column'?.36:.41
+  const size=Math.min(enlarged*(tactical?.92:1),width*(.79-(.79-townLimit)*garrison))
   const shift=Math.max(0,Math.min(width*.305,width*.5-17))*garrison
   const compact=width<40
   const crest=Math.min(16,Math.max(compact?12:13,width*.108))
