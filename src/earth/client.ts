@@ -223,8 +223,8 @@ function guestNote(link=false) {
 function account(register=false) {
   if(!api.registrationOpen) register=false
   if(api.managed) return modal(tr('Your profile','Tu perfil'),'<p>'+tr(
-    'Worlds on this server are saved to your signed-in account after every order. Your display name here is ',
-    'Tus mundos se guardan en la cuenta de este servidor tras cada orden. Tu nombre visible es ')+
+    'Autosave is on. Your default player name is ',
+    'Guardado automático activo. Tu nombre de jugador predeterminado es ')+
     '<b>'+escapeHtml(displayName(api.user!))+'</b>.</p><p>'+tr('Room codes work only for players with access to this server.',
     'Solo los jugadores con acceso a este servidor pueden usar los códigos de sala.')+'</p>')
   if(api.user && !api.guest) {
