@@ -3,6 +3,7 @@
 // format and revision stay unchanged until a normal order commits the new map.
 import { WIDTH, HEIGHT, distance, land, nearestTile, terrain } from './geography.ts'
 import { passable, radius, siteError } from './rules.ts'
+import { recipeError, supportedRecipe } from './frontier.ts'
 import { visible } from './state.ts'
 import type { Game } from './types.ts'
 
@@ -37,6 +38,7 @@ function aroundCity(tile:number,old:LegacyGame,game:Game) {
 }
 
 export function migrateGame(saved:LegacyGame|Game):Game {
+  if(!supportedRecipe(saved)) throw new Error(recipeError)
   if(saved.version===2) {
     if(saved.hex) return saved
     // All v2 tile IDs stay put. Mark newly visible parts of the outer hex

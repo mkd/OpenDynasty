@@ -2,6 +2,7 @@
 import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
 import { withWorld } from './geography.ts'
+import { recipeError, supportedRecipe } from './frontier.ts'
 import { order, wakeWatch } from './orders.ts'
 import { cost, currentBuild, growth, inheritanceScore, movement, progress } from './rules.ts'
 import { automatic, runBot } from './rival.ts'
@@ -102,6 +103,7 @@ function resolveRound(g:Game) {
   for(let i=0;i<g.players.length;i++) observe(g,i)
 }
 export function applyCommand(state:Game,me:number,input:unknown):Game {
+  check(supportedRecipe(state),recipeError)
   return withWorld(state.mapSeed,()=>resolveCommand(state,me,input),state.players.length)
 }
 function resolveCommand(state:Game,me:number,input:unknown):Game {

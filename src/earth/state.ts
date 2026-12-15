@@ -2,6 +2,7 @@
 import { roster } from './roster.ts'
 import { civs, nextTech } from './content.ts'
 import { land, neighbors, distance, origin, withWorld } from './geography.ts'
+import { campaignRecipe, frontierRequirement, frontierSites, recipeError, supportedRecipe, validFrontier } from './frontier.ts'
 import { resourceAt } from './resources.ts'
 import { cityIncome, movement, radius, progress } from './rules.ts'
 import { MAX_PLAYERS, validDifficulty, type Difficulty } from './types.ts'
@@ -62,14 +63,15 @@ export function observe(g:Game,owner:number) {
   }
 }
 export { origin }
-export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal'):Game {
+export function createGame(humans:string[],bots:number,mapSeed?:number,difficulty:Difficulty='normal',frontier=false):Game {
   const count=humans.length+bots
   check(humans.length && count>=2 && count<=MAX_PLAYERS && Number.isInteger(bots) && bots>=0,'A game needs 2 to '+MAX_PLAYERS+' participants.')
   check(humans.every(c=>Object.hasOwn(civs,c)) && new Set(humans).size===humans.length,'Choose different civilizations.')
   check(validDifficulty(difficulty),'Choose Easy, Normal or Hard.')
-  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed),count)
+  check(validFrontier(frontier,humans.length,bots,mapSeed),frontierRequirement)
+  return withWorld(mapSeed,()=>startCampaign(humans,count,difficulty,mapSeed,frontier),count)
 }
-function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number):Game {
+function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSeed?:number,frontier=false):Game {
   const names=[...humans]
   // Place some neighbors close enough for early diplomacy, others overseas.
   const pool=Object.keys(civs).filter(c=>!names.includes(c))
@@ -85,10 +87,12 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
     pool.sort((a,b)=>Math.abs(gap(a)-aim)-Math.abs(gap(b)-aim))
     names.push(pool.shift()!)
   }
-  const game:Game={version:2,hex:true,difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
+  const game:Game={version:2,hex:true,...campaignRecipe(mapSeed,frontier),difficulty,turn:1,winner:null,reason:'',units:[],cities:[],improvements:{},nextId:1,
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   if(mapSeed!==undefined) game.mapSeed=mapSeed
-  const starts=names.map((name,i)=>origin(name,i))
+  const sites=frontier?frontierSites():undefined
+  if(sites) game.frontier={...sites.frontier}
+  const starts=sites?[sites.frontier.harbor,sites.rival]:names.map((name,i)=>origin(name,i))
   names.forEach((name,i)=>{
     const start=starts[i]
     addUnit(game,i,'settler',start)
@@ -100,6 +104,7 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
       const tile=tiles.find(free)??start
       addUnit(game,i,kind,tile)
     }
+    if(sites) news(game,i,'Scouts can seek neighbors at the River Fair.',sites.frontier.crossing)
     news(game,i,'Settle your first city to begin research. '+(mapSeed===undefined?
       'Your homeland is '+civs[name].region+'.':'Explore the New World.'),start)
   })
@@ -124,6 +129,7 @@ function sumIncome(g:Game,me:number) {
   return {income,yields}
 }
 export function project(g:Game,me:number):View {
+  check(supportedRecipe(g),recipeError)
   return withWorld(g.mapSeed,()=>playerView(g,me),g.players.length)
 }
 function playerView(g:Game,me:number):View {
@@ -138,6 +144,7 @@ function playerView(g:Game,me:number):View {
   const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
+    ...(g.frontier?{frontier:{...g.frontier}}:{}),
     self:{...self,progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,
     relations:g.relations[me],...totals(g,me)}
 }
