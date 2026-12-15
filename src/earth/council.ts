@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
 import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs, year } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
@@ -79,7 +80,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   function lab() {
     const now=researchTarget(p)
     const chain:string[]=[]
-    for(let id=now;id;id=nextTech(p.goal,[...p.techs,...chain])) chain.push(id)
+    for(let id=now;id;id=nextTech(p.goal,[...p.techs,...chain],p.program)) chain.push(id)
     const eta=v.income.science?Math.max(1,Math.ceil(((now?cost(now):0)-p.science)/v.income.science)):0
     const plan=chain.length>1?`<details><summary>${chain.length} steps to ${techs[p.goal].name}</summary>
       <ol>${chain.map(t=>'<li>'+techs[t].name+'</li>').join('')}</ol></details>`:''
@@ -90,7 +91,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       (p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
   }
   function domestic() {
-    return heading('Politics & belief',governments[p.government].name)+
+    return heading('Politics & belief',governments[p.government].name)+programPanel(v,act)+
       '<p>'+governments[p.government].effect+'. Reforms stand for eight turns.</p>'+
       Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,f.effect,p.government===id?'In force':
         f.requires&&!p.techs.includes(f.requires)?'Requires '+techs[f.requires].name:p.policyTurn>v.turn?'Next reform on turn '+p.policyTurn:'')).join('')+

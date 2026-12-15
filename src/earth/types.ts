@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Program } from './content.ts'
 import type { Exchange, CommerceCommand, Partnership } from './commerce.ts'
 import type { Trade } from './trade.ts'
 import type { Kind } from './roster.ts'
@@ -36,7 +37,7 @@ export type Leader = {
 }
 export type Empire = Leader & {
   modern?:true, cooling?:Record<number,number>,
-  plans?:Plan[],
+  plans?:Plan[], program?:Program,
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
@@ -78,6 +79,7 @@ export type Command = CommerceCommand
  | {type:'applyPlan',cities:number[],items:string[]}
  | {type:'build',city:number,choice:string}
  | {type:'rush'|'festival',city:number}
+ | {type:'program',choice:Program}
  | {type:'research'|'government'|'religion',choice:string}
  | {type:'trade',choice:'offer',toll:1|2}
  | {type:'trade',choice:'accept'|'decline'|'counter'|'close'|'reroute'}

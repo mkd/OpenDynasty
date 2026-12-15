@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { eras, governments, nextTech, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { eras, governments, nextTech, prerequisites, type Program, production, techs, year, YEARS_PER_TURN } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
 import { cost } from './rules.ts'
@@ -19,7 +19,7 @@ function forecast(view:View,goal:string) {
   const known=[...view.self.techs], rate=view.income.science
   const steps:{id:string,turns:number,total:number}[]=[]
   let bank=view.self.science,total=0
-  for(let id=nextTech(goal,known);id;id=nextTech(goal,known)) {
+  for(let id=nextTech(goal,known,view.self.program);id;id=nextTech(goal,known,view.self.program)) {
     const remaining=cost(id)-bank
     const turns=remaining<=0?1:rate?Math.ceil(remaining/rate):Infinity
     bank=Number.isFinite(turns)?bank+turns*rate-cost(id):0
@@ -79,13 +79,13 @@ columns.forEach((column,i)=>column.forEach((id,j)=>{
 }))
 const lanes:Record<string,number>={
   farming:-.5,pottery:1.5,stone:2.42,wheel:2.5,academy:1.5,
-  navigation:2.5,engineering:3.5,printing:1.41,physics:2.5,medicine:.5,flight:2.43
+  parliament:-.55,navigation:2.5,engineering:3.5,printing:1.41,physics:2.5,medicine:.5,flight:2.43
 }
-const successors=(id:string)=>ids.filter(key=>techs[key].requires.includes(id))
+const successors=(id:string,program?:Program)=>ids.filter(key=>prerequisites(key,program).includes(id))
 
-function path(from:string,to:string) {
+function path(from:string,to:string,program?:Program) {
   const a=positions[from],b=positions[to]
-  const targets=successors(from), sources=techs[to].requires
+  const targets=successors(from,program), sources=prerequisites(to,program)
   const x=a.x+width,y=a.y+height/2+(targets.indexOf(to)-(targets.length-1)/2)*13
   const end=b.x-6,bottom=b.y+height/2+(sources.indexOf(from)-(sources.length-1)/2)*13
   let d='M'+x+' '+y
@@ -100,13 +100,13 @@ function path(from:string,to:string) {
   return '<path d="'+d+'"/><path d="M'+(end-3)+' '+(bottom-4)+'l5 4-5 4"/>'
 }
 
-function chart() {
+function chart(program?:Program) {
   const bands=eras.map((name,i)=>{
     const columnsInEra=columns.filter(column=>column.some(id=>id&&techs[id].era===i))
     return '<div style="width:'+columnsInEra.length*columnStep+'px"><span>'+name+'</span></div>'
   }).join('')
-  const links=ids.flatMap(to=>techs[to].requires.map(from=>
-    '<g data-from="'+from+'" data-to="'+to+'">'+path(from,to)+'</g>')).join('')
+  const links=ids.flatMap(to=>prerequisites(to,program).map(from=>
+    '<g data-from="'+from+'" data-to="'+to+'">'+path(from,to,program)+'</g>')).join('')
   const nodes=ids.map(id=>{
     const {x,y}=positions[id]
     return `<button class="rt-node" data-tech="${id}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
@@ -138,8 +138,9 @@ function details(view:View,id:string,steps:ReturnType<typeof forecast>) {
       <small>${number(cost(id))} science${last?(steps.length>1?' · '+steps.length+' steps in total':''):' · Discovered'}</small>
       ${last?timing:''}
     </div>
+    ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>Change the prerequisites in Society → Flight program.</p>':''}
     <h4>Unlocks</h4><p>${t.effect}</p>${unlocks}
-    ${group('Requires',t.requires)}${group('Leads to',successors(id))}
+    ${group('Requires',prerequisites(id,view.self.program))}${group('Leads to',successors(id,view.self.program))}
     ${steps.length>1?`<h4>Research order</h4>
     <small>Scholars learn each step automatically. Times assume today's science output.</small>
     <ol>${steps.map(s=>'<li>'+link(s.id,'<small>'+time(s.turns)+'</small>')+'</li>').join('')}</ol>`:''}`
@@ -174,7 +175,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
         <button data-cmd="fit" title="Fit all discoveries">Fit</button>
       </div>
       <div class="rt-scroll" tabindex="0" role="region" aria-label="Technology dependencies">
-        <div class="rt-bounds"><div class="rt-chart" style="width:${canvasWidth}px;height:${canvasHeight}px">${chart()}</div></div>
+        <div class="rt-bounds"><div class="rt-chart" style="width:${canvasWidth}px;height:${canvasHeight}px">${chart(view.self.program)}</div></div>
       </div>
     </div>
     <div class="rt-aside">

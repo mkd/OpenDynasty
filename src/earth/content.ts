@@ -118,10 +118,13 @@ export const religions:Record<string,string> = {
   'The Open Sky':'+2 science per city',
   'Path of the Sun':'+3 gold per city'
 }
-export function nextTech(goal:string,known:string[]):string {
+export type Program='transport'|'consortium'
+export const prerequisites=(id:string,program?:Program)=>
+  id==='flight'&&program==='consortium'?['physics','parliament']:techs[id].requires
+export function nextTech(goal:string,known:string[],program?:Program):string {
   if (!goal || known.includes(goal)) return ''
-  for (const id of techs[goal].requires) {
-    const next=nextTech(id,known)
+  for (const id of prerequisites(goal,program)) {
+    const next=nextTech(id,known,program)
     if (next) return next
   }
   return goal

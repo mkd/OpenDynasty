@@ -176,5 +176,5 @@ function playerView(g:Game,me:number):View {
     relations:g.relations[me],...sumIncome(g,me,claims)}
 }
 export function researchTarget(p:Empire) {
-  return nextTech(p.goal,p.techs)||nextTech('mars',p.techs)
+  return nextTech(p.goal,p.techs,p.program)||nextTech('mars',p.techs,p.program)
 }

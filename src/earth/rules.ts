@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // This module is shared by the server, order previews and bot decisions.
 import { roster, isUnit } from './roster.ts'
-import { civs, production, projects, techs } from './content.ts'
+import { civs, production, projects, techs, prerequisites, type Program } from './content.ts'
 import { radius, neighbors, distance, land, terrain, riverTiles as river } from './geography.ts'
 import { improvementClaims } from './claims.ts'
 import { cityResources } from './resources.ts'
@@ -144,9 +144,14 @@ export function cityDefense(city:City,p:Empire) {
   return cityResources(city,p).defense+(city.buildings.includes('walls')?5:0)
 }
 // Walk the project prerequisites once, counting shared discoveries only once.
-const marsTechs=new Set(projects.map(id=>production[id].requires))
-for(const id of marsTechs) for(const need of techs[id].requires) marsTechs.add(need)
+function required(program:Program) {
+  const set=new Set(projects.map(id=>production[id].requires))
+  for(const id of set) for(const need of prerequisites(id,program)) set.add(need)
+  return set
+}
+const goals={transport:required('transport'),consortium:required('consortium')}
 export function progress(p:Empire) {
+  const marsTechs=goals[p.program??'transport']
   const known=p.techs.filter(id=>marsTechs.has(id)).length
   return Math.round(75*known/marsTechs.size + 25*p.projects.length/projects.length)
 }

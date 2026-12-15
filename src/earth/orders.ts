@@ -201,6 +201,11 @@ function completeMission(g:Game,u:Unit) {
 export function order(g:Game,me:number,c:Command) {
   const p=g.players[me]
   switch(c.type) {
+    case 'program':
+      check(g.modern&&!p.techs.includes('flight')&&(c.choice==='consortium'||c.choice==='transport'),'Choose a flight program before discovering Orbital flight.')
+      p.program=c.choice
+      news(g,me,c.choice==='consortium'?'Orbital flight will follow Constitutional politics.':'Orbital flight will follow Global transport.')
+      return
     case 'research':
       check(typeof c.choice==='string' && Object.hasOwn(techs,c.choice)&&!p.techs.includes(c.choice),'Choose an undiscovered technology.')
       p.goal=c.choice
