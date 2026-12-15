@@ -167,3 +167,21 @@ test('signed-in setup waits for the room list before accepting a new civilizatio
   await expect(page.locator('#lobby')).toHaveJSProperty('inert',false)
   await expect(button(page,/^My games/)).toHaveAttribute('aria-pressed','true')
 })
+
+test('graphics and lighting preferences survive reopening the launcher',async({page})=>{
+  const settings=async()=>{
+    await button(page,'OpenDynasty menu').click()
+    await button(page,'Language and accessibility').click()
+  }
+  await page.goto('/')
+  await settings()
+  const preset=page.getByRole('combobox',{name:'Graphics'})
+  const cycle=page.getByRole('checkbox',{name:'Day and night'})
+  await expect(preset).toHaveValue('auto')
+  await preset.selectOption('ultra')
+  await cycle.check()
+  await page.reload()
+  await settings()
+  await expect(preset).toHaveValue('ultra')
+  await expect(cycle).toBeChecked()
+})

@@ -10,7 +10,10 @@ export const formations=['vanguard','company','column'] as const
 export const displays=['cinematic','sculpted','tactical'] as const
 export const densities=['quiet','natural','abundant'] as const
 const choice=readPref('formation')
+export const qualities=['low','auto','ultra'] as const
 export const prefs={
+  graphics:qualities.find(x=>x===readPref('graphics'))??'auto',
+  dayNight:readPref('dayNight')==='true',
   reduceMotion:readPref('reduceMotion')==='true',
   contrast:readPref('contrast')==='true',
   formation:formations.find(id=>id===choice)??'vanguard',

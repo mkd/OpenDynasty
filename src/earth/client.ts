@@ -8,6 +8,7 @@ import './session.css'
 import { pace, remaining } from './clock.ts'
 import './unitlist.css'
 import './hex-cursor.css'
+import { fullscreenAction } from './fullscreen.ts'
 import { accessTitle, accessSettings, applyDisplay, displayControls } from './access.ts'
 import { hexCursor } from './hex-cursor.ts'
 import { awaiting, orderList, report, stackList } from './unitlist.ts'
@@ -312,6 +313,7 @@ displayControls(()=>{
 function menu() {
   modal('OpenDynasty',`
     <button data-do="display">${accessTitle()}</button>
+    ${fullscreenAction()}
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">Turn clock · '+remaining(room.clock,api.now())+'</button>':''}
     ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}

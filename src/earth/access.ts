@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './access.css'
 import { language, setLanguage, tr } from './i18n.ts'
-import { prefs, readPref, writePref } from './preferences.ts'
+import { prefs, qualities, readPref, writePref } from './preferences.ts'
 
 const sizes=[100,115,130,150,200]
 const stored=Number(readPref('textScale'))
@@ -29,6 +29,10 @@ export function accessSettings() {
       <option lang="es" value="es" ${language()==='es'?'selected':''}>Español</option></select></label>
     <label>${tr('Text scale','Tamaño de texto')}<select data-display="textScale">
       ${sizes.map(n=>'<option value="'+n+'" '+(n===scale?'selected':'')+'>'+n+'%</option>').join('')}</select></label>
+    <label>${tr('Graphics','Gráficos')}<select data-display="graphics">
+      ${qualities.map((q,i)=>'<option value="'+q+'" '+(prefs.graphics===q?'selected':'')+'>'+
+        [tr('Low','Bajos'),tr('Automatic','Automáticos'),tr('Ultra','Ultra')][i]+'</option>').join('')}</select></label>
+    ${check('dayNight',tr('Day and night','Día y noche'),prefs.dayNight)}
     ${check('largeTargets',tr('Larger touch targets','Controles táctiles grandes'),large)}
     ${check('contrast',tr('High contrast and crests','Alto contraste y emblemas'),prefs.contrast)}
     ${check('reduceMotion',tr('Reduce motion','Reducir movimiento'),prefs.reduceMotion)}
@@ -46,12 +50,17 @@ export function displayControls(refresh:()=>void) {
     if(!name) return
     if(name==='language') {
       setLanguage(field.value==='es'?'es':'en')
+    } else if(name==='graphics') {
+      const quality=qualities.find(q=>q===field.value)
+      if(!quality) return
+      prefs.graphics=quality
+      writePref(name,quality)
     } else if(name==='textScale'&&sizes.includes(+field.value)) {
       scale=+field.value
       writePref(name,field.value)
     } else if(field instanceof HTMLInputElement) {
       if(name==='largeTargets') large=field.checked
-      else if(name==='contrast'||name==='reduceMotion') prefs[name]=field.checked
+      else if(name==='contrast'||name==='reduceMotion'||name==='dayNight') prefs[name]=field.checked
       else if(name==='persistentCaptions'&&field.checked) writePref('captions','true')
       else if(name==='captions'&&!field.checked) writePref('persistentCaptions','false')
       else if(name!=='captions'&&name!=='persistentCaptions') return
