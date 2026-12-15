@@ -520,7 +520,7 @@ export class EarthMap {
     this.sightings.clear()
     this.foreground.clear()
     const occupied=new Set([...view.units,...view.cities].map(item=>item.tile))
-    const network=this.network!
+    const network=this.network!, age=ageIndex(view.self)
     this.rides=drawRoads(c,network,tile=>this.screen(tile),this.terrain,w,h,this.width,this.height)
     const tactical=prefs.display==='tactical'
     for(let row=Math.max(0,fy);row<Math.min(HEIGHT,bottom+1);row++) {
@@ -535,7 +535,8 @@ export class EarthMap {
         const owner=this.ownership.get(key)
         if(owner!==undefined) border(c,x,y,w,h,key,this.ownership,owner,civs[view.players[owner].civ].color)
         if(view.improvements[key]&&(view.improvements[key]!=='road'||network.standalone.has(key)))
-          improvement(c,x,y,w,key,view.improvements)
+          improvement(c,x,y,w,key,view.improvements,view.claims?.[key]||owner===view.me?age:
+            owner===undefined?0:publicAge(view.players[owner].era))
         const busy=occupied.has(key)||!!view.improvements[key]
         const id=resourceAt(key)
         if(id) {
@@ -563,14 +564,13 @@ export class EarthMap {
       }
     }
     if(this.hovered>=0) this.hover(this.hovered,true)
-    const age=ageIndex(view.self)
     for(const city of view.cities) {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[city.owner]
-      drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain)
-      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,
-        city.owner===view.me?age:publicAge(owner.era))
+      const development=city.owner===view.me?age:publicAge(owner.era)
+      drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain,development)
+      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,development)
       const services=network.services.get(city.id)
       if(services) terminus(c,p.x,p.y,w,services,network.exports.get(city.id)??0,this.terrain,city.tile)
     }

@@ -9,7 +9,7 @@ import { cityArtReady, cityHouse, stamp } from './atlas.ts'
 import { drawWard, wards } from './wards.ts'
 import { term, tr } from './i18n.ts'
 import { prefs } from './preferences.ts'
-import { hexNeighbor } from './geography.ts'
+import { quarry, silo, solarArray } from './rural.ts'
 import { currentBuild } from './rules.ts'
 import { production, type Style } from './content.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
@@ -20,13 +20,13 @@ function rect(c:Brush,color:string,x:number,y:number,w:number,h:number) {
   c.fillRect(x,y,w,h)
 }
 
-export function improvement(c:Brush,x:number,y:number,w:number,tile:number,improvements:Record<number,Improvement>) {
+export function improvement(c:Brush,x:number,y:number,w:number,tile:number,improvements:Record<number,Improvement>,age=0) {
   c.save(); c.translate(x,y); c.scale(w/100,w/100)
   switch(improvements[tile]) {
     case 'farm': {
       // Strips of stubble and ripening cereal follow the same contour.
-      const rand=random(tile)
-      c.rotate((rand()-.5)*.51)
+      const rand=random(tile*151)
+      c.rotate((rand()-.5)*.69)
       c.transform(.9,.15,-.22,.72,0,0)
       c.save()
       c.beginPath()
@@ -34,24 +34,29 @@ export function improvement(c:Brush,x:number,y:number,w:number,tile:number,impro
       c.lineTo(32,23);c.quadraticCurveTo(-16,31,-39,18);c.closePath()
       c.fillStyle='#59452d';c.fill();c.clip()
       c.lineCap='round'
+      const split=5+Math.floor(rand()*10)
+      const rows=w<76?0:w<145?8:17
       for(let i=0;i<18;i++) {
         const a=i*4.4-37
         c.beginPath()
         c.moveTo(a,-30);c.bezierCurveTo(a-4,-6,a+2,2,a-2,30)
-        c.lineWidth=3.65;c.strokeStyle=i<10?'#ac7f37':'#768137';c.stroke()
-        c.lineWidth=1.8;c.strokeStyle=i<10?'#dab752':'#a0af53';c.stroke()
-        for(let j=0;j<20;j++) {
+        c.lineWidth=3.65;c.strokeStyle=i<split?'#ac7f37':'#768137';c.stroke()
+        c.lineWidth=1.8;c.strokeStyle=i<split?'#dab752':'#a0af53';c.stroke()
+        for(let j=0;j<rows;j++) {
           const y=rand()*50-25
           ellipse(c,a-1.6+rand()*2,y,.4+rand()*.6,.7,
-            rand()<.28?'#5741299c':i<10?'#fff1a7aa':'#d7e991b0')
+            rand()<.28?'#5741299c':i<split?'#fff1a7aa':'#d7e991b0')
         }
       }
       c.restore()
       stamp(c,'nature','cypress',-33,20,15,27)
-      stamp(c,'nature','oak',18,-17,18,19)
+      if(age>=6)solarArray(c,2+tile%2)
+      else if(age>=4)silo(c)
+      else stamp(c,'nature','oak',18,-17,18,19)
       break
     }
     case 'mine': {
+      if(age>=4){ quarry(c,tile,age,w>=100);break }
       if(!stamp(c,'nature','rocks',0,22,65,58))
         polygon(c,'#51453a',-37,19,-22,-9,-18,-7,-5,-25,19,-12,30,18)
       const pit=c.createLinearGradient(-7,0,4,19)
@@ -72,21 +77,12 @@ export function improvement(c:Brush,x:number,y:number,w:number,tile:number,impro
     }
     case 'road': {
       c.beginPath()
-      let count=0
-      const ends=[[25,-37],[50,0],[25,37],[-25,37],[-50,0],[-25,-37]]
-      for(let side=0;side<6;side++) {
-        if(improvements[hexNeighbor(tile,side)]!=='road') continue
-        const [dx,dy]=ends[side]
-        c.moveTo(0,0)
-        c.quadraticCurveTo(dx*.52+dy*.11,dy*.48-dx*.09,dx,dy)
-        count++
-      }
-      if(!count) { c.moveTo(-26,12); c.lineTo(26,-12) }
+      // Connected segments are drawn once by drawRoads.
+      c.moveTo(-26,12); c.lineTo(26,-12)
       c.lineCap='round'
       c.lineWidth=7; c.strokeStyle='#36230c9c'; c.stroke()
-      c.lineWidth=5; c.strokeStyle='#b1905f'; c.stroke()
-      c.lineWidth=2; c.strokeStyle='#f8e4abbb'; c.stroke()
-      c.setLineDash([.2,2.4]); c.lineWidth=3.5; c.strokeStyle='#8c72567f'; c.stroke()
+      c.lineWidth=5; c.strokeStyle=age>=5?'#464d59':'#b1905f'; c.stroke()
+      c.setLineDash([2,2.4]); c.lineWidth=1; c.strokeStyle='#f8e4abbb'; c.stroke()
       break
     }
   }

@@ -81,7 +81,7 @@ export function drawWaymarks(c:Brush,view:View,screen:Screen,w:number,h:number) 
 
 // Find a navigable shoreline from the existing projected water mask. Draw
 // the timber decks behind the settlement, anchored to the same city center.
-export function drawQuay(c:Brush,view:View,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
+export function drawQuay(c:Brush,view:View,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>,age=0) {
   if(w<76) return
   const waterfront=view.cities.find(city=>city.tile===tile)
   const market=!!waterfront?.buildings.includes('market')
@@ -93,6 +93,29 @@ export function drawQuay(c:Brush,view:View,tile:number,x:number,y:number,w:numbe
     for(const lane of [-7,7]) {
       const end=(lane<0?71:78)-(market?0:4)
       c.fillStyle='#10242e8c'; c.fillRect(17,lane-2,end-14,10)
+      if(age>=4) {
+        c.fillStyle='#3d4952';c.fillRect(15,lane-6,end-14,12)
+        c.fillStyle='#a5a49b';c.fillRect(15,lane-5,end-15,10)
+        c.fillStyle='#e7c780';c.fillRect(16,lane-5,end-16,.85)
+        for(let i=0;i<5;i++) {
+          const x=end-11-i*6
+          c.fillStyle='#202a3c';c.fillRect(x,lane-2,5.6,6)
+          c.fillStyle=['#bc573e','#536d8f','#d79042'][i%3]
+          c.fillRect(x,lane-3,4.8,5.7)
+          c.fillStyle='#fff9';c.fillRect(x,lane-3,4.8,.56)
+        }
+        // Terminal crane with a counterweight, trolley and suspended hook.
+        c.save();c.translate(end-6,lane);c.rotate(-angle);c.scale(1,1.3)
+        c.strokeStyle='#703f1a';c.lineWidth=2.9
+        c.beginPath();c.moveTo(-3,0);c.lineTo(0,-18);c.lineTo(4,0)
+        c.moveTo(-11,-15);c.lineTo(14,-15);c.stroke()
+        c.strokeStyle='#f6b142';c.lineWidth=1.5;c.stroke()
+        c.beginPath();c.moveTo(-9,-16);c.lineTo(0,-22);c.lineTo(12,-16)
+        c.lineTo(12,-8);c.lineWidth=.85;c.stroke()
+        c.fillStyle='#a94f2f';c.fillRect(-12,-16,5,4)
+        c.restore()
+        continue
+      }
       c.fillStyle='#432719'; c.fillRect(15,lane-5,end-15,10)
       for(let j=16;j<end;j+=3) {
         c.fillStyle=j%2?'#be8857':'#d6a86f'; c.fillRect(j,lane-4,2.52,8)
