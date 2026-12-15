@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { civs, eras, governments, nextTech, production, projects, religions, techs, year } from './content.ts'
+import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs, year } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
@@ -11,7 +11,7 @@ import { portrait } from './atlas.ts'
 import { roster, canAutomate, skills } from './roster.ts'
 import { mission, onWatch, readyForOrders } from './duty.ts'
 import { status } from './status.ts'
-import { localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
+import { buildError, localDefense, canFortify, cityDefense, cost, currentBuild, growth, improveError, movement, rushCost, siteError, strength } from './rules.ts'
 import { researchTarget } from './state.ts'
 import type { City, Command, Unit, View, Yield } from './types.ts'
 
@@ -40,7 +40,8 @@ export function dateCard(v:View) {
   return `<div class="between"><b style="color:${civs[p.civ].color}">${civs[p.civ].name}</b><small>Turn ${v.turn}</small></div>
     <div class="between"><h2>${year(v.turn)}</h2><small>${eras[p.era]}</small></div>
     <button class="plain research" data-tab="science"><span class="between">
-    <span>${icon('lore')} ${goal?techs[goal].name:'All discoveries'}</span><small>${goal?p.science+' / '+cost(goal):'Complete'}</small></span>
+    <span>${icon('lore')} ${goal?techs[goal].name:idleResearch(p.techs)}</span>
+    ${goal?'<small>'+p.science+' / '+cost(goal)+'</small>':''}</span>
     ${goal?bar(p.science,cost(goal)):''}</button>`
 }
 export function citiesOf(v:View){return v.cities.filter(c=>c.owner===v.me)}
@@ -69,7 +70,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       <ol>${chain.map(t=>'<li>'+techs[t].name+'</li>').join('')}</ol></details>`:''
     return heading(p.techs.length+' of '+Object.keys(techs).length+' discovered','Research goal')+
       (now?`<p>Working toward <b>${techs[p.goal].name}</b>. Your scholars learn prerequisites automatically.</p>
-      <div class="highlight"><div><b>${techs[now].name}</b> · ${eta?eta+(eta===1?' turn':' turns'):'Found a city'}</div><small>${techs[now].effect}</small>${plan}</div>`:'<p>Build your space projects to reach Mars.</p>')+
+      <div class="highlight"><div><b>${techs[now].name}</b> · ${eta?eta+(eta===1?' turn':' turns'):'Found a city'}</div><small>${techs[now].effect}</small>${plan}</div>`:'<p>'+idleResearch(p.techs)+'. Build your space projects to reach Mars.</p>')+
       '<button class="gold" data-tab="science">Open research tree</button>'+
       (p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
   }
@@ -85,10 +86,16 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
           !p.techs.includes('lore')?'Requires Oral traditions':p.faith<25?'Requires 25 faith':'')).join(''))
   }
   function foreign() {
+    function projectStatus(key:string) {
+      if(p.projects.includes(key)) return 'Complete'
+      const active=mine.find(c=>c.building===key)
+      if(active) return 'In progress · '+active.name
+      if(!mine.length) return 'Found a city first'
+      return buildError(mine[0],key,p,mine)||'Available'
+    }
     return heading('Planetary race','Road to Mars')+
       '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
-      projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${p.projects.includes(key)?'Complete':
-        escapeHtml(mine.find(c=>c.building===key)?.name??(p.techs.includes(production[key].requires)?'Available':techs[production[key].requires].name))}</small></div>`).join('')+
+      projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${escapeHtml(projectStatus(key))}</small></div>`).join('')+
       '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]

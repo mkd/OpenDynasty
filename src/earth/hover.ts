@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { cityIndex, cityTier, portrait } from './atlas.ts'
-import { civs, production, techs } from './content.ts'
+import { civs, idleResearch, production, techs } from './content.ts'
 import { onWatch } from './duty.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { icon } from './icons.ts'
@@ -30,7 +30,7 @@ function work(v:View,c:City) {
   const key=currentBuild(c,v.self)
   if(key==='research') {
     const goal=researchTarget(v.self)
-    if(!goal) return '<div class="hc-stats">All discoveries complete</div>'
+    if(!goal) return '<div class="hc-stats">'+idleResearch(v.self.techs)+'</div>'
     const total=cost(goal), rate=v.income.science
     const eta=rate?turns(Math.max(1,Math.ceil((total-v.self.science)/rate))):'On hold'
     return meter('Research · '+techs[goal].name,v.self.science,total,eta)

@@ -125,6 +125,12 @@ export function nextTech(goal:string,known:string[]):string {
   }
   return goal
 }
+// The selected research path may end before all optional discoveries are known.
+export function idleResearch(known:string[]) {
+  const left=Object.keys(techs).length-known.length
+  if(!left) return 'All discoveries complete'
+  return 'Goal complete · '+left+(left===1?' discovery':' discoveries')+' left'
+}
 export const YEARS_PER_TURN=100
 export function year(turn:number) {
   const elapsed=(turn-1)*YEARS_PER_TURN

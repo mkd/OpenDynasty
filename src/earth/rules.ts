@@ -51,7 +51,10 @@ export function buildError(city:City,id:string,p:Empire,cities:City[]) {
   }
   if(city.buildings.includes(id)||p.projects.includes(id)) return 'Complete'
   if(item.category==='project' && cities.some(c=>c.owner===city.owner && c.id!==city.id && c.building===id)) return 'Under construction elsewhere'
-  if(id==='colony'&&!projects.slice(0,3).every(key=>p.projects.includes(key))) return 'Finish the shipyard, core and habitat first'
+  if(id==='colony') {
+    const missing=projects.filter(key=>key!=='colony'&&!p.projects.includes(key))
+    if(missing.length) return 'Finish '+new Intl.ListFormat('en').format(missing.map(key=>production[key].name))+' first'
+  }
   return ''
 }
 export function governor(city:City,p:Empire) {

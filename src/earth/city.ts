@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './city.css'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
-import { civs, production, techs, year, YEARS_PER_TURN } from './content.ts'
+import { civs, idleResearch, production, techs, year, YEARS_PER_TURN } from './content.ts'
 import { capacity, forecast, growthTime } from './forecast.ts'
 import { neighbors, terrain } from './geography.ts'
 import { icon } from './icons.ts'
@@ -135,7 +135,7 @@ function construction(v:View,c:City,eta:Record<string,number>) {
     const goal=researchTarget(v.self), rate=v.income.science
     const total=goal?cost(goal):0
     const n=rate?Math.max(1,Math.ceil((total-v.self.science)/rate)):0
-    progress=goal?timeline(v,v.self.science,total,rate,n,techs[goal].name,true):'<b>All discoveries complete</b>'
+    progress=goal?timeline(v,v.self.science,total,rate,n,techs[goal].name,true):'<b>'+idleResearch(v.self.techs)+'</b>'
     action=`<div class="cs-conversion"><b>${y.production} production → +${Math.ceil(y.production/2)} base science</b>
       <small>Each turn · ${c.production} production in reserve</small></div>`
   }
