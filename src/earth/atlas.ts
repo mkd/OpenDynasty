@@ -25,7 +25,7 @@ const names:Record<'fauna'|'trees'|'nature'|'cities'|'units'|'resources'|keyof t
   cities:['stone','tile','adobe','timber','step'],
   units:['settler','warrior','explorer','worker','knight','camel','boat','ship','caravan'],
   resources:['fish','fruit','cattle','deer','stone','iron','copper','gold','horses'],
-  // Queue the six starting sheets before the low-priority portrait studies.
+  // Unit sheets beyond the opening party are requested on first sight.
   ...portraits
 }
 type Sheet=keyof typeof names
@@ -115,25 +115,35 @@ export function cityHouse(c:CanvasRenderingContext2D,style:string,side:0|1|'land
   c.restore()
 }
 
+const listeners=new Set<(sheet:Sheet)=>void>()
+function acquire(key:Sheet) {
+  const page=sheets.get(key)
+  if(page||!listeners.size)return page
+  const source=new Image()
+  source.decoding='async'
+  sheets.set(key,source)
+  source.src=artPath(key)
+  if(!source.complete) source.addEventListener('load',()=>{
+    for(const refresh of listeners)refresh(key)
+  },{once:true})
+  return source
+}
+
 export function onArt(refresh:(sheet:Sheet)=>void,signal:AbortSignal) {
+  if(signal.aborted)return
+  const update=(sheet:Sheet)=>refresh(sheet)
+  listeners.add(update)
+  signal.addEventListener('abort',()=>listeners.delete(update),{once:true})
   for(const key of Object.keys(names) as Sheet[]) {
-    let source=sheets.get(key)
-    if(!source) {
-      source=new Image()
-      source.decoding='async'
-      if(Object.hasOwn(portraits,key)) source.fetchPriority='low'
-      source.src=artPath(key)
-      sheets.set(key,source)
-    }
-    if(!source.complete) source.addEventListener('load',()=>refresh(key),{once:true,signal})
+    if(!Object.hasOwn(portraits,key))acquire(key)
   }
 }
 
 export function stamp(c:CanvasRenderingContext2D,sheet:Sheet,name:string,x:number,y:number,width:number,height:number,row=0) {
-  const img=sheets.get(sheet)
-  if(!img?.complete || !img.naturalWidth) return false
   const i=names[sheet].indexOf(name)
   if(i<0) return false
+  const img=acquire(sheet)
+  if(!img?.complete || !img.naturalWidth) return false
   const col=sheet==='cities'?i:i%3
   const sx=sheet==='cities'?img.naturalWidth/5:img.naturalWidth/3
   const sy=img.naturalHeight/3
