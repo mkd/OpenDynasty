@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect,test } from '@playwright/test'
 test('search, sort, locate a city, plan work and revisit founding',async({page})=>{
+  await page.setViewportSize({width:390,height:844})
   const press=async(name:string|RegExp)=>page.getByRole('button',{name,exact:typeof name==='string'}).click()
+  const session=page.waitForResponse('**/api/session')
   await page.goto('/')
+  await (await session).finished()
   await press(/^Suomi/)
   await press('Living Frontiers')
   await press('Begin civilization')
@@ -14,6 +17,9 @@ test('search, sort, locate a city, plan work and revisit founding',async({page})
   await dlg.getByRole('button',{name:/^Finish/}).click()
   const city=dlg.locator('td button').first()
   const name=await city.innerText()
+  await expect(dlg.locator('tbody td').last()).toBeInViewport()
+  await expect(dlg.getByRole('checkbox')).toBeInViewport()
+  expect(await dlg.locator('.ed-list').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true)
   await dlg.getByRole('searchbox').fill(name.slice(0,3))
   await city.click()
   await press('Empire')

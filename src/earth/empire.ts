@@ -96,8 +96,8 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
       const can=!!v.modern&&!v.self.ready&&!v.self.eliminated&&v.winner===null
       html='<table><thead><tr>'+fields.map((f,i)=>'<th scope="col" aria-sort="'+(by!==f?'none':desc?'descending':'ascending')+'"><button data-sort="'+f+'">'+labels[i]+(f===by?desc?' ↓':' ↑':'')+'</button></th>').join('')+'</tr></thead><tbody>'+
         rows.map(c=>'<tr><td>'+(can?'<input type="checkbox" aria-label="'+esc(tr('Plan for ','Plan para ')+c.name)+'" data-pick="'+c.id+'" '+(picked.has(c.id)?'checked':'')+'>':'')+
-        pin(c.tile,esc(c.name))+'</td><td>'+c.population+'</td><td>'+duration(c.growth)+'</td><td>'+esc(c.work)+' · +'+c.production+
-        (c.queue?' <small>(+'+c.queue+')</small>':'')+'</td><td>'+esc(c.priority)+'</td><td>'+duration(c.completion)+'</td><td>'+esc(c.problem||'—')+'</td></tr>').join('')+
+        pin(c.tile,esc(c.name))+'</td><td data-label="'+labels[1]+'">'+c.population+'</td><td data-label="'+labels[2]+'">'+duration(c.growth)+'</td><td data-label="'+labels[3]+'">'+esc(c.work)+' · +'+c.production+
+        (c.queue?' <small>(+'+c.queue+')</small>':'')+'</td><td data-label="'+labels[4]+'">'+esc(c.priority)+'</td><td data-label="'+labels[5]+'">'+duration(c.completion)+'</td><td data-label="'+labels[6]+'">'+esc(c.problem||'—')+'</td></tr>').join('')+
         '</tbody></table>'+(can?'<p>'+tr('Select cities to preview a shared production plan. Times are in turns.','Marca ciudades para ver un plan de producción común. Los plazos se indican en turnos.')+'</p>':'')
     }else if(page==='units'){
       const rows=forces(v,q,filter)
@@ -142,7 +142,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
     const d=b.dataset
     if(d.exit!==undefined)return dlg.close()
     if(d.page){page=d.page as Page;offset=0;return navigate()}
-    if(d.jump!==undefined){dlg.close();return jump(+d.jump,d.unit===undefined?undefined:+d.unit)}
+    if(d.jump!==undefined){offset=list.scrollTop;dlg.close();return jump(+d.jump,d.unit===undefined?undefined:+d.unit)}
     if(d.sort){
       desc=by===d.sort?!desc:false;by=d.sort as Sort
       draw();list.scrollTop=0;list.querySelector<HTMLButtonElement>('[data-sort="'+by+'"]')?.focus()
