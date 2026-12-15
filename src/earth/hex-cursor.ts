@@ -134,8 +134,16 @@ export function hexCursor(canvas:HTMLElement,panel:HTMLElement,read:()=>CursorBo
   confirm.onclick=commit
   route.onclick=toggleRoute
   close.onclick=stop
+  // Closing a native dialog can restore keyboard-visible focus to the
+  // canvas after a touch gesture. Only Tab should open the cursor on focus.
+  // M, Enter and the direction keys still activate it directly.
+  let tabbing=false
+  document.addEventListener('keydown',e=>{tabbing=e.key==='Tab'},true)
+  document.addEventListener('keyup',()=>{tabbing=false},true)
+  document.addEventListener('pointerdown',()=>{tabbing=false},true)
+  window.addEventListener('blur',()=>{tabbing=false})
   canvas.addEventListener('focus',()=>{
-    if(tile<0&&canvas.matches(':focus-visible')) start()
+    if(tile<0&&tabbing) start()
   })
   const outside=(e:Event)=>{
     if(!panel.contains(e.target as Node)&&(e.target!==canvas||e.type==='pointerdown')) stop()
