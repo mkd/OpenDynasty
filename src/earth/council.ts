@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { exchangePanel } from "./exchange-panel.ts"
 import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs, year } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
@@ -109,7 +110,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       if(!mine.length) return 'Found a city first'
       return buildError(mine[0],key,p,mine)||'Available'
     }
-    return tradePanel(v,act)+heading('Planetary race','Road to Mars')+
+    return tradePanel(v,act)+exchangePanel(v,act)+heading('Planetary race','Road to Mars')+
       '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
       projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${escapeHtml(projectStatus(key))}</small></div>`).join('')+
       '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
