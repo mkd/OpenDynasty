@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
-import {mediaManifest,mediaDefine} from '../deploy/media.mjs'
+import {mediaManifest,mediaDefine,verifyMedia} from '../deploy/media.mjs'
 import {mediaResponse} from '../server/media.mjs'
 
 test('the shared manifest describes deployed media and omits the optional pack when disabled',()=>{
@@ -48,4 +48,11 @@ test('media responses support single ranges, suffixes, revalidation and cache-sa
     assert.equal(response.status,416)
     assert.equal(response.headers['Content-Range'],'bytes */10')
   }
+})
+
+test('omitting a late-game atlas stops both release builds before distribution',()=>{
+  const {assets}=mediaManifest({worker:true,audio:false})
+  delete assets['art/expedition.webp']
+  assert.throws(()=>verifyMedia(assets,false),/art\/expedition\.webp/)
+  assert.throws(()=>verifyMedia(assets),/audio\/keys\.mp3/)
 })

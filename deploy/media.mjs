@@ -14,6 +14,17 @@ const samples = {
 }
 const base = new Set(['living-antiquity.png','fauna.webp','trees.webp','nature.webp','cities.webp','units.webp','resources.webp'])
 
+// Runtime fallback on a slow client is intentional. Accidentally shipping an
+// incomplete library is not. Both hosts check this list before bundling.
+const requiredArt=['cities','company','expedition','fauna','fleet','frontier',
+  'machines','nature','resources','stable','trees','units']
+export function verifyMedia(assets,audio=true) {
+  const paths=[...requiredArt.map(id=>'art/'+id+'.webp'),'concepts/living-antiquity.png',
+    ...(audio?Object.keys(samples).map(file=>'audio/'+file):[])]
+  const missing=paths.filter(path=>!assets[path]?.bytes)
+  if(missing.length)throw new Error('Missing or empty release media: '+missing.join(', '))
+}
+
 export function mediaManifest({root = '.', worker = false, audio = true} = {}) {
   const {version} = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   const assets = {}
@@ -38,6 +49,7 @@ export function mediaManifest({root = '.', worker = false, audio = true} = {}) {
       }
     }
   }
+  verifyMedia(assets,audio)
   return {schema:1, version, assets}
 }
 

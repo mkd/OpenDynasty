@@ -32,7 +32,7 @@
 !src/earth/*.css
 !tests/*.spec.ts
 !tests/*.mts
-!tests/campaign-matrix.mjs
+!tests/*.mjs
 !drizzle/*.sql
 !deploy/worker.mjs
 !deploy/gateway.mjs
@@ -44,3 +44,5 @@
 !public/audio/*.mp3
 !docs/audio-sources.py
 !deploy/media.mjs
+!docs/export-examples.mjs
+!CONTRIBUTING.md
