@@ -373,3 +373,23 @@ test('private Hall projections show the winner and route on older games without 
     assert.deepEqual((await other('')).data.rooms,[])
   }
 })
+
+test('managed players can set and change a world alias independently of the gateway identity',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('first-player'),guest=await client('second-player'),other=await client('observer')
+  const {code}= (await host('',{civ:'finland',bots:0,displayName:'Lumi'})).data
+  const join=(await guest('/join',{code,civ:'spain',displayName:'Mar'})).data
+  const a=(await host('/start',{code,revision:join.revision})).data
+  const edit={code,revision:a.revision,displayName:'Taivas'}
+  assert.equal((await other('/name',edit)).status,404)
+  assert.equal((await host('/name',{...edit,displayName:42})).status,400)
+  const b=(await host('/name',edit)).data
+  assert.deepEqual(b.view,a.view)
+  assert.equal(b.host,a.host)
+  assert.equal((await host('/name',edit)).status,409)
+  const peer=(await guest('/'+code+'?since='+a.revision)).data
+  assert.equal(peer.players[0].displayName,'Taivas')
+  assert.equal(peer.players[1].displayName,'Mar')
+  assert.equal((await host('')).data.rooms[0].players[0].displayName,'Taivas')
+})

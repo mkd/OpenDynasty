@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { playerName, playerNameError } from '../src/earth/player-name.ts'
 import { publicResult, resultColumns } from './views.mjs'
 import { randomBytes } from 'node:crypto'
 import { civs } from '../src/earth/content.ts'
@@ -18,6 +19,12 @@ function codeOf(code) {
   if (typeof code !== 'string' || !/^[0-9a-f]{8}$/i.test(code.trim()))
     throw new RequestError(400, 'Enter the eight-character room code.')
   return code.trim().toUpperCase()
+}
+
+function alias(value) {
+  const name = playerName(value)
+  if (name === null) throw new RequestError(400, playerNameError)
+  return name || null
 }
 
 function civilization(civ) {
@@ -75,6 +82,8 @@ export function openRooms(db) {
     db.exec('ALTER TABLE rooms ADD COLUMN turn_clock TEXT')
   if (!db.prepare('PRAGMA table_info(seats)').all().some(column => column.name === 'order_history'))
     db.exec("ALTER TABLE seats ADD COLUMN order_history TEXT NOT NULL DEFAULT '[]'")
+  if (!db.prepare('PRAGMA table_info(seats)').all().some(column => column.name === 'display_name'))
+    db.exec('ALTER TABLE seats ADD COLUMN display_name TEXT')
   const history = db.prepare('SELECT order_history FROM seats WHERE code=? AND user=?')
   const remember = db.prepare('UPDATE seats SET order_history=? WHERE code=? AND user=?')
   const checkpoints = openCheckpoints(db)
@@ -83,16 +92,18 @@ export function openRooms(db) {
   const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier, ${resultColumns(false)}
     ${tables} JOIN seats USING (code) WHERE user = ? ORDER BY updated DESC, rooms.code`)
   const find = db.prepare(`${summary} ${tables} WHERE rooms.code = ?`)
-  const members = db.prepare('SELECT user, civ FROM seats WHERE code = ? ORDER BY seat')
+  const forRoom = db.prepare('SELECT user, civ, display_name AS displayName FROM seats WHERE code = ? ORDER BY seat')
+  const members = code => forRoom.all(code).map(({displayName, ...seat}) => displayName ? {...seat, displayName} : seat)
+  const rename = db.prepare('UPDATE seats SET display_name = ? WHERE code = ? AND user = ?')
   const findSeat = db.prepare('SELECT seat FROM seats WHERE code = ? AND user = ?')
-  const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat) VALUES (?, ?, ?, ?)')
+  const addSeat = db.prepare('INSERT INTO seats (code, user, civ, seat, display_name) VALUES (?, ?, ?, ?, ?)')
   const load = db.prepare('SELECT game, format FROM rooms WHERE code = ?')
   const active = db.prepare("SELECT COUNT(*) AS n FROM rooms JOIN seats USING (code) WHERE user = ? AND status != 'finished'")
   const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
     revision = revision + 1, game = ?, updated = ?, turn_clock = ? WHERE code = ? AND revision = ?`)
 
   function summarize({ frontier, timer, victor, lastProject, ...meta }) {
-    return { ...meta, ...publicResult({victor,lastProject}), ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
+    return { ...meta, ...publicResult({victor,lastProject}), ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
@@ -117,7 +128,7 @@ export function openRooms(db) {
     const { seat } = findSeat.get(code, user)
     return { ...summarize(find.get(code)), ...(game?.frontier ? { frontier: true } : {}), view: game ? project(game, seat) : null }
   }
-  function create(user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes }) {
+  function create(user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes, displayName = '' }) {
     if (!validClock(clockMinutes)) throw new RequestError(400,clockError)
     if (!Number.isInteger(bots) || bots < 0 || bots >= MAX_PLAYERS)
       throw new RequestError(400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
@@ -131,18 +142,18 @@ export function openRooms(db) {
       .run(code, user, bots, difficulty, roomFormat, Date.now(), clockMinutes ? JSON.stringify(lobbyClock(clockMinutes)) : null)
     if (mapSeed !== undefined)
       db.prepare('INSERT INTO room_maps (code, mapSeed) VALUES (?, ?)').run(code, mapSeed)
-    addSeat.run(code, user, civilization(civ), 0)
+    addSeat.run(code, user, civilization(civ), 0, alias(displayName))
     return response(code, user, null)
   }
 
-  function join(room, user, civ) {
+  function join(room, user, civ, displayName = '') {
     if (findSeat.get(room.code, user)) return response(room.code, user, readGame(room.code))
     if (room.status !== 'lobby') throw new RequestError(409, 'This world has already started.')
-    const players = members.all(room.code)
+    const players = members(room.code)
     if (players.length + room.bots >= MAX_PLAYERS) throw new RequestError(409, 'All seats are taken.')
     if (players.some(p => p.civ === civ)) throw new RequestError(409, 'Another player chose that civilization.')
     checkCapacity(user)
-    addSeat.run(room.code, user, civilization(civ), players.length)
+    addSeat.run(room.code, user, civilization(civ), players.length, alias(displayName))
     write(room, null)
     return response(room.code, user, null)
   }
@@ -150,7 +161,7 @@ export function openRooms(db) {
   function leave(room, user, seat, game) {
     const { code } = room
     db.prepare('DELETE FROM seats WHERE code = ? AND user = ?').run(code, user)
-    const remaining = members.all(code)
+    const remaining = members(code)
     if (!remaining.length) {
       // Only a deliberate departure of the final participant releases the save.
       db.prepare('DELETE FROM rooms WHERE code = ?').run(code)
@@ -173,7 +184,7 @@ export function openRooms(db) {
     if (method === 'GET' && path === '/api/rooms') return { rooms: list.all(user).map(summarize) }
     if (method === 'POST' && path === '/api/rooms') return create(user, body)
     const read = method === 'GET' && /^\/api\/rooms\/[^/]+$/.test(path)
-    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command|clock)$/.test(path)))
+    if (!read && (method !== 'POST' || !/^\/api\/rooms\/(join|start|leave|command|clock|name)$/.test(path)))
       throw new RequestError(404, 'Unknown room operation.')
     const code = codeOf(read ? path.split('/').pop() : body.code)
     const room = find.get(code)
@@ -196,11 +207,17 @@ export function openRooms(db) {
       if (since === String(room.revision)) return { unchanged: true, revision: room.revision }
       return response(code, user, readGame(code))
     }
-    if (path === '/api/rooms/join') return join(room, user, body.civ)
+    if (path === '/api/rooms/join') return join(room, user, body.civ, body.displayName)
     if (body.revision !== room.revision)
       throw new RequestError(409, 'The world changed. Refresh before sending another order.')
 
     let game = readGame(code)
+    if (path === '/api/rooms/name') {
+      rename.run(alias(body.displayName), code, user)
+      // Notify polling peers without changing the saved simulation or timer.
+      db.prepare('UPDATE rooms SET revision = revision + 1 WHERE code = ?').run(code)
+      return response(code, user, game)
+    }
     if (path === '/api/rooms/leave') {
       leave(room, user, membership.seat, game)
       return { left: true }
@@ -213,7 +230,7 @@ export function openRooms(db) {
     } else if (path === '/api/rooms/start') {
       if (room.host !== user) throw new RequestError(403, 'Only the host can start the game.')
       if (game) throw new RequestError(409, 'This world has already started.')
-      const humans = members.all(code).map(p => p.civ)
+      const humans = members(code).map(p => p.civ)
       if (clock && humans.length<2) throw new RequestError(409, 'Invite a second player to use the turn clock.')
       if (humans.length + room.bots < 2)
         throw new RequestError(409, 'Invite another player to start this world.')

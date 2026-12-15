@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Private hosting only. The upstream identity gateway must replace any
 // client-supplied identity header and reject anonymous traffic.
+import { playerName, playerNameError } from '../src/earth/player-name.ts'
 import { WIDTH, HEIGHT, MAP_VERSION, validMapSeed } from '../src/earth/geography.ts'
 import { recipeError, supportedRecipe, frontierRequirement, validFrontier } from '../src/earth/frontier.ts'
 import { migrateGame } from '../src/earth/migration.ts'
@@ -65,9 +66,15 @@ async function identity(request) {
   return 'Ruler-' + hex(new Uint8Array(digest, 0, 8))
 }
 
-function player(user, civ, seat) {
+function alias(value) {
+  const name = playerName(value)
+  check(name !== null, 400, playerNameError)
+  return name || undefined
+}
+
+function player(user, civ, seat, displayName = '') {
   check(typeof civ === 'string' && Object.hasOwn(civs, civ), 400, 'Choose an available civilization.')
-  return { user, civ, seat }
+  return { user, civ, seat, displayName: alias(displayName) }
 }
 
 function summary(code, revision, members, state) {
@@ -76,7 +83,7 @@ function summary(code, revision, members, state) {
     ...(state.clock ? {clock:state.clock} : {}),
     ...(state.game?.frontier || state.frontier ? { frontier: true } : {}),
     difficulty: state.difficulty ?? 'normal',
-    players: members.map(({ user, civ }) => ({ user, civ })) }
+    players: members.map(({ user, civ, displayName }) => ({ user, civ, displayName })) }
 }
 
 function describe(code, revision, members, state, seat) {
@@ -102,12 +109,12 @@ async function checkCapacity(db, user) {
   check(row.n < 24, 409, 'Leave an unused room before creating or joining another.')
 }
 
-async function create(db, user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes }) {
+async function create(db, user, { civ, bots, mapSeed, difficulty = 'normal', clockMinutes, displayName }) {
   check(validClock(clockMinutes),400,clockError)
   check(Number.isInteger(bots) && bots >= 0 && bots < MAX_PLAYERS, 400, `Choose between 0 and ${MAX_PLAYERS - 1} bots.`)
   check(validDifficulty(difficulty), 400, 'Choose Easy, Normal or Hard difficulty.')
   check(mapSeed === undefined || validMapSeed(mapSeed), 400, 'Choose a map seed between 1 and 2147483647.')
-  const members = [player(user, civ, 0)]
+  const members = [player(user, civ, 0, displayName)]
   const state = { format: 1, host: user, bots, mapSeed, difficulty, clock:lobbyClock(clockMinutes), turn: 0, status: 'lobby', game: null }
   await checkCapacity(db, user)
   for (let attempt = 0; attempt < 4; attempt++) {
@@ -135,7 +142,7 @@ async function dispatch(request, db) {
   if (read) {
     check(/^\/api\/rooms\/[^/]+$/.test(path), 404, 'Unknown endpoint.')
   } else {
-    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command|clock))?$/.test(path),
+    check(request.method === 'POST' && /^\/api\/rooms(?:\/(join|start|leave|command|clock|name))?$/.test(path),
       404, 'Unknown endpoint.')
     check(request.headers.get('origin') === url.origin, 403, 'Use the same site to play.')
     check(supplied, 400, 'Specify the current player.')
@@ -170,6 +177,13 @@ async function dispatch(request, db) {
   const overdue = member && expired(state.clock)
   if (!overdue && (read || (joining && member))) return describe(code, revision, members, state, member.seat)
   if (!overdue && !joining) check(body.revision === revision, 409, conflict)
+  if (!overdue && path === '/api/rooms/name') {
+    member.displayName = alias(body.displayName)
+    const changed = await db.prepare('UPDATE worlds SET revision = revision + 1, members = ? WHERE code = ? AND revision = ?')
+      .bind(JSON.stringify(members), code, revision).run()
+    check(changed.meta.changes === 1, 409, conflict)
+    return describe(code, revision + 1, members, state, member.seat)
+  }
   const leaving = path === '/api/rooms/leave'
   if (overdue) {
     state.game = waitForAbsent(state.game)
@@ -177,7 +191,7 @@ async function dispatch(request, db) {
     check(state.status === 'lobby', 409, 'This world has already started.')
     check(members.length + state.bots < MAX_PLAYERS, 409, 'All seats are taken.')
     check(!members.some(entry => entry.civ === body.civ), 409, 'Another player chose that civilization.')
-    member = player(user, body.civ, members.length)
+    member = player(user, body.civ, members.length, body.displayName)
     await checkCapacity(db, user)
     members.push(member)
   } else if (leaving) {

@@ -521,3 +521,33 @@ test('the three loopback previews preserve independent guest cookies on the same
     assert.equal((await res.json()).user,session.user)
   }
 })
+
+test('room display names survive registration, preserve seats and refresh peers without changing a turn',async t=>{
+  const {request,room,identify,restart}=await fixture(t)
+  const host=await identify(),guest=await identify(),other=await identify()
+  const a=await room('',host,{civ:'spain',bots:0,displayName:'  Sol  '})
+  const code=a.code
+  const b=await room('/join',guest,{code,civ:'finland',displayName:'Tuuli'})
+  assert.equal(b.players[0].displayName,'Sol')
+  assert.equal(b.players[1].displayName,'Tuuli')
+  const change={code,revision:b.revision,user:host.user,displayName:'Taivas'}
+  assert.equal((await request('rooms/name',other,change)).status,404)
+  assert.equal((await request('rooms/name',guest,{...change,displayName:'<b>'})).status,400)
+  const next=await room('/name',guest,change)
+  assert.equal(next.host,host.user)
+  assert.equal(next.players[0].displayName,'Sol')
+  assert.equal(next.players[1].displayName,'Taivas')
+  assert.deepEqual(await room('/'+code+'?since='+b.revision,host),next)
+  assert.equal((await request('rooms/name',guest,change)).status,409)
+  const game=await room('/start',host,{code,revision:next.revision})
+  const label=await room('/name',host,{code,revision:game.revision,displayName:"O'Neil"})
+  assert.deepEqual(label.view,game.view)
+  const account=await identify('register',{user:'Seafarer',password:'stars-under-water'},host)
+  await restart()
+  const loaded=await room('/'+code,account)
+  assert.equal(loaded.players[0].user,account.user)
+  assert.equal(loaded.players[0].displayName,"O'Neil")
+  const cleared=await room('/name',account,{code,revision:loaded.revision,displayName:''})
+  assert.equal(cleared.players[0].displayName,undefined)
+  assert.equal(cleared.players[1].displayName,'Taivas')
+})

@@ -98,7 +98,7 @@ export type RoomSummary = {
   clock?:TurnClock,
   frontier?:true,
   mapSeed?:number, difficulty?:Difficulty,
-  code:string,host:string,players:{user:string,civ:string}[],bots:number,revision:number,
+  code:string,host:string,players:{user:string,civ:string,displayName?:string}[],bots:number,revision:number,
   turn:number,status:'lobby'|'active'|'finished'
 }
 export type Room = RoomSummary & { view:View|null, viewToken?:string }
