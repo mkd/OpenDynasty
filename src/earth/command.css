@@ -186,7 +186,7 @@ body:not(.playing) #date { display:none }
 /* Keep both opening choices above the phone footer, with a single city name
    field and one set of order controls at every panel size. */
 @media (max-width:760px) and (orientation:portrait) {
-  #details:has(.frontier-guide):has(#found-city,[data-seek]) > :is(.unitlist,.frontier-guide,#found-city,[data-seek]) { order:-1 }
+  #details:has(.frontier-guide):has(#found-city,[data-seek]) > .unitlist { order:-1 }
   #details .frontier-guide { gap:4px; padding:6px 9px }
   /* A narrow font fallback can wrap the tip and push the primary action
      behind the footer. Show the decision before the horizontal unit strip. */

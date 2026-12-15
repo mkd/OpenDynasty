@@ -65,3 +65,19 @@ dialog.empire {width:min(960px,96vw);height:min(710px,93dvh);max-height:96dvh;ov
 @media(max-height:500px){
   .ed-list thead {position:static}
 }
+
+html[data-scale] .empire :is(.ed-list,.ed-tools,.ed-tabs,.ed-review) {
+  font-size:calc(14px * var(--read-scale)); overflow-wrap:anywhere
+}
+html[data-scale] .empire :is(button,input,select) {font-size:inherit}
+html[data-scale] .empire small,html[data-scale] .empire .ed-list td[data-label]::before {font-size:calc(12px * var(--read-scale))}
+html[data-scale] .empire .ed-list :is(td,th) {white-space:normal}
+html[data-scale] .empire .ed-tabs {flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+html[data-scale] .empire .ed-tabs button {flex-shrink:0}
+html[data-scale] .empire .ed-list thead {position:static}
+html[data-scale] .empire .ed-list tr {grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+html[data-scale] .empire .ed-list>button {flex-wrap:wrap}
+html[data-scale] .empire .ed-list {min-height:8rem}
+html[data-scale] .empire {overflow:auto}
+html[data-scale] .empire .ed-batch {flex-shrink:0}
+html[data-large] .ed-list input[type=checkbox] {width:32px;height:32px}
