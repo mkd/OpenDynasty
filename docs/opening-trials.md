@@ -1,6 +1,6 @@
 # Opening trials for 1.0
 
-A scripted player faced one standard rival in 432 complete campaigns. The player used each opening from each starting seat, with both civilizations and their starting hexes held fixed within the pair. This rotates which side controls a civilization and its geography. It cannot separate a civilization’s effect from its starting location or move order. In both seats the scripted player issues orders before ending the round.
+In the opening experiment a scripted player faced one standard rival in 432 complete campaigns. The [validation results](#validation-with-both-changes) show how the final changes affected six additional seeds. The player used each opening from each starting seat, with both civilizations and their starting hexes held fixed within the pair. This rotates which side controls a civilization and its geography. It cannot separate a civilization’s effect from its starting location or move order. In both seats the scripted player issues orders before ending the round.
 
 ## Method
 
@@ -32,7 +32,7 @@ node tests/opening-trials.mjs --summary < openings.jsonl
 
 Append `A` or `B` to the simulation command to run one panel. Concatenate A and B in that order to reproduce the full output. Every output line includes the starting tiles, both identities, setup, winner relative to the pilot, outcome, turn count, turn-40 city count, first contact, observed treaties, commerce, conflicts and mission counts. The summary computes a SHA-256 digest so repeated trials can be checked without storing the log in the repository.
 
-## Results
+## Results before balancing
 
 The following groups are different cuts of the same games. Wins belong to the scripted player. The turn is the median finish for either winner. Cities are the mean number held by the pilot at the start of turn 40. Contact, alliances, paid or signed routes and wars count games where the event was observed at a round boundary. Short events can escape that sampling.
 
@@ -86,6 +86,46 @@ All 432 matches finished on Mars. None had a war at a sampled boundary, so this 
 Run `node tests/opening-trials.mjs --reverse` for the follow-up. Its reference digest is `6a52be058c263674d089e2496bd524b8f446f79d4ed35746eb805d4a9b8b62fd`.
 
 The conspicuous difference persisted on Living Frontiers. The harbor district had 14–25 land hexes within three steps while seven of eight rival districts had 37. The original selector required fish at the harbor, then chose the first qualifying grassy, plains or river start opposite the crossing. It never compared how much land the two sides could develop. Both pilots always settled in place. These measurements do not cover a deliberate move to the inland alternative.
+
+## Rebalancing Living Frontiers
+
+The full investigation used 2,448 scripted campaigns. That figure includes repeated measurements of the same scenarios. We used the original eight seeds to compare adjustments, then tested the chosen settings on six further seeds that were excluded from tuning.
+
+**Start selection.** The new selector searches for two coastal districts with fish. It minimizes differences in early food, production, land within three steps and walking distance to the fair. It also penalizes cramped districts. No resources are added. The original legal placement remains a fallback when a pair cannot be found. Across the first eight seeds the mean absolute difference in nearby land fell from 14.125 hexes to 1. In a separate check on seeds 1 through 100 the difference fell from 13.19 to 0.90. All 100 supported the two-turn inland trip and made contact by turn 20 with either scout policy.
+
+**Rival choices.** Easy and Normal bots had always chosen extra food in seat 0 and extra production in seat 1. That difference affected every city. On new frontiers a production-oriented civilization now chooses science and the others choose production. A tradition still follows local terrain, with the same fallback in both seats. Neither change alters older campaigns.
+
+Each cell in the table gives pilot wins from that seat. Both the original and the reversed civilization assignments are included. Each row for the first eight seeds covers 384 trials. Each validation row covers 288.
+
+| Rules under test | First eight seeds, seat 0 | Seat 1 | Six validation seeds, seat 0 | Seat 1 |
+| --- | ---: | ---: | ---: | ---: |
+| Initial frontier rules | 23/192 | 169/192 | 24/144 | 126/144 |
+| Comparable districts only | 70/192 | 115/192 | 52/144 | 80/144 |
+| Comparable districts and updated rival choices | 90/192 | 98/192 | 70/144 | 67/144 |
+
+### Validation with both changes
+
+The six extra seeds and first civilizations were 2129 Egypt, 4507 China, 6203 Maya, 8123 Rome, 9007 India and 10039 Norse. All 288 final games reached Mars and recorded contact and trade. No war was observed. The difference between the two seats was three wins overall. Results still vary by level, policy and seed.
+
+| Group | Pilot wins | Games | Median finish |
+| --- | ---: | ---: | ---: |
+| Easy | 61 | 96 | 230.5 |
+| Normal | 49 | 96 | 159 |
+| Hard | 27 | 96 | 127.5 |
+| Expansion | 42 | 72 | 159 |
+| Diplomacy | 38 | 72 | 151 |
+| Defense | 23 | 72 | 163 |
+| Trade | 34 | 72 | 162 |
+
+Run the following to reproduce validation. For the earlier comparison, revision `326ac58` includes the runner before either adjustment. Revision `beb740b` includes the new districts only. Full output from the first two panels changes under the new rules.
+
+```sh
+node tests/opening-trials.mjs validation > validation.jsonl
+node tests/opening-trials.mjs validation --reverse >> validation.jsonl
+node tests/opening-trials.mjs --summary < validation.jsonl
+```
+
+The measured digest with both changes was `787f9f8809c56c435658666e61fbedfc82e6bd995828233ead38bf565916b341`. The trials were local and deterministic. Six validation seeds cannot establish universal balance. A larger check should include adversarial diplomacy, intentional inland openings and conflicts at the fair.
 
 ## Human follow-up
 
