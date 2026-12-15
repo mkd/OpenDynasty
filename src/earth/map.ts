@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
+import { connections, drawRoads, traffic, exchangeLinks, drawExchanges, terminus } from './corridors.ts'
 import { ageIndex, publicAge } from './ages.ts'
 import { drawStatus } from './status.ts'
 import { HoverCard, type HoverAction } from './hover.ts'
@@ -72,6 +73,9 @@ export class EarthMap {
   private seen=new Set<number>()
   private visible=new Set<number>()
   private area?:ReturnType<typeof workingArea>
+  private network?:ReturnType<typeof connections>
+  private links:ReturnType<typeof exchangeLinks>=[]
+  private rides:ReturnType<typeof drawRoads>=[]
   private ownership=new Map<number,number>()
   private clashes:ReturnType<typeof impacts>=[]
   private get quiet() {return this.reduced.matches||prefs.reduceMotion}
@@ -149,6 +153,8 @@ export class EarthMap {
     this.unit=selectedUnitId
     this.legal=new Set(legal)
     if (view!==old) {
+      this.network=connections(view)
+      this.links=exchangeLinks(view)
       this.seen=new Set(view.explored)
       this.visible=new Set(view.visible)
       this.ownership.clear()
@@ -382,6 +388,8 @@ export class EarthMap {
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
     if(!this.quiet && !strategic)
       this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
+    if(!this.quiet&&!strategic) traffic(c,this.rides,t)
+    if(this.links.length) drawExchanges(c,this.links,tile=>this.screen(tile),w,h,this.quiet||strategic?0:t)
     for(const {tile,species,area} of this.swimmers) {
       const {x,y}=this.screen(tile)
       drawCetaceans(c,x,y,w,h,tile,this.quiet?0:t,species,this.terrain,area)
@@ -512,6 +520,8 @@ export class EarthMap {
     this.sightings.clear()
     this.foreground.clear()
     const occupied=new Set([...view.units,...view.cities].map(item=>item.tile))
+    const network=this.network!
+    this.rides=drawRoads(c,network,tile=>this.screen(tile),this.terrain,w,h,this.width,this.height)
     const tactical=prefs.display==='tactical'
     for(let row=Math.max(0,fy);row<Math.min(HEIGHT,bottom+1);row++) {
       for(let col=fx;col<right+1;col++) {
@@ -524,7 +534,8 @@ export class EarthMap {
         }
         const owner=this.ownership.get(key)
         if(owner!==undefined) border(c,x,y,w,h,key,this.ownership,owner,civs[view.players[owner].civ].color)
-        if(view.improvements[key]) improvement(c,x,y,w,key,view.improvements)
+        if(view.improvements[key]&&(view.improvements[key]!=='road'||network.standalone.has(key)))
+          improvement(c,x,y,w,key,view.improvements)
         const busy=occupied.has(key)||!!view.improvements[key]
         const id=resourceAt(key)
         if(id) {
@@ -560,6 +571,8 @@ export class EarthMap {
       drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain)
       cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,
         city.owner===view.me?age:publicAge(owner.era))
+      const services=network.services.get(city.id)
+      if(services) terminus(c,p.x,p.y,w,services,network.exports.get(city.id)??0,this.terrain,city.tile)
     }
   }
   private drawMini(view:View) {
