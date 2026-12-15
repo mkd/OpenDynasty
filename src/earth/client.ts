@@ -38,7 +38,7 @@ import { battleForecast } from './battle.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
 import { cityName, escapeHtml } from './names.ts'
-import { byId as el, botLabel, difficultyNames, levelHint, describe, displayName, filterNations, lobby, mapName, waiting, type Mode } from './lobby.ts'
+import { byId as el, botLabel, difficultyNames, levelHint, describe, displayName, filterNations, lobby, lobbyAge, mapName, waiting, type Mode } from './lobby.ts'
 import { openCity, refreshCity, closeCity } from './city.ts'
 import { openResearch, refreshResearch } from './research.ts'
 import { inspect } from './inspection.ts'
@@ -728,7 +728,7 @@ async function control(key:string) {
       return
     }
     case 'hall':dialog.close();return openHall(api)
-    case 'gallery':dialog.close();return openGallery(v?ageIndex(v.self):0)
+    case 'gallery':dialog.close();return openGallery(v?ageIndex(v.self):lobbyAge())
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
     case 'mapstyle':
     case 'inspect':dialog.close();return inspect(v!,s.unit,()=>{map?.refresh();renderGame(false)},key==='inspect')
