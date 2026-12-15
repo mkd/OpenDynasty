@@ -963,9 +963,13 @@ window.addEventListener('hashchange',()=>{
 renderLobby()
 el('lobby').inert=true
 void run(async()=>{
-  try {await api.identify('session')} finally {el('lobby').inert=false}
-  profile()
-  rooms=await api.list()
+  // The world list can arrive after identity. Keep the setup controls
+  // inert until both requests settle, so the second render cannot undo a pick.
+  try {
+    await api.identify('session')
+    profile()
+    rooms=await api.list()
+  } finally {el('lobby').inert=false}
   const code=location.hash.slice(1)
   if(/^join=[a-f0-9]{8}(&|$)/i.test(code)) {
     invite=parseInvite(location.hash)

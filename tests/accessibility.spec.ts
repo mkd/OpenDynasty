@@ -150,3 +150,20 @@ test('returning focus to the canvas from a city leaves its next action available
   await page.keyboard.press('m')
   await expect(page.getByRole('region',{name:'Map keys'})).toBeVisible()
 })
+
+test('signed-in setup waits for the room list before accepting a new civilization',async({page})=>{
+  await opening(page)
+  let resume!:()=>void
+  const gate=new Promise<void>(resolve=>{resume=resolve})
+  await page.route('**/api/rooms',async route=>{
+    await gate
+    await route.continue()
+  })
+  const pending=page.waitForRequest('**/api/rooms')
+  await page.goto('/')
+  await pending
+  try {await expect(page.locator('#lobby')).toHaveJSProperty('inert',true)}
+  finally {resume()}
+  await expect(page.locator('#lobby')).toHaveJSProperty('inert',false)
+  await expect(button(page,/^My games/)).toHaveAttribute('aria-pressed','true')
+})
