@@ -47,3 +47,5 @@
 !deploy/media.mjs
 !docs/export-examples.mjs
 !CONTRIBUTING.md
+!deploy/subpath/mars-preview.mjs
+!deploy/subpath/ulvila.json

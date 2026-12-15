@@ -18,6 +18,7 @@ for candidate in "$(command -v node || true)" /opt/homebrew/bin/node /usr/local/
   fi
 done
 if [[ -z "$runtime" ]]; then echo "The preview needs Node.js 24.15 or later." >&2; exit 1; fi
+if [[ "${1:-}" == --mars ]]; then exec "$runtime" deploy/subpath/mars-preview.mjs; fi
 export OD_BIND=127.0.0.1 OD_PORT=5193 OD_PREVIEW_WORLD=1 OD_ORIGIN='' OD_COOKIE_PATH=/api/ OD_GUEST=1 OD_SIGNUP=1
 export OD_DATA_DIR="${OD_PREVIEW_DATA:-$HOME/Library/Application Support/OpenDynasty/Preview-1.1}"
 url="http://$OD_BIND:$OD_PORT/"
