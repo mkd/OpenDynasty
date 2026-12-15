@@ -32,3 +32,17 @@ test('queued production translates prerequisites and item labels without interpr
   setLanguage('en')
   assert.equal(newsText(event),event.text)
 })
+
+import { pace, remaining } from '../src/earth/clock.ts'
+test('a language switch changes countdown labels without changing a host deadline',t=>{
+  const clock={minutes:5,graceMs:60000,deadline:50000}
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  assert.equal(pace(clock),'5 min + 1 min de cortesía')
+  assert.equal(remaining(clock,1000),'Turno 0:49')
+  assert.equal(remaining(clock,50000),'Cortesía 1:00')
+  assert.equal(remaining(clock,110000),'Resolviendo el turno…')
+  assert.equal(remaining({...clock,remainingMs:1000},110000),'Reloj en pausa')
+  setLanguage('en')
+  assert.equal(remaining(clock,50000),'Grace 1:00')
+})

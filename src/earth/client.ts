@@ -121,7 +121,6 @@ sessionTools.id='session-tools'
 el('board').append(sessionTools)
 const clockButton=document.createElement('button')
 clockButton.dataset.do='timer'
-clockButton.title='Turn clock and grace period'
 sessionTools.append(clockButton)
 const delivery=document.createElement('button')
 delivery.hidden=true
@@ -137,16 +136,16 @@ function orderStatus(text='',retry=false) {
 }
 function syncPending() {
   const prior=room?.view&&api.pending(room)
-  if(prior) orderStatus('Check '+prior.command.type+' order · Retry',true)
+  if(prior) orderStatus(tr('Check '+prior.command.type+' order · Retry','Comprobar la orden pendiente · Reintentar'),true)
   else if(!room?.view || !delivery.disabled) orderStatus()
 }
 async function submitOrder(cmd?:Command) {
   if(!room?.view) return
-  orderStatus('Sending order…')
+  orderStatus(tr('Sending order…','Enviando orden…'))
   try {
     const next=cmd?await api.change(room,cmd):await api.retry(room)
     receive(next,cmd)
-    orderStatus('Order confirmed')
+    orderStatus(tr('Order confirmed','Orden confirmada'))
     confirmation=window.setTimeout(()=>orderStatus(),1800)
   } catch(error) {
     orderStatus()
@@ -158,10 +157,11 @@ async function submitOrder(cmd?:Command) {
 function updateClock() {
   const clock=room?.view&&room.clock
   clockButton.hidden=!clock
+  clockButton.title=tr('Turn clock and grace period','Reloj de turnos y periodo de cortesía')
   if(clock) {
     const text=remaining(clock,api.now())
     if(text!==clockButton.textContent) clockButton.textContent=text
-    clockButton.dataset.grace=String(text.startsWith('Grace'))
+    clockButton.dataset.grace=String(text.startsWith(tr('Grace ','Cortesía ')))
   }
 }
 function profile() {
@@ -169,7 +169,7 @@ function profile() {
   syncPending()
   document.body.classList.toggle("playing",!!room?.view)
   const guest=api.guest
-  el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??tr('Sign in','Iniciar sesión')
+  el('profile').textContent=api.managed?tr('Profile','Perfil'):(guest?undefined:api.user)??tr('Sign in','Iniciar sesión')
   el('profile').dataset.do=guest?'login':'account'
   el('register').hidden=!api.registrationOpen||!!room?.view||!!(api.user&&!guest)
   el('save').hidden=!canSave()
@@ -180,26 +180,41 @@ function guestNote(link=false) {
   if(!api.guest) return ''
   const expires=api.guestExpiresAt
   const hours=expires?Math.ceil((expires-api.now())/3600000):undefined
-  if(hours!==undefined&&hours<=0) return '<small>Guest access expired. Reload to continue. Expired guest seats cannot be recovered.</small>'
-  const time=hours===undefined?'14 days from creation':(hours>=48?Math.ceil(hours/24)+' days':hours+' h')+' left · '+new Date(expires!).toLocaleString()
-  const keep=api.registrationOpen?'Register here before expiry to keep your seats and saves on other devices.':'Registration is closed. Guest seats and saves cannot be recovered after expiry.'
-  return '<small>Guest · '+time+'. '+keep+'</small>'+(link&&api.registrationOpen?'<button data-do="register">Keep my games · Register</button>':'')
+  if(hours!==undefined&&hours<=0) return '<small>'+tr('Guest access expired. Reload to continue. Expired guest seats cannot be recovered.','La sesión de invitado ha caducado. Recarga para continuar. Las plazas caducadas no se pueden recuperar.')+'</small>'
+  const time=hours===undefined?tr('14 days from creation','14 días desde la creación'):
+    (hours>=48?count(Math.ceil(hours/24),'day','days','día','días'):hours+' h')+
+    tr(' left · ',' hasta la caducidad · ')+new Date(expires!).toLocaleString(tr('en','es-ES'))
+  const keep=api.registrationOpen?tr('Register here before expiry to keep your seats and saves on other devices.',
+    'Regístrate antes de que caduque la sesión para conservar tus plazas y partidas en otros dispositivos.'):
+    tr('Registration is closed. Guest seats and saves cannot be recovered after expiry.',
+    'El registro está cerrado. No podrás recuperar tus plazas ni partidas cuando caduque la sesión.')
+  return '<small>'+tr('Guest · ','Invitado · ')+time+'. '+keep+'</small>'+(link&&api.registrationOpen?
+    '<button data-do="register">'+tr('Keep my games · Register','Conservar mis partidas · Registrarme')+'</button>':'')
 }
 function account(register=false) {
   if(!api.registrationOpen) register=false
-  if(api.managed) return modal('Your profile','<p>Worlds on this server are saved to your signed-in account after every order. Your display name here is <b>'+displayName(api.user!)+'</b>.</p><p>Room codes work only for players with access to this server.</p>')
+  if(api.managed) return modal(tr('Your profile','Tu perfil'),'<p>'+tr(
+    'Worlds on this server are saved to your signed-in account after every order. Your display name here is ',
+    'Tus mundos se guardan en la cuenta de este servidor tras cada orden. Tu nombre visible es ')+
+    '<b>'+escapeHtml(displayName(api.user!))+'</b>.</p><p>'+tr('Room codes work only for players with access to this server.',
+    'Solo los jugadores con acceso a este servidor pueden usar los códigos de sala.')+'</p>')
   if(api.user && !api.guest) {
-    return modal('Your account','<p>Signed in as <b>'+api.user+'</b>. Worlds are saved on this server after every order.</p><button data-do="logout">Sign out</button>')
+    return modal(tr('Your account','Tu cuenta'),'<p>'+tr('Signed in as ','Sesión iniciada como ')+
+      '<b>'+escapeHtml(api.user)+'</b>. '+tr('Worlds are saved on this server after every order.',
+      'Los mundos se guardan en este servidor tras cada orden.')+'</p><button data-do="logout">'+tr('Sign out','Cerrar sesión')+'</button>')
   }
-  modal(register?'Create account':'Sign in',`
-    ${guestNote()}${api.guest?'<p>Signing in to an existing account ends guest access without transferring any worlds.</p>':''}
+  const signIn=tr('Sign in','Iniciar sesión'), create=tr('Create account','Crear cuenta')
+  modal(register?create:signIn,`
+    ${guestNote()}${api.guest&&!register?'<p>'+tr('Signing in to an existing account ends guest access without transferring any worlds.',
+      'Si inicias sesión en una cuenta existente, perderás el acceso como invitado y tus mundos no se transferirán.')+'</p>':''}
     <form id="auth" class="stack" method="post" data-register="${register}">
-      <label>Username<input name="user" autocomplete="username" minlength="3" maxlength="24" required pattern="[A-Za-z0-9_\\-]{3,24}"></label>
-      <label>Password<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="12" maxlength="128" required></label>
-      ${register?'<small>Use 3–24 letters, numbers, underscores or dashes, and at least 12 characters for your password.</small>':''}
-      <button class="gold" type="submit">${register?'Register':'Sign in'}</button>
+      <label>${tr('Username','Usuario')}<input name="user" autocomplete="username" minlength="3" maxlength="24" required pattern="[A-Za-z0-9_\\-]{3,24}"></label>
+      <label>${tr('Password','Contraseña')}<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="12" maxlength="128" required></label>
+      ${register?'<small>'+tr('Use 3–24 letters, numbers, underscores or dashes, and at least 12 characters for your password.',
+        'Usa de 3 a 24 letras sin tildes, números, guiones o guiones bajos. La contraseña debe tener 12 caracteres como mínimo.')+'</small>':''}
+      <button class="gold" type="submit">${register?tr('Register','Registrarme'):signIn}</button>
     </form>
-    ${api.registrationOpen?`<button data-do="${register?'login':'register'}">${register?'Use an existing account':'Create account'}</button>`:''}`)
+    ${api.registrationOpen?`<button data-do="${register?'login':'register'}">${register?tr('Use an existing account','Usar una cuenta existente'):create}</button>`:''}`)
 }
 function canSave() {
   return !api.managed&&room?.status==='active'&&room.players.length===1&&room.view?.me===0
@@ -207,19 +222,22 @@ function canSave() {
 function saveGame() {
   if(!canSave()) return
   const view=room!.view!
-  modal('Save game',`<p>Every order is saved automatically. Keep a named copy of this turn to return to it later.</p>
+  modal(tr('Save game','Guardar partida'),`<p>${tr('Every order is saved automatically. Keep a named copy of this turn to return to it later.',
+    'Cada orden se guarda automáticamente. Guarda una copia con nombre para volver a este turno más tarde.')}</p>
     <form class="stack" id="checkpoint">
-    <label>Save name<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${displayDate(view.turn)}"></label>
-    <button class="gold" type="submit">Save this turn</button></form>
+    <label>${tr('Save name','Nombre de la partida')}<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${displayDate(view.turn)}"></label>
+    <button class="gold" type="submit">${tr('Save this turn','Guardar este turno')}</button></form>
     ${guestNote(true)}
-    <button data-do="saves">Load a save</button>`)
+    <button data-do="saves">${tr('Load a save','Cargar partida')}</button>`)
 }
 async function saves() {
   if(!api.user) return account()
   const entries=await api.saves()
-  modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
-    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · ${turnDate(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
-    <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
+  modal(tr('Load a save','Cargar partida'),`<p>${tr('Restoring opens a new world. Your current game and the original save are kept.',
+    'La partida se cargará como un mundo nuevo. Conservarás la partida actual y la copia original.')}</p>
+    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${term(civs[x.civ].name)} · ${term(difficultyNames[x.difficulty??'normal'])} · ${turnDate(x.turn)}</small><small>${new Date(x.saved).toLocaleString(tr('en','es-ES'))}</small></button>
+    <button class="delete" data-delete="${x.id}" aria-label="${tr('Delete save','Eliminar partida')} ${x.id}">×</button></div>`).join('')||'<p>'+tr('No named saves yet. Choose Save game during a solo campaign to make one.',
+      'Todavía no hay copias. Pulsa Guardar partida durante una campaña individual para crear una.')+'</p>'}
     ${guestNote(true)}`)
 }
 function shareLink() {
@@ -315,7 +333,7 @@ function menu() {
     <button data-do="display">${accessTitle()}</button>
     ${fullscreenAction()}
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
-    ${room?.clock&&room.view?'<button data-do="timer">Turn clock · '+remaining(room.clock,api.now())+'</button>':''}
+    ${room?.clock&&room.view?'<button data-do="timer">'+tr('Turn clock · ','Reloj de turnos · ')+remaining(room.clock,api.now())+'</button>':''}
     ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>':''}
     ${room?.view?`<button data-do="log">${tr('Chronicle','Crónica')}</button>
@@ -326,13 +344,13 @@ function menu() {
     <button data-do="keys">${tr('Map keys','Teclas del mapa')} · M</button>
     <button data-do="inspect">${tr('Unit formations · 3D view','Formaciones · Vista 3D')}</button><button data-do="grid">${prefs.grid?tr('Hide hex grid','Ocultar cuadrícula'):tr('Show hex grid','Mostrar cuadrícula')}</button>`:''}
     ${guestNote()}
-    <button data-do="account">${api.managed?'Profile':api.guest&&api.registrationOpen?tr('Keep my worlds · Register','Conservar mis mundos · Registrarme'):api.user?tr('Account · ','Cuenta · ')+api.user:tr('Sign in','Iniciar sesión')}</button>
+    <button data-do="account">${api.managed?tr('Profile','Perfil'):api.guest&&api.registrationOpen?tr('Keep my worlds · Register','Conservar mis mundos · Registrarme'):api.user?tr('Account · ','Cuenta · ')+api.user:tr('Sign in','Iniciar sesión')}</button>
     ${room?.view?.frontier?'<button data-do="reset-tips">'+tr('Show frontier tips','Mostrar consejos de frontera')+'</button>':''}
     <button data-do="help">${tr('How to play','Cómo jugar')}</button>
     <button data-do="mix">${tr('Music and sound settings','Ajustes de música y sonido')}</button>
     ${room?'<button data-do="leave">'+tr('Leave this world permanently','Abandonar este mundo definitivamente')+'</button>':''}
-    <div class="between"><a href="./source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
-    <small>OpenDynasty ${version} · AGPL-3.0-only code · CC BY-SA 4.0 original art and music</small>`)
+    <div class="between"><a href="./source.zip">${tr('Source code','Código fuente')}</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">'+tr('Art studies','Estudios de arte')+'</a>'}</div>
+    <small>OpenDynasty ${version} · ${tr('AGPL-3.0-only code · CC BY-SA 4.0 original art and music','Código AGPL-3.0-only · Arte y música originales CC BY-SA 4.0')}</small>`)
 }
 function renderLobby() {
   profile()
@@ -688,10 +706,13 @@ async function control(key:string) {
     case 'timer': {
       if(!room?.clock) return
       const clock=room.clock
-      return modal('Turn clock',`<p>${pace(clock)} · ${remaining(clock,api.now())}</p>
-        <p>During grace you can still give orders. After grace, the next visit or update ends unfinished turns. Existing routes continue and everyone keeps their seat.</p>
-        <p>Pausing freezes the countdown. Everyone can still issue orders and finish the turn.</p>
-        ${api.user===room.host?`<button data-do="clock-toggle">${clock.remainingMs===undefined?'Pause':'Resume'} clock</button>`:'<small>Only the host can pause or resume.</small>'}`)
+      return modal(tr('Turn clock','Reloj de turnos'),`<p>${pace(clock)} · ${remaining(clock,api.now())}</p>
+        <p>${tr('During grace you can still give orders. After grace, the next visit or update ends unfinished turns. Existing routes continue and everyone keeps their seat.',
+          'Durante el periodo de cortesía aún puedes dar órdenes. Al terminar, la siguiente visita o actualización cierra los turnos pendientes. Se mantienen las rutas y las plazas.')}</p>
+        <p>${tr('Pausing freezes the countdown. Everyone can still issue orders and finish the turn.',
+          'La pausa detiene el reloj. Todos pueden seguir dando órdenes y terminar el turno.')}</p>
+        ${api.user===room.host?`<button data-do="clock-toggle">${clock.remainingMs===undefined?tr('Pause clock','Pausar reloj'):tr('Resume clock','Reanudar reloj')}</button>`:
+          '<small>'+tr('Only the host can pause or resume.','Solo el anfitrión puede pausar o reanudar el reloj.')+'</small>'}`)
     }
     case 'clock-toggle':
       if(room?.clock) receive(await api.clock(room,room.clock.remainingMs===undefined))
@@ -714,8 +735,8 @@ async function control(key:string) {
     case 'inspect':dialog.close();return inspect(v!,s.unit,()=>{map?.refresh();renderGame(false)},key==='inspect')
     case 'copy':{
       const link=shareLink()
-      try {await navigator.clipboard.writeText(link);message('Invitation link copied. Wait for your friends to appear here.')}
-      catch {modal('Share this room','<label>Invite link<input readonly id="invite-link"></label>');const box=el('invite-link') as HTMLInputElement;box.value=link;box.select()}
+      try {await navigator.clipboard.writeText(link);message(tr('Invitation link copied. Wait for your friends to appear here.','Enlace de invitación copiado. Espera a que aparezcan tus amigos.'))}
+      catch {modal(tr('Share this room','Compartir sala'),'<label>'+tr('Invite link','Enlace de invitación')+'<input readonly id="invite-link"></label>');const box=el('invite-link') as HTMLInputElement;box.value=link;box.select()}
       return
     }
     case 'mix':return soundPanel()
@@ -735,7 +756,8 @@ async function control(key:string) {
     case 'logout':await api.identify('logout');return home()
     case 'back':return home()
     case 'leave':
-      if(!room || !confirm('Leave this world permanently? A bot will take your seat. If you are the last human, the server will delete the world.')) return
+      if(!room || !confirm(tr('Leave this world permanently? A bot will take your seat. If you are the last human, the server will delete the world.',
+        '¿Abandonar este mundo definitivamente? La IA ocupará tu plaza. Si no queda ningún jugador humano, el servidor eliminará el mundo.'))) return
       await api.leave(room)
       return home()
     case 'sound':sound(!enabled);return
@@ -793,12 +815,12 @@ document.addEventListener('submit',e=>{
   if(form.id==='checkpoint') {
     return void run(async()=>{
       await api.save(room!,String(new FormData(form).get('name')))
-      dialog.close();message('Saved this turn. Find it under My games → Load a save.')
+      dialog.close();message(tr('Saved this turn. Find it under My games → Load a save.','Turno guardado. Vuelve a él desde Mis partidas → Cargar partida.'))
     })
   }
   if(form.id!=='auth') return
   const register=form.dataset.register==='true'
-  if(!register&&api.guest&&!confirm('Signing in abandons any guest worlds. Continue?')) return
+  if(!register&&api.guest&&!confirm(tr('Signing in abandons any guest worlds. Continue?','Si inicias sesión, perderás tus mundos de invitado. ¿Continuar?'))) return
   void run(async()=>{
     await api.identify(register?'register':'login',Object.fromEntries(new FormData(form)))
     dialog.close()
@@ -869,7 +891,7 @@ document.addEventListener('click',e=>{
       if(mode!=='join'&&location.hash.startsWith('#join=')) history.replaceState(null,'',location.pathname)
       return renderLobby()
     }
-    if(d.delete && confirm('Delete this named save? Other worlds will remain unchanged.')) {
+    if(d.delete && confirm(tr('Delete this named save? Other worlds will remain unchanged.','¿Eliminar esta partida guardada? Los demás mundos se conservarán.'))) {
       await api.remove(+d.delete)
       return saves()
     }
@@ -977,7 +999,7 @@ void run(async()=>{
     invite=parseInvite(location.hash)
     if(rooms.some(entry=>entry.code===invite)) {
       enter(await api.read(invite))
-      message('You already have a seat. A second player needs a separate browser or device.')
+      message(tr('You already have a seat. A second player needs a separate browser or device.','Ya tienes una plaza. El otro jugador necesita otro navegador o dispositivo.'))
       return
     }
     mode='join'
@@ -987,6 +1009,8 @@ void run(async()=>{
   if(rooms.length) mode='resume'
   renderLobby()
   if(api.guestEnded || (!api.user && /^[0-9A-F]{8}$/.test(code))) {
-    modal('World access','<p>Sign in to recover worlds saved to your account. An expired or cleared guest session cannot be recovered with a room code.</p><button data-do="login">Sign in</button><button data-do="close">Start fresh</button>')
+    modal(tr('World access','Acceso a los mundos'),`<p>${tr('Sign in to recover worlds saved to your account. An expired or cleared guest session cannot be recovered with a room code.',
+      'Inicia sesión para recuperar los mundos de tu cuenta. El código de sala no permite recuperar una sesión de invitado caducada o eliminada.')}</p>
+      <button data-do="login">${tr('Sign in','Iniciar sesión')}</button><button data-do="close">${tr('Start fresh','Empezar de nuevo')}</button>`)
   }
 })
