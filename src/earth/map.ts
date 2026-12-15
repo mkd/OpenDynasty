@@ -20,10 +20,12 @@ import { drawFormation } from './models.ts'
 import { drawWaymarks, drawQuay, fairSites } from './waymarks.ts'
 import { drawCrest } from './heraldry.ts'
 import { civs } from './content.ts'
-import type { View, Unit } from './types.ts'
+import { travelPath, travelPose, impacts, drawTrail, drawImpact, impactDuration } from './mapfx.ts'
+import { roster } from './roster.ts'
+import type { View, Unit, News } from './types.ts'
 
 type Point = { x:number, y:number }
-type Motion = { dx:number, dy:number, start:number }
+type Motion = { path:number[], start:number }
 const clamp = (v:number,lo:number,hi:number)=>Math.max(lo,Math.min(v,hi))
 const wrap = (x:number)=>(x%WIDTH+WIDTH)%WIDTH
 const short = (x:number)=>wrap(x+WIDTH/2)-WIDTH/2
@@ -66,6 +68,8 @@ export class EarthMap {
   private seen=new Set<number>()
   private visible=new Set<number>()
   private ownership=new Map<number,number>()
+  private clashes:ReturnType<typeof impacts>=[]
+  private get quiet() {return this.reduced.matches}
   private motions=new Map<number,Motion>()
   private fog=document.createElement('canvas')
   private survey:HTMLElement
@@ -110,15 +114,19 @@ export class EarthMap {
   update(view:View,selectedTile:number,selectedUnitId:number|null,legal:number[],choosing=false) {
     const old=this.view
     if (!old && selectedTile>=0) this.pos=center(selectedTile)
-    if (old && old.me===view.me && !this.reduced.matches && old.turn<=view.turn) {
+    if(this.quiet || old?.me!==view.me || old.turn>view.turn) {
+      this.motions.clear()
+      this.clashes=[]
+    } else {
       const tiles=new Map(old.units.map(u=>[u.id,u.tile]))
       for (const u of view.units) {
         const previous=tiles.get(u.id)
         if (previous===undefined || previous===u.tile) continue
-        const a=center(previous), b=center(u.tile)
-        const dx=short(a.x-b.x),dy=a.y-b.y
-        if(dx) this.facing.set(u.id,dx>0?-1:1)
-        if (Math.max(Math.abs(dx),Math.abs(dy))<=6) this.motions.set(u.id,{dx,dy,start:performance.now()})
+        const path=travelPath(previous,u.tile,u.owner===view.me?u.trail:undefined)
+        if(!path) {this.motions.delete(u.id);continue}
+        const {dx}=travelPose(path,1)
+        if(dx) this.facing.set(u.id,dx<0?-1:1)
+        this.motions.set(u.id,{path,start:performance.now()})
       }
     }
     if(this.choosing!==choosing || this.unit!==selectedUnitId || this.selected!==selectedTile) {
@@ -146,6 +154,17 @@ export class EarthMap {
       }
       this.invalidate()
     } else this.request()
+  }
+  effects(events:News[]) {
+    if(this.quiet) return
+    const hits=impacts(events,this.visible,performance.now()).filter(({tile})=>{
+      const {x,y}=this.screen(tile)
+      return x>=0 && y>=0 && x<this.width && y<this.height
+    })
+    if(hits.length) {
+      this.clashes=hits
+      this.request()
+    }
   }
   // Touch selection uses the same visibility and shoreline checks as the map.
   selectedWildlife(v:View,tile:number) {
@@ -324,9 +343,11 @@ export class EarthMap {
     this.frame=0
     const view=this.view
     if(!view || !this.tileSize || document.hidden) return
-    if(!this.reduced.matches) this.request()
+    if(this.quiet) { this.motions.clear(); this.clashes=[] }
+    else this.request()
+    this.clashes=this.clashes.filter(hit=>t-hit.start<impactDuration&&this.visible.has(hit.tile))
     if(!this.dirty && document.querySelector('dialog[open]') && !this.motions.size) return
-    if(!this.dirty && !this.reduced.matches && t-this.last<(this.motions.size?15:65)) return
+    if(!this.dirty && !this.quiet && t-this.last<(this.motions.size?15:65)) return
     this.last=t
     for (const [id,motion] of this.motions) if (t-motion.start>=duration) this.motions.delete(id)
     if(this.dirty) {
@@ -340,15 +361,15 @@ export class EarthMap {
     c.drawImage(this.background,0,0)
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
-    if(!this.reduced.matches)
+    if(!this.quiet)
       this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
     for(const {tile,species,area} of this.swimmers) {
       const {x,y}=this.screen(tile)
-      drawCetaceans(c,x,y,w,h,tile,this.reduced.matches?0:t,species,this.terrain,area)
+      drawCetaceans(c,x,y,w,h,tile,this.quiet?0:t,species,this.terrain,area)
     }
     for(const id of this.shoals) {
       const {x,y}=this.screen(id)
-      drawShoal(c,x,y,w,h,id,this.reduced.matches?0:t,this.terrain)
+      drawShoal(c,x,y,w,h,id,this.quiet?0:t,this.terrain)
     }
     // Natural ocean swells continue beneath the fog. Fade them together with
     // the seabed, then paint controls and visible units over the composite.
@@ -393,22 +414,21 @@ export class EarthMap {
     for (const [id,stack] of tiles) {
       const u=stack[0], p=this.screen(id)
       const m=this.motions.get(u.id)
-      if(m) {
-        const pct=clamp((t-m.start)/duration,0,1)
-        const remaining=1-pct*pct*(3-2*pct)
-        p.x+=m.dx*w*remaining
-        p.y+=m.dy*h*remaining
-      }
+      const pose=m&&travelPose(m.path,(t-m.start)/duration)
+      if(pose) { p.x+=pose.x*w; p.y+=pose.y*h }
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[u.owner],nation=civs[owner.civ]
       const inTown=cities.has(id)
       const size=w*(inTown?.61:prefs.display==='tactical'?.72:.98)
       if(inTown) p.x+=w*.275
-      const facing=this.facing.get(u.id)??1
+      const facing=pose?pose.dx<0?-1:1:this.facing.get(u.id)??1
+      const surface=terrain[pose?.tile??id]
+      if(pose && roster[u.kind].domain!=='air')
+        drawTrail(c,p.x,p.y,size,pose,surface==='coast'||surface==='ocean')
       if(prefs.display==='sculpted' ||
-        !illustration(c,p.x,p.y,size,u.kind,owner.era,terrain[id],prefs.formation,facing)) {
-        drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,terrain[id],
-          this.reduced.matches?0:t,!!m,facing,0,nation.style,prefs.formation,u)
+        !illustration(c,p.x,p.y,size,u.kind,owner.era,surface,prefs.formation,facing)) {
+        drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,surface,
+          this.quiet?0:t,!!m,facing,0,nation.style,prefs.formation,u)
       }
       drawCrest(c,p.x-size*.292,p.y+size*(inTown?.034:.146),clamp(w*.124,13,22),
         nation.color,u.owner,view.me,view.relations[u.owner],u.hp,this.contrast.matches||prefs.display==='tactical')
@@ -424,6 +444,10 @@ export class EarthMap {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       this.labels.push(cityLabel(c,p.x,p.y,w,city,civs[view.players[city.owner].civ].color,view))
+    }
+    for(const hit of this.clashes){
+      const {x,y}=this.screen(hit.tile)
+      drawImpact(c,x,y,w,hit.label,t-hit.start)
     }
     this.travel.draw(c,view,selected,this.choosing?this.hovered:selected?.target??null,
       this.touchTarget>=0,tile=>this.screen(tile),w,this.width,this.height)
