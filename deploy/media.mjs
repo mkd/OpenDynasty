@@ -16,10 +16,11 @@ const base = new Set(['living-antiquity.png','fauna.webp','trees.webp','nature.w
 
 // Runtime fallback on a slow client is intentional. Accidentally shipping an
 // incomplete library is not. Both hosts check this list before bundling.
+const panoramas=['mars',...['age','coast','ridge'].flatMap(site=>Array.from({length:8},(_,i)=>site+'-'+i))]
 const requiredArt=['cities','company','expedition','fauna','fleet','frontier',
   'machines','nature','resources','stable','trees','units']
 export function verifyMedia(assets,audio=true) {
-  const paths=[...requiredArt.map(id=>'art/'+id+'.webp'),'concepts/living-antiquity.png',
+  const paths=[...panoramas.map(id=>'panoramas/'+id+'.webp'),...requiredArt.map(id=>'art/'+id+'.webp'),'concepts/living-antiquity.png',
     ...(audio?Object.keys(samples).map(file=>'audio/'+file):[])]
   const missing=paths.filter(path=>!assets[path]?.bytes)
   if(missing.length)throw new Error('Missing or empty release media: '+missing.join(', '))
@@ -28,7 +29,7 @@ export function verifyMedia(assets,audio=true) {
 export function mediaManifest({root = '.', worker = false, audio = true} = {}) {
   const {version} = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   const assets = {}
-  for (const dir of ['art','concepts','audio']) {
+  for (const dir of ['art','concepts','audio','panoramas']) {
     const folder = join(root, 'public', dir)
     if (dir === 'audio' && (!audio || !existsSync(folder))) continue
     for (const file of readdirSync(folder, {withFileTypes:true}).sort((a,b)=>a.name.localeCompare(b.name,'en'))) {

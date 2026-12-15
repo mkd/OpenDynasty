@@ -184,7 +184,7 @@ async function verifyFiles(port,mapVersion) {
   assert.ok(zip.bytes.equals(readFileSync(join(dist,'source.zip'))))
   const manifest=JSON.parse((await get(port,'/media.json')).bytes)
   assert.equal(manifest.version,JSON.parse(readFileSync(join(release,'package.json'))).version)
-  const expected=['art','audio','concepts'].flatMap(dir=>readdirSync(join(dist,dir)).map(file=>dir+'/'+file))
+  const expected=['art','audio','concepts','panoramas'].flatMap(dir=>readdirSync(join(dist,dir)).map(file=>dir+'/'+file))
   assert.deepEqual(Object.keys(manifest.assets).sort(),expected.sort())
   for(const [name,info] of Object.entries(manifest.assets)) {
     const {bytes,headers}=await get(port,'/'+name+'?v='+info.sha256)

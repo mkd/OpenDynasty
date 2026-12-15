@@ -56,3 +56,21 @@ test('omitting a late-game atlas stops both release builds before distribution',
   assert.throws(()=>verifyMedia(assets,false),/art\/expedition\.webp/)
   assert.throws(()=>verifyMedia(assets),/audio\/keys\.mp3/)
 })
+
+test('all 24 city views and the landing are optional downloads on both hosts but required in a build',()=>{
+  for(const worker of [true,false]){
+    const {assets}=mediaManifest({worker})
+    const frames=Object.keys(assets).filter(id=>id.startsWith('panoramas/'))
+    assert.equal(frames.length,25)
+    assert.equal(new Set(frames.map(key=>assets[key].sha256)).size,25)
+    for(const key of frames) {
+      assert.equal(assets[key].priority,'optional')
+      const data=readFileSync(assets[key].source)
+      assert.equal(data.toString('ascii',8,16),'WEBPVP8 ')
+      const width=data.readUInt16LE(26)&16383,height=data.readUInt16LE(28)&16383
+      assert.ok(width>=1600&&height>=720,key+' '+width+'x'+height)
+    }
+    delete assets['panoramas/ridge-6.webp']
+    assert.throws(()=>verifyMedia(assets),/ridge-6/)
+  }
+})
