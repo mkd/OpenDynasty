@@ -17,6 +17,7 @@ import { Landscape, mapColor, index, ellipse, minimumZoom, squash } from './pain
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { drawFormation } from './models.ts'
+import { drawWaymarks, drawQuay, fairSites } from './waymarks.ts'
 import { drawCrest } from './heraldry.ts'
 import { civs } from './content.ts'
 import type { View, Unit } from './types.ts'
@@ -353,6 +354,7 @@ export class EarthMap {
     // the seabed, then paint controls and visible units over the composite.
     c.imageSmoothingEnabled=true
     c.drawImage(this.fog,(Math.floor(left)-1-left)*w,(Math.floor(top)-1-top)*h,this.fog.width*w/fogScale,this.fog.height*h/fogScale)
+    drawWaymarks(c,view,tile=>this.screen(tile),w,h)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
       hex(c,x,y,w,h)
@@ -496,6 +498,7 @@ export class EarthMap {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[city.owner]
+      drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain)
       cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain)
     }
   }
@@ -514,6 +517,12 @@ export class EarthMap {
     for(const city of view.cities) {
       const {x,y}=center(city.tile)
       ellipse(c,x*sx,y*sy,2.1*this.dpr,2.1*this.dpr,civs[view.players[city.owner].civ].color)
+    }
+    for(const {tile,color} of fairSites(view)){
+      const {x,y}=center(tile)
+      c.strokeStyle='#071d2c'; c.lineWidth=1.2*this.dpr
+      c.fillStyle=color
+      c.beginPath(); c.arc(x*sx,y*sy,2.35*this.dpr,0,Math.PI*2); c.fill(); c.stroke()
     }
     const vw=this.width*sx/this.tileSize, vh=this.height*sy/(this.tileSize*squash)
     for (const offset of [-w,0,w]) {

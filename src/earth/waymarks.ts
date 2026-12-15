@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Original survey, caravan and pier artwork. CC BY-SA 4.0.
+// These annotations use only a seat's projected public sites and contracts.
+import type { View } from './types.ts'
+import type { Brush, Landscape } from './paint.ts'
+
+type Spot={x:number,y:number}
+type Screen=(tile:number)=>Spot
+type Chart=View & {
+  frontier?:{harbor:number,inland:number,crossing:number}
+  trade?:{route?:{path:number[],status:string},offer?:{path:number[]}}
+}
+
+export function fairSites(view:Chart) {
+  const f=view.frontier
+  return f?[
+    {tile:f.crossing,name:'River Fair',color:'#ffda86'},
+    {tile:f.harbor,name:'Harbor',color:'#9de7ef'},
+    {tile:f.inland,name:'Inland',color:'#d2eeb8'}
+  ]:[]
+}
+
+export function tradeLine(view:Chart) {
+  if(!view.frontier) return
+  const route=view.trade?.route
+  if(route && ['open','blocked','detour'].includes(route.status)) return route
+  if(view.trade?.offer) return {status:'offer',path:view.trade.offer.path}
+}
+
+export function drawWaymarks(c:Brush,view:Chart,screen:Screen,w:number,h:number) {
+  if(!view.frontier) return
+  c.save()
+  const route=tradeLine(view)
+  if(route) {
+    const blocked=route.status==='blocked', pending=route.status==='offer'
+    c.lineJoin=c.lineCap='round'
+    c.beginPath()
+    let last:Spot|undefined
+    for(const tile of route.path) {
+      const p=screen(tile)
+      // A jump between opposite sides of the projected globe is off camera.
+      if(!last||Math.abs(last.x-p.x)>w*1.1) c.moveTo(p.x,p.y)
+      else c.lineTo(p.x,p.y)
+      last=p
+    }
+    const size=Math.max(2,Math.min(4,w*.034))
+    c.lineWidth=size+3
+    c.strokeStyle=blocked?'#182d39a1':'#10292dd4'
+    c.stroke()
+    c.lineWidth=size
+    c.setLineDash(blocked?[size*2,size*3]:pending?[1,size*2.7]:[size*4,size*1.8])
+    c.strokeStyle=blocked?'#cdc3b7':pending?'#fff5ce':route.status==='detour'?'#9aeadd':'#ffd170'
+    c.stroke(); c.setLineDash([])
+  }
+  for(const {tile,name,color} of fairSites(view)) {
+    const {x,y}=screen(tile)
+    const crossing=name==='River Fair'
+    if(!crossing && view.cities.some(city=>city.tile===tile)) continue
+    const base=y-h*.46
+    c.fillStyle='#0a2730'
+    c.strokeStyle=color
+    c.lineWidth=1.4
+    if(w<79) {
+      c.beginPath(); c.arc(x,base,5,0,Math.PI*2); c.fill(); c.stroke()
+      c.fillStyle=color
+      c.fillRect(x-1.6,base-1.6,3.2,3.2)
+      continue
+    }
+    c.font='bold '+Math.min(14,Math.max(11,w*.076))+'px system-ui'
+    c.textAlign='center'; c.textBaseline='middle'
+    const half=c.measureText(name).width*.5+9
+    c.beginPath()
+    c.roundRect(x-half,base-20,half*2,20,5)
+    c.moveTo(x-3,base); c.lineTo(x,base+4); c.lineTo(x+3,base)
+    c.fill(); c.stroke()
+    c.fillStyle=color; c.fillText(name,x,base-10)
+    if(crossing && route?.status==='blocked') {
+      c.strokeStyle='#ffab84'; c.lineWidth=3
+      c.beginPath(); c.moveTo(x-7,y-7); c.lineTo(x+7,y+7); c.moveTo(x+7,y-7); c.lineTo(x-7,y+7); c.stroke()
+    }
+  }
+  c.restore()
+}
+
+// Find a navigable shoreline from the existing projected water mask. Draw
+// the timber decks behind the settlement, anchored to the same city center.
+export function drawQuay(c:Brush,view:Chart,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
+  if(tile!==view.frontier?.harbor) return
+  for(let i=0;i<12;i++){
+    const angle=Math.PI*i/6, dx=Math.cos(angle), dy=Math.sin(angle)
+    if(![.61,.71,.79].every(r=>shore.hasWater(tile,dx*r,dy*r))) continue
+    c.save(); c.translate(x,y); c.scale(w/100,h/100); c.rotate(angle)
+    for(const lane of [-7,7]) {
+      const end=lane<0?71:78
+      c.fillStyle='#10242e8c'; c.fillRect(17,lane-2,end-14,10)
+      c.fillStyle='#432719'; c.fillRect(15,lane-5,end-15,10)
+      for(let j=16;j<end;j+=3) {
+        c.fillStyle=j%2?'#be8857':'#d6a86f'; c.fillRect(j,lane-4,2.52,8)
+      }
+      for(const post of [end-13,end-1]) for(const side of [-4,4]){
+        c.fillStyle='#341b10'; c.fillRect(post-1,lane+side-1,2.4,2.6)
+        c.fillStyle='#ffdea2'; c.fillRect(post-1,lane+side-1,1.4,1.5)
+      }
+    }
+    c.restore()
+    break
+  }
+}
