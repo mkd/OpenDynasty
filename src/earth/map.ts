@@ -160,7 +160,7 @@ export class EarthMap {
     const hits=impacts(events,this.visible,performance.now()).filter(({tile})=>{
       const {x,y}=this.screen(tile)
       return x>=0 && y>=0 && x<this.width && y<this.height
-    })
+    }).slice(0,3)
     if(hits.length) {
       this.clashes=hits
       this.request()
@@ -375,7 +375,6 @@ export class EarthMap {
     // the seabed, then paint controls and visible units over the composite.
     c.imageSmoothingEnabled=true
     c.drawImage(this.fog,(Math.floor(left)-1-left)*w,(Math.floor(top)-1-top)*h,this.fog.width*w/fogScale,this.fog.height*h/fogScale)
-    drawWaymarks(c,view,tile=>this.screen(tile),w,h)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
       hex(c,x,y,w,h)
@@ -404,6 +403,7 @@ export class EarthMap {
       c.strokeStyle='#ffe2a1'; c.lineWidth=2.3; c.stroke()
       c.restore()
     }
+    drawWaymarks(c,view,tile=>this.screen(tile),w,h)
     const tiles=new Map<number,Unit[]>()
     for (const u of view.units) {
       const group=tiles.get(u.tile) ?? []

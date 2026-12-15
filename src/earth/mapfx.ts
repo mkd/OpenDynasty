@@ -59,7 +59,7 @@ export function impacts(events:News[],visible:ReadonlySet<number>,start:number) 
     if(tile===undefined||!visible.has(tile)||places.has(tile)||!kind||!Object.hasOwn(results,kind)) return []
     places.add(tile)
     return [{tile,start,label:results[kind as keyof typeof results]}]
-  }).slice(0,3)
+  })
 }
 
 export const impactDuration=1350

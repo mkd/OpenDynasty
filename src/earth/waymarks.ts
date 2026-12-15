@@ -6,12 +6,7 @@ import type { Brush, Landscape } from './paint.ts'
 
 type Spot={x:number,y:number}
 type Screen=(tile:number)=>Spot
-type Chart=View & {
-  frontier?:{harbor:number,inland:number,crossing:number}
-  trade?:{route?:{path:number[],status:string},offer?:{path:number[]}}
-}
-
-export function fairSites(view:Chart) {
+export function fairSites(view:View) {
   const f=view.frontier
   return f?[
     {tile:f.crossing,name:'River Fair',color:'#ffda86'},
@@ -20,14 +15,14 @@ export function fairSites(view:Chart) {
   ]:[]
 }
 
-export function tradeLine(view:Chart) {
+export function tradeLine(view:View) {
   if(!view.frontier) return
   const route=view.trade?.route
   if(route && ['open','blocked','detour'].includes(route.status)) return route
   if(view.trade?.offer) return {status:'offer',path:view.trade.offer.path}
 }
 
-export function drawWaymarks(c:Brush,view:Chart,screen:Screen,w:number,h:number) {
+export function drawWaymarks(c:Brush,view:View,screen:Screen,w:number,h:number) {
   if(!view.frontier) return
   c.save()
   const route=tradeLine(view)
@@ -84,7 +79,7 @@ export function drawWaymarks(c:Brush,view:Chart,screen:Screen,w:number,h:number)
 
 // Find a navigable shoreline from the existing projected water mask. Draw
 // the timber decks behind the settlement, anchored to the same city center.
-export function drawQuay(c:Brush,view:Chart,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
+export function drawQuay(c:Brush,view:View,tile:number,x:number,y:number,w:number,h:number,shore:Pick<Landscape,'hasWater'>) {
   if(tile!==view.frontier?.harbor) return
   for(let i=0;i<12;i++){
     const angle=Math.PI*i/6, dx=Math.cos(angle), dy=Math.sin(angle)
