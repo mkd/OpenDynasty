@@ -318,7 +318,7 @@ function soundPanel() {
     ${captionControls()}
     ${scorePreviews()}
     <small id="ready-samples" hidden></small>
-    <small>${tr('Towns and music change with the era. Sound settings are saved on this device.','Las ciudades y la música cambian con la época. Los ajustes de sonido se guardan en este dispositivo.')}</small>`)
+    <small>${tr('Music follows the era. Settings stay on this device.','La música cambia con la época. Ajustes guardados en este dispositivo.')}</small>`)
   showPlaying()
 }
 function manageCity(id:number) {
@@ -691,7 +691,7 @@ async function onTile(tile:number,cityLabel:boolean) {
   renderGame()
 }
 async function run(work:()=>void|Promise<void>) {
-  if(busy) return message(tr('Waiting for the server. Your next action has not been sent.','Esperando al servidor. Tu siguiente acción aún no se ha enviado.'))
+  if(busy) return message(tr('Waiting for server. Action not sent.','Esperando al servidor. Acción sin enviar.'))
   busy=true
   try {await work()}
   catch(error) {
@@ -702,7 +702,7 @@ async function run(work:()=>void|Promise<void>) {
       taken=[...new Set([...taken,id])].slice(-MAX_PLAYERS)
       renderLobby()
     }
-    message(error instanceof Failure ? term(error.message) : tr('Connection interrupted. Refresh to check the latest saved state.','Conexión interrumpida. Actualiza la página para ver el último estado guardado.'))
+    message(error instanceof Failure ? term(error.message) : tr('Connection lost. Reload to see your last save.','Sin conexión. Recarga para ver la última partida guardada.'))
   } finally {busy=false}
 }
 function readPlayerName(field:HTMLInputElement) {

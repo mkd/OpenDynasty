@@ -38,8 +38,7 @@ export function accessSettings() {
     ${check('reduceMotion',tr('Reduce motion','Reducir movimiento'),prefs.reduceMotion)}
     ${check('captions',tr('Event captions','Subtítulos de eventos'),readPref('captions')!=='false')}
     ${check('persistentCaptions',tr('Keep captions on screen','Mantener subtítulos en pantalla'),readPref('persistentCaptions')==='true')}
-    <small>${tr('Saved on this device. Press M for map keys, R for research and U for units.',
-      'Se guarda en este dispositivo. Pulsa M para el mapa, R para investigar y U para las unidades.')}</small></div>`
+    <small>${tr('Saved on this device. Map keys (M) · Research (R) · Units (U)','Guardado en este dispositivo. Mapa (M) · Investigación (R) · Unidades (U)')}</small></div>`
 }
 export function displayControls(refresh:()=>void) {
   applyDisplay()

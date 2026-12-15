@@ -80,8 +80,8 @@ export function orderList(v:View,selected:number|null) {
   }).join('')
   const count=list.length
   return `<div class="order-summary"><b>${count===1?tr('1 unit ready','1 unidad lista'):count+tr(' units ready',' unidades listas')}</b> <small>${term('Turn')} ${v.turn}</small></div>
-    ${count?rows:'<p>'+tr('All units have orders or have used their moves.','Todas las unidades tienen órdenes o han agotado sus movimientos.')+'</p>'}
-    <small>${tr('Choose a unit to locate it on the map. You can end the turn with orders still waiting.','Selecciona una unidad para ubicarla en el mapa. Puedes terminar el turno aunque queden órdenes pendientes.')}</small>`
+    ${count?rows+'<small>'+tr('Select a unit to find it. You can end the turn now.','Elige una unidad para localizarla. Ya puedes terminar el turno.')+'</small>':
+      '<p>'+tr('All units have orders or no moves left.','Todas las unidades tienen órdenes o han agotado sus movimientos.')+'</p>'}`
 }
 
 export function stackList(v:View,tile:number,selected:number|null) {

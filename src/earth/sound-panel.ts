@@ -43,9 +43,8 @@ export function updateListener(root:HTMLElement,score:Soundscape) {
   pin.setAttribute('aria-pressed',String(pinned!==undefined))
   follow.setAttribute('aria-pressed',String(pinned===undefined))
   const status=pinned!==undefined ?
-    tr('Pinned at ','Fijado en ')+tilePosition(pinned)+tr('. Hidden terrain stays silent.','. El terreno oculto permanece en silencio.') :
-    tr('Listening near the map center. Zoom in for details or pin a visible hex.',
-      'Escuchando el centro del mapa. Acércate para oír más detalles o fija un hexágono visible.')
+    tr('Pinned at ','Fijado en ')+tilePosition(pinned)+tr(' · Hidden terrain muted.',' · Terreno oculto sin sonido.') :
+    tr('Sound follows the map center. Zoom in or pin a visible hex.','El sonido sigue el centro del mapa. Acércate o fija una casilla visible.')
   if(label.textContent!==status) label.textContent=status
 }
 
