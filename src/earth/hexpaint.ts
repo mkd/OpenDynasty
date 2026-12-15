@@ -32,10 +32,11 @@ export function border(c:Brush,x:number,y:number,w:number,h:number,tile:number,
 
 // Keep resource art free of text at every zoom, including Tactical and
 // the loading state. The side panel is the only resource readout.
-export function deposit(c:Brush,x:number,y:number,w:number,id:ResourceId,busy:boolean) {
+export function deposit(c:Brush,x:number,y:number,w:number,id:ResourceId,busy:boolean,road=false) {
   if(id==='fish') return
-  const size=busy?.31*w:id==='fruit'?.49*w:.425*w
-  const cx=x+(busy?-.307*w:0),cy=y+w*(busy?.105:.175)
+  // Leave a clear path between the town and the first rail station.
+  const size=road?.225*w:busy?.31*w:id==='fruit'?.49*w:.425*w
+  const cx=x+(busy?-.307*w:0),cy=y+w*(road?-.053:busy?.105:.175)
   c.save()
   contact(c,cx,cy-.076*size,size)
   c.imageSmoothingQuality='high'

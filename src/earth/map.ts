@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
+import { lightCycle, Weather } from './atmosphere.ts'
 import { connections, drawRoads, traffic, exchangeLinks, drawExchanges, terminus } from './corridors.ts'
 import { ageIndex, publicAge } from './ages.ts'
 import { drawStatus } from './status.ts'
@@ -47,6 +48,8 @@ export class EarthMap {
   private background=document.createElement('canvas')
   private globe=document.createElement('canvas')
   private terrain=new Landscape()
+  private weather=new Weather()
+  private dusk?:number
   private observer:ResizeObserver
   private stop=new AbortController()
   private frame=0
@@ -402,6 +405,10 @@ export class EarthMap {
     // the seabed, then paint controls and visible units over the composite.
     c.imageSmoothingEnabled=true
     c.drawImage(this.fog,(Math.floor(left)-1-left)*w,(Math.floor(top)-1-top)*h,this.fog.width*w/fogScale,this.fog.height*h/fogScale)
+    this.dusk=prefs.dayNight?(this.dusk??t):undefined
+    const light=this.dusk===undefined?{night:0,sunset:0}:lightCycle(this.quiet?30000:t-this.dusk+14000)
+    this.weather.paint(c,t,left,top,w,h,this.width,this.height,light,
+      this.quiet,!strategic&&prefs.graphics!=='low'&&prefs.display!=='tactical'&&!this.contrast.matches&&!prefs.contrast)
     if(this.area) paintWorkArea(c,this.area,tile=>this.screen(tile),w,h,this.width,this.height)
     if(this.hovered>=0) {
       const {x,y}=this.screen(this.hovered)
@@ -521,6 +528,7 @@ export class EarthMap {
     this.foreground.clear()
     const occupied=new Set([...view.units,...view.cities].map(item=>item.tile))
     const network=this.network!, age=ageIndex(view.self)
+    this.weather.locate(view,tile=>this.screen(tile),this.width,this.height,w,h,this.terrain)
     this.rides=drawRoads(c,network,tile=>this.screen(tile),this.terrain,w,h,this.width,this.height)
     const tactical=prefs.display==='tactical'
     for(let row=Math.max(0,fy);row<Math.min(HEIGHT,bottom+1);row++) {
@@ -544,7 +552,7 @@ export class EarthMap {
             if(!strategic && this.visible.has(key)) this.shoals.push(key)
             else drawShoal(c,x,y,w,h,key,0,this.terrain)
           } else this.foreground.add(key)
-          deposit(c,x,y,w,id,busy)
+          deposit(c,x,y,w,id,busy,view.improvements[key]==='road')
           continue
         }
         // Only draw encounters in sight. Cities, infrastructure, units and
