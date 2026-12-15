@@ -40,6 +40,7 @@ function midpoint(a:Point,b:Point) { return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5} }
 
 export class EarthMap {
   onCamera?:(x:number,y:number,size:number)=>void
+  onListeningTile?:(tile?:number)=>void
   private keyTile:number|null=null
   private canvas:HTMLCanvasElement
   private mini:HTMLCanvasElement
@@ -214,7 +215,9 @@ export class EarthMap {
     this.invalidate()
   }
   keyboardCursor(tile:number|null) {
+    const previous=this.keyTile
     this.keyTile=tile!==null&&Number.isInteger(tile)&&tile>=0&&tile<WIDTH*HEIGHT?tile:null
+    if(previous!==this.keyTile) this.onListeningTile?.(this.keyTile??undefined)
     this.request()
   }
   focus(tile:number) {
@@ -225,6 +228,7 @@ export class EarthMap {
   }
   zoom(factor:number) { this.changeZoom(factor,{x:this.width/2,y:this.height/2}) }
   private resetPointer() {
+    this.onListeningTile?.()
     this.hover(-1)
     this.touchTarget=-1
     this.card.hide()
@@ -310,7 +314,10 @@ export class EarthMap {
     mini.addEventListener('pointermove',e=>{if(mini.hasPointerCapture(e.pointerId)) jump(e)},{signal})
     canvas.addEventListener('wheel',e=>{
       e.preventDefault()
-      this.changeZoom(Math.exp(clamp(-e.deltaY*(e.deltaMode? .035:.002),-.45,.45)),local(e))
+      const here=local(e)
+      const tile=this.tileAt(here)
+      this.changeZoom(Math.exp(clamp(-e.deltaY*(e.deltaMode? .035:.002),-.45,.45)),here)
+      this.onListeningTile?.(tile)
     },{passive:false,signal})
     canvas.addEventListener('pointerdown',e=>{
       if (e.button!==0) return
@@ -322,8 +329,9 @@ export class EarthMap {
       const at=local(e)
       const prev=this.pointers.get(e.pointerId)
       if(!prev) {
-        if (e.pointerType==='mouse') {
+        if (e.pointerType==='mouse'||e.pointerType==='pen') {
           const tile=this.tileAt(at)
+          this.onListeningTile?.(tile)
           this.touchTarget=-1
           if(!this.choosing && this.view) this.card.point(this.view,tile,this.screen(tile),this.tileSize,this.unit)
           this.hover(tile)
@@ -343,7 +351,8 @@ export class EarthMap {
       this.pointers.set(e.pointerId,at)
       this.invalidate()
     },{signal})
-    canvas.addEventListener('pointerleave',()=>{
+    canvas.addEventListener('pointerleave',event=>{
+      if(event.pointerType!=='touch') this.onListeningTile?.()
       this.card.leave()
       if(this.touchTarget===-1) this.hover(-1)
       this.request()
@@ -355,6 +364,7 @@ export class EarthMap {
       if(!this.pointers.size) canvas.style.cursor=this.choosing?'crosshair':'pointer'
       if(!tap) return
       const tile=this.tileAt(local(e))
+      this.onListeningTile?.(tile)
       if(this.choosing && e.pointerType!=='mouse' && tile!==this.selected && tile!==this.touchTarget) {
         this.touchTarget=tile
         this.hover(tile)
@@ -366,6 +376,7 @@ export class EarthMap {
     for (const ev of ['pointerup','pointercancel','lostpointercapture'] as const) {
       canvas.addEventListener(ev,lift,{signal})
     }
+    window.addEventListener('blur',()=>this.onListeningTile?.(),{signal})
     document.addEventListener('visibilitychange',()=>this.request(),{signal})
     this.contrast.addEventListener('change',()=>this.invalidate(),{signal})
     this.reduced.addEventListener('change',()=>this.invalidate(),{signal})

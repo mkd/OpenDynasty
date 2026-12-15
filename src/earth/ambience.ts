@@ -2,6 +2,7 @@
 // Original environmental sound design, CC BY-SA 4.0.
 import { coordinates, distance, hexAt, hexCenter, neighbors, radius, riverTiles, terrain, WIDTH } from './geography.ts'
 import { fieldRate, fieldRecording, type Atmosphere, type Recording } from './fieldrecordings.ts'
+import { marineWater } from './habitats.ts'
 import { landmarks } from './foley.ts'
 import { motionLengths } from './movementfx.ts'
 import { variation } from './instruments.ts'
@@ -19,8 +20,8 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
   if(!ground || !view.explored.includes(tile)) return
   const nearby=isolated?[]:neighbors(tile).filter(n=>view.explored.includes(n))
   const sea=ground==='ocean'||ground==='coast'
-  const coast=sea ? 1 : nearby.some(n=>terrain[n]==='coast'||terrain[n]==='ocean') ? .51 : 0
-  const stream=sea ? 0 : riverTiles.has(tile) ? 1 : nearby.some(n=>riverTiles.has(n)) ? .42 : 0
+  const coast=marineWater(tile) ? 1 : 0
+  const stream=sea ? (coast?0:.45) : riverTiles.has(tile) ? 1 : nearby.some(n=>riverTiles.has(n)) ? .42 : 0
   const wooded=ground==='forest'||ground==='jungle'
   const bare=ground==='mountains'||ground==='desert'||ground==='ice'||ground==='tundra'
   let city=0,market=0,works=0,temple=0,lab=0,press=0,relay=0,port=0
@@ -36,13 +37,13 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
     if(town.buildings.includes('library') && view.self.techs?.includes('printing')) press=max(press,weight)
     if(town.owner===view.me && ['orbit','reactor','habitat','colony'].includes(town.building))
       relay=max(relay,weight)
-    if(neighbors(town.tile).some(n=>view.visible.includes(n) && ['coast','ocean'].includes(terrain[n])))
+    if(neighbors(town.tile).some(n=>view.visible.includes(n) && marineWater(n)))
       port=max(port,weight)
   }
   const era=view.self.era
   const industry=era>=3
   const modern=era>=4
-  const birds=sea||ground==='ice' ? 0 : bare ? .029 : wooded ? .124 : .093
+  const birds=sea||bare ? 0 : wooded ? .096 : .066
   const warm=Math.abs(coordinates(tile).lat)<53
   const trees=wooded ? 1 : nearby.some(n=>terrain[n]==='forest'||terrain[n]==='jungle') ? .51 : 0
   const improvement=view.visible.includes(tile) && view.improvements?.[tile]
@@ -56,7 +57,7 @@ export function locationMix(view:View,tile:number,isolated=false):Mix|undefined 
     rockfall:ground==='mountains'?.063:0,
     cowbells:ground==='hills'?.046*wild:0,
     grasshopper:(ground==='grass'||ground==='plains') ? .029*wild : 0,
-    whale:ground==='ocean'?.053:0,
+    whale:coast && ground==='ocean'?.053:0,
     pebbles:ground==='coast'?.089:0,
     drops:.056*stream,
     hens:improvement==='farm'?.059:0,
@@ -107,6 +108,7 @@ export class MapListener {
   private visible=new Set<number>()
   private towns=new Set<number>()
   private selected?:number
+  private pointer?:number
   private camera?:Point
   private anchor?:number
   private changed=false
@@ -119,7 +121,7 @@ export class MapListener {
   get canPin() { return this.selected!==undefined && this.visible.has(this.selected) }
 
   setLocation(view?:View,tile?:number) {
-    if(!view) this.camera=this.anchor=undefined
+    if(!view) this.camera=this.anchor=this.pointer=undefined
     if(view!==this.view) {
       this.view=view
       this.visible=new Set(view?.visible)
@@ -132,6 +134,13 @@ export class MapListener {
   pin(on:boolean) {
     if(on && !this.canPin) return
     this.anchor=on?this.selected:undefined
+    this.changed=true
+  }
+  // A pointer over fog still takes precedence over a visible coastline.
+  // Read only the latest hex at the next audio tick, even during a fast sweep.
+  setPointer(tile?:number) {
+    if(this.pointer===tile) return
+    this.pointer=tile
     this.changed=true
   }
   setCamera(x:number,y:number,size:number) {
@@ -167,16 +176,19 @@ export class MapListener {
   private blend():Mix|undefined {
     const view=this.view
     if(!view) return
-    if(this.anchor!==undefined && !this.visible.has(this.anchor)) return
-    const focus=this.anchor??(!this.camera?this.selected:undefined)
+    const focus=this.anchor??this.pointer??(!this.camera?this.selected:undefined)
     const point=focus===undefined?this.camera:hexCenter(focus)
     if(!point) return
     const zoom=min(1,max(0,((this.camera?.size??180)-30)/150))
     const reach=2.3-.85*zoom
     const center=hexAt(point.x,point.y)
+    if(!this.visible.has(center)) return
+    const marine=marineWater(center)
     const choices=new Map<string,{tile:number,weight:number}>()
-    for(const tile of this.anchor===undefined?radius(center,2):[this.anchor]) {
-      if(!this.visible.has(tile)) continue
+    // Camera motion blends nearby habitats. A pointed or pinned hex is
+    // exact. Keep ocean recordings on the seaward side of a shoreline.
+    for(const tile of focus===undefined?radius(center,2):[center]) {
+      if(!this.visible.has(tile)||marineWater(tile)!==marine) continue
       const p=hexCenter(tile)
       const dx=Math.abs(p.x-point.x)%WIDTH
       const d=Math.hypot(min(dx,WIDTH-dx),.87*(p.y-point.y))
@@ -188,16 +200,16 @@ export class MapListener {
     const pair=[...choices.values()].sort((a,b)=>b.weight-a.weight).slice(0,2)
     if(!pair.length) return
     const sum=pair.reduce((acc,c)=>acc+c.weight,0)
-    const strength=min(1,sum/.34)
+    const strength=min(1,sum/.34)*(.34+.66*zoom)
     let out:Mix|undefined
     for(const {tile,weight} of pair) {
       const source=locationMix(view,tile,true)
       if(!source) continue
       const gain=strength*weight/sum
       const dx=hexCenter(tile).x-point.x
-      const pan=this.anchor===undefined?.76*(dx-WIDTH*Math.round(dx/WIDTH))/reach:0
+      const pan=focus===undefined?.76*(dx-WIDTH*Math.round(dx/WIDTH))/reach:0
       for(const key of Object.keys(source) as Atmosphere[]) {
-        const detail=nearDetails.has(key)?.21+.79*zoom:1
+        const detail=nearDetails.has(key)?.25+.75*zoom:1
         source[key]*=gain*detail
         if(source[key]) this.pans[key]=(this.pans[key]??0)+source[key]*pan
         if(out) out[key]+=source[key]

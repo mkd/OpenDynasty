@@ -571,6 +571,7 @@ function receive(next:Room,cmd?:Command) {
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
       (tile,label)=>void run(()=>onTile(tile,label)),el('survey'),action=>void run(()=>quickOrder(action)))
     map.onCamera=(x,y,size)=>score.listener.setCamera(x,y,size)
+    map.onListeningTile=tile=>score.listener.setPointer(tile)
   }
   const u=unitsOf(v).find(x=>x.id===s.unit)
   if(changed) {
