@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report } from './messages.ts'
 // Strategic decisions read the same view as a human. Automation uses local sight.
 import { chooseJob } from './jobs.ts'
 import { dispatch, trainSpecialist } from './specialists.ts'
@@ -102,7 +103,7 @@ function workDistrict(g:Game,u:Unit) {
   delete u.job
   if(!job) {
     u.auto=false
-    if(!p.bot) news(g,me,'No reachable improvement. Move this worker closer to a city or choose another order.',u.tile,'blocked',u.id)
+    if(!p.bot) news(g,me,report('workerBlocked'),u.tile,'blocked',u.id)
     return
   }
   if(job.tile===u.tile) return improve(g,u,job.choice)

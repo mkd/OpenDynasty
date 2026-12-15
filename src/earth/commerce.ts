@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report } from './messages.ts'
 // Bilateral exchanges name the two participating ports, never their garrisons
 // or coordinates. Both owners must nominate a real city and can withdraw.
 import { civs } from './content.ts'
@@ -37,7 +38,7 @@ function notify(g:Game,r:Exchange,reason:string) {
     const town=seat===r.from?r.home:r.away
     const tile=g.cities.find(c=>c.id===town&&c.owner===seat)?.tile
     const partner=seat===r.from?r.to:r.from
-    news(g,seat,civs[g.players[partner].civ].name+' · '+cargo[r.cargo].name+' · '+reason,tile,'trade')
+    news(g,seat,report('exchange',{civ:civs[g.players[partner].civ].name,cargo:cargo[r.cargo].name,reason}),tile,'trade')
   }
 }
 function end(g:Game,r:Exchange,reason:string) {
@@ -88,7 +89,7 @@ export function commerceOrder(g:Game,me:number,c:CommerceCommand) {
     check(active(r)&&!r.boosted.includes(me)&&p.gold>=investment,'This depot needs 12 gold and an active route without a depot.')
     p.gold-=investment
     r.boosted.push(me)
-    return news(g,me,'Depot built. This exchange now pays 2 extra gold each harvest.',undefined,'trade')
+    return news(g,me,report('warehouse'),undefined,'trade')
   }
   check(c.choice==='close','Unknown exchange order.')
   end(g,r,active(r)?'Agreement ended. Both payments stop.':'Offer withdrawn or declined.')

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report } from './messages.ts'
 import { production } from './content.ts'
 import { withWorld } from './geography.ts'
 import { buildError, currentBuild, productionPrice } from './rules.ts'
@@ -47,7 +48,7 @@ export function setBuild(g:Game,city:City,key:string) {
     city.production-=city.purchased
     delete city.purchased
     g.players[city.owner].gold+=refund
-    news(g,city.owner,city.name+' refunded '+refund+' gold.',city.tile)
+    news(g,city.owner,report('refund',{city:city.name,amount:refund}),city.tile)
   }
   city.building=key
   if(!g.modern||!city.queue) return
@@ -62,7 +63,7 @@ export function nextOrder(g:Game,city:City) {
     const key=city.queue.shift()!
     const reason=buildError(city,key,g.players[city.owner],g.cities)
     if(!reason) {city.building=key;break}
-    news(g,city.owner,city.name+' skipped '+production[key].name+' · '+reason,city.tile,'blocked')
+    news(g,city.owner,report('queueSkip',{city:city.name,item:production[key].name,reason}),city.tile,'blocked')
   }
   if(!city.queue.length) delete city.queue
 }
@@ -81,7 +82,7 @@ export function planOrder(g:Game,me:number,c:PlanOrder) {
         if(items.length>1) city.queue=items.slice(1)
         else delete city.queue
       }
-      if(skips.length) news(g,me,city.name+' skipped '+skips.map(s=>production[s.item].name+' ('+s.reason+')').join(', ')+'.',city.tile)
+      if(skips.length) news(g,me,report('queueBatch',{city:city.name,items:skips.map(s=>production[s.item].name+' ('+s.reason+')').join(', ')}),city.tile)
     }
     return
   }

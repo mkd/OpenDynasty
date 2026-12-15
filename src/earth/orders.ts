@@ -58,11 +58,12 @@ function enter(g:Game,u:Unit,tile:number) {
     const opponent=g.players[enemy.owner]
     opponent.defenses=(opponent.defenses??0)+1
     const {dealt,taken}=battleDamage(attack,defense)
-    const loss=(x:Unit,n:number)=>roster[x.kind].name+' −'+Math.min(x.hp,n)+' HP'+(n>=x.hp?' (lost)':'')
-    const result=g.modern?' Attacker '+(meta.skill==='strike'?meta.name+' retired':loss(u,taken))+
-      ' · Defender '+loss(enemy,dealt)+'.':''
-    news(g,me,'Clash with '+civs[g.players[enemy.owner].civ].name+'.'+result,tile,'battle',u.id)
-    news(g,enemy.owner,'Attacked by '+civs[p.civ].name+'.'+result,tile,'defend',enemy.id)
+    const loss=(x:Unit,n:number)=>' −'+Math.min(x.hp,n)+' HP'+(n>=x.hp?' (lost)':'')
+    const result=(civ:string,side:'battle'|'defend')=>g.modern?
+      report(side==='battle'?'battleDetail':'defendDetail',{civ,unit:meta.name,item:roster[enemy.kind].name,
+        outcome:meta.skill==='strike'?' retired':loss(u,taken),damage:loss(enemy,dealt)}):report(side,{civ})
+    news(g,me,result(civs[g.players[enemy.owner].civ].name,'battle'),tile,'battle',u.id)
+    news(g,enemy.owner,result(civs[p.civ].name,'defend'),tile,'defend',enemy.id)
     casualties(g,enemy,dealt)
     if(meta.skill==='strike') {remove(g,u);return}
     casualties(g,u,taken)
@@ -79,7 +80,7 @@ function enter(g:Game,u:Unit,tile:number) {
     delete city.mandate
     delete city.queue
     if(city.pin!==undefined) {
-      news(g,old,'The resource pin in '+city.name+' was released after capture.',tile)
+      news(g,old,report('released',{city:city.name}),tile)
       delete city.pin
     }
     delete city.purchased
@@ -295,7 +296,7 @@ export function order(g:Game,me:number,c:Command) {
       g.units[g.units.indexOf(old)]={id,owner,tile,hp,kind:c.choice,moves:0,asleep:false,target:null,auto:false,
         ...(origin===undefined?{}:{origin})}
       p.gold-=price
-      news(g,me,roster[old.kind].name+' upgraded to '+roster[c.choice].name+' for '+price+' gold.',tile,'build',id)
+      news(g,me,report('upgraded',{unit:roster[old.kind].name,item:roster[c.choice].name,price}),tile,'build',id)
       observe(g,me)
       return
     }

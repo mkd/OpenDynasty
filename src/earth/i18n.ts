@@ -27,7 +27,7 @@ export function count(n:number,enOne:string,enMany:string,esOne:string,esMany:st
 export function term(text:string) {
   return active==='es'&&Object.hasOwn(es,text)?es[text]:text
 }
-const terms=new Set(['unit','item','tech','effect','work','task','relation','policy','faith','region'])
+const terms=new Set(['unit','item','tech','effect','work','task','relation','policy','faith','region','path','era','reason','cargo'])
 export function newsText(event:Pick<News,'key'|'params'|'text'>) {
   const {key,params,text}=event
   if(active==='en'||!key||!Object.hasOwn(messages,key)||!params) return text
@@ -36,7 +36,9 @@ export function newsText(event:Pick<News,'key'|'params'|'text'>) {
   for(const [,name] of template.matchAll(/\{(\w+)\}/g)) {
     if(!Object.hasOwn(params,name)) return text
     const arg=params[name]
-    values[name]=typeof arg==='number'?numberText(arg):terms.has(name)?term(arg):arg
+    if(typeof arg==='number') values[name]=numberText(arg)
+    else if(name==='outcome'||name==='damage') values[name]=arg.replace(' retired',' retirado').replace(' HP',' PS').replace(' (lost)',' (baja)')
+    else values[name]=terms.has(name)?term(arg):arg
   }
   return interpolate(template,values)
 }

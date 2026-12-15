@@ -38,7 +38,7 @@ export function charterOrder(g:Game,me:number,c:CivicOrder) {
     const name=c.name===undefined?traditions[c.choice]:cityName(c.name,[])
     const renamed=!!p.heritage
     p.heritage={choice:c.choice,name}
-    return news(g,me,renamed?'Renamed tradition to '+name+'.':report('tradition',{name}))
+    return news(g,me,renamed?report('traditionRename',{name}):report('tradition',{name}))
   }
   const city=g.cities.find(x=>x.id===c.city&&x.owner===me)
   check(city&&p.religion,'Choose a city and establish a faith first.')
@@ -51,7 +51,7 @@ export function charterOrder(g:Game,me:number,c:CivicOrder) {
   check(c.type==='assembly'&&p.faith>=60&&(p.nextAssembly??0)<=g.turn,'A scholarly assembly requires 60 faith and a five-turn break.')
   const grant=assemblyScience(totals(g,me).yields[city.id])
   p.faith-=60;p.science+=grant;p.nextAssembly=g.turn+5
-  news(g,me,city.name+' held a scholarly assembly. +'+grant+' science.',city.tile,'build')
+  news(g,me,report('assembly',{city:city.name,grant}),city.tile,'build')
 }
 export function botCharter(g:Game,me:number) {
   const p=g.players[me],city=g.cities.find(c=>c.owner===me)
