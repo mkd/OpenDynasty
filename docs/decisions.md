@@ -130,3 +130,10 @@ Date a completed colony on its winning harvest. Wait for the session and saved w
 - Scale the rendered art and badges separately. Keep the whole hex selectable. See [map scale](../src/earth/map-scale.ts) and its [tests](../tests/map-scale.test.mts).
 - Listen at the pointer or camera unless the player pins a location. Use one background and space out incidental sounds. See [listening to the map](audio.md#listening-to-the-map).
 - Leave turn resolution, unit balance and saved worlds unchanged.
+
+## 2026-12-15 · OD-020 · Closer map views (1.1.3)
+
+- Increase the maximum hex width from 245 to 343 CSS pixels. Keep the opening view, strategic overview and cursor anchor.
+- Increase field figures progressively between 45 and 245 pixels. Give wider units the same extra space as people. Above 245, scale units in proportion to the hex.
+- Keep garrisons beside the city and reserve room for the outside vessel of a three-ship formation. Keep badges, selection and movement independent of the scale of the illustration.
+- See [map scale](../src/earth/map-scale.ts), [size tests](../tests/map-scale.test.mts) and [camera tests](../tests/camera.test.mts).

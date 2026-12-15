@@ -2,7 +2,9 @@
 
 An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
-## 1.1.2 · The Living World
+## 1.1.3 · The Living World
+
+[Closer map views](docs/release-1.1.3.md) make units easier to see as you zoom in. The map opens at the same scale, with 40% more zoom available.
 
 [Map scale and sound](docs/release-1.1.2.md) makes people smaller than settlements, condenses unit ratings and quiets the map. Hover over a hex to hear its surroundings. Move off the map to listen at the camera center.
 
@@ -70,7 +72,7 @@ Hover over a unit to check its current order and remaining moves. You can select
 
 Earth has **259,200 hexes** on a 720 × 360 grid. Movement, sight, road links, settlement spacing, borders and combat share the same six neighbors. Longitude wraps. Honshu has 97 connected land hexes. Existing Earth games migrate automatically. Reload open tabs after upgrading. Version 0.4 positions stay in place, though a few improvements at the corners of the old square radius may now lie beyond a city’s two-hex reach.
 
-Open **Map style** to compare three presentations on the same position. **Cinematic** uses detailed illustrations at normal scale and animated models during movement or at close zoom. Sentries scan the horizon and fortified troops brace behind their shields. **Sculpted** keeps units and cities in 3D. **Tactical** uses smaller figures and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
+Open **Map style** to compare three presentations on the same position. **Cinematic** keeps the detailed unit illustrations as you zoom and move. **Sculpted** keeps units and cities in 3D. Sentries scan the horizon and fortified troops brace behind their shields. **Tactical** uses smaller figures and a stronger grid. Hiding the grid leaves the six directions unchanged in Cinematic and Sculpted.
 
 Each citizen automatically works one of [nine resources](docs/resources.md) on the city hex or its neighbors. Check **First harvest** before settling and **Local resources** in any city you manage. Hover over a resource or select its hex to see its benefits in the side panel. Resource names stay off the map in every style. As Japan, try founding Kyoto and researching Sailing. Deer feed your first citizen and a second citizen can work the coastal fish.
 
