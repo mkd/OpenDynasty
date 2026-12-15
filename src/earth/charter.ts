@@ -58,7 +58,7 @@ export function botCharter(g:Game,me:number) {
   if(!city||!g.modern) return
   if(!p.heritage) {
     const choices:Tradition[]=['forge','terrace','tide']
-    const choice=choices.find(id=>benefits(city.tile,id).amount===2)??choices[me%3]
+    const choice=choices.find(id=>benefits(city.tile,id).amount===2)??choices[g.frontier?0:me%3]
     charterOrder(g,me,{type:'tradition',choice})
   }
   if(!p.religion) return

@@ -233,7 +233,10 @@ export function runBot(g:Game,me:number) {
   if(goal && p.goal!==goal) order(g,me,{type:'research',choice:goal})
   if(p.techs.includes('lore')&&p.faith>=25&&!p.religion) {
     const complement=civs[p.civ].gift==='production'?'The Open Sky':'Keepers of the Flame'
-    order(g,me,{type:'religion',choice:level==='hard'?complement:Object.keys(religions)[me%4]})
+    // On the two-sided frontier, founding beliefs should follow the local
+    // economy. A fixed seat bonus otherwise compounds the starting terrain.
+    const choice=level==='hard'||(g.modern&&g.frontier)?complement:Object.keys(religions)[me%4]
+    order(g,me,{type:'religion',choice})
   }
   const policy=p.techs.includes('parliament')?(p.techs.includes('mars')?'planned':'democracy'):
     p.techs.includes('republic')?'republic':p.techs.includes('law')?'monarchy':'clan'
