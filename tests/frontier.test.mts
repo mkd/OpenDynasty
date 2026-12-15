@@ -12,8 +12,12 @@ const frontier=(seed=17)=>createGame(['finland'],1,seed,'normal',true)
 const end={type:'end'} as const
 
 test('old saves keep their original rules and unsupported pins fail before taking orders',()=>{
-  for(const seed of [undefined,17]) {
-    const current=createGame(['finland'],1,seed), old=structuredClone(current)
+  for(const [seed,bots] of [[undefined,1],[17,1],[17,15]] as const) {
+    const current=createGame(['finland'],bots,seed)
+    current.players[0].techs.push('farming')
+    current.players[0].science=7
+    current.units[2].auto=true
+    const old=JSON.parse(JSON.stringify(current))
     delete old.rulesVersion
     delete old.mapVersion
     assert.ok(!current.frontier)
