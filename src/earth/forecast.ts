@@ -69,3 +69,9 @@ export function districtForecast(v:View,c:City,change:Pick<City,'mandate'|'pin'>
       build:key==='research'?null:forecast(draft,future)[key]}
   },v.players.length)
 }
+
+// The winning harvest ends the match before advancing to the next turn.
+// Ordinary orders become available on that next turn.
+export function completionTurn(now:number,harvests:number,order:string) {
+  return now+harvests-(order==='colony'?1:0)
+}

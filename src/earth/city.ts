@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { completionTurn } from './forecast.ts'
 import { displayDate, duration } from './calendar.ts'
 import './city.css'
 import { governorPanel, planner, queueHeading, selectedPlan, type Planner } from './cityplans.ts'
@@ -95,11 +96,11 @@ function population(v:View,c:City) {
     </div>
   </div>`
 }
-function timeline(v:View,amount:number,total:number,rate:number,n:number,label:string,science=false) {
+function timeline(v:View,c:City,amount:number,total:number,rate:number,n:number,label:string,science=false) {
   const units=science?'science':'production'
   return `<div class="cs-timeline">
     <div class="cs-line"><span class="cs-time">${n?turns(n):'Paused'}</span>
-      <small>${term(label)}${n?' · '+displayDate(v.turn+n):''}</small></div>
+      <small>${term(label)}${n?' · '+displayDate(completionTurn(v.turn,n,science?'research':currentBuild(c,v.self))):''}</small></div>
     <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?tr('Empire research','Investigación del imperio'):tr('Production progress','Progreso de producción')}"></progress>
     <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${term(units)}</span>
       <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+tr(' per turn',' por turno')}</span></div>
@@ -132,14 +133,14 @@ function construction(v:View,c:City,eta:Record<string,number>) {
   let progress:string, action:string
   if(item) {
     const outcome=usesCitizen(key)?'Uses 1 citizen':'Due'
-    progress=timeline(v,c.production,item.cost,y.production,eta[key],outcome)
+    progress=timeline(v,c,c.production,item.cost,y.production,eta[key],outcome)
     action=funding(v,c,key,eta[key])
   } else {
     // Research has no build cost. Show the empire discovery this city contributes to.
     const goal=researchTarget(v.self), rate=v.income.science
     const total=goal?cost(goal):0
     const n=rate?Math.max(1,Math.ceil((total-v.self.science)/rate)):0
-    progress=goal?timeline(v,v.self.science,total,rate,n,techs[goal].name,true):'<b>'+idleResearch(v.self.techs)+'</b>'
+    progress=goal?timeline(v,c,v.self.science,total,rate,n,techs[goal].name,true):'<b>'+idleResearch(v.self.techs)+'</b>'
     action=`<div class="cs-conversion"><b>${y.production} ${term('production')} → +${Math.ceil(y.production/2)}${tr(' base science',' de ciencia básica')}</b>
       <small>${tr('Each turn · ','Cada turno · ')}${c.production}${tr(' production in reserve',' de producción en reserva')}</small></div>`
   }

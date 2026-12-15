@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { completionTurn } from './forecast.ts'
 import { displayDate } from './calendar.ts'
 import { production } from './content.ts'
 import { districtForecast } from './forecast.ts'
@@ -16,7 +17,7 @@ const work=(items:string[])=>items.map(name).join(' → ')
 
 export function districtDates(v:View,c:City,change:Pick<City,'mandate'|'pin'>) {
   const {income,key,grow,build}=districtForecast(v,c,change)
-  const finish=build?name(key)+' · '+displayDate(v.turn+build):tr('Research','Investigación')
+  const finish=build?name(key)+' · '+displayDate(completionTurn(v.turn,build,key)):tr('Research','Investigación')
   const next=grow?tr('Growth','Crecimiento')+' · '+displayDate(v.turn+grow):tr('At capacity','Población máxima')
   return `+${income.food} ${tr('food','alimentos')} · +${income.production} ${tr('production','producción')}<br>${next} · ${finish}`
 }

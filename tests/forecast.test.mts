@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { production, projects, techs } from '../src/earth/content.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
-import { forecast, growthTime } from '../src/earth/forecast.ts'
+import { completionTurn, forecast, growthTime } from '../src/earth/forecast.ts'
 import { usesCitizen } from '../src/earth/roster.ts'
 import { rushCost } from '../src/earth/rules.ts'
 
@@ -27,6 +27,7 @@ test('one city forecast matches every unit, building and space project through g
       game=applyCommand(applyCommand(game,0,{type:'end'}),1,{type:'end'})
       assert.equal(game.cities[0].building,i===eta[choice]?'governor':choice,choice+' on turn '+i)
     }
+    assert.equal(game.turn,completionTurn(start.turn,eta[choice],choice),choice)
     assert.ok(eta[choice]>0)
   }
 })
