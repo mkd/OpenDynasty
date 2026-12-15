@@ -106,7 +106,7 @@ function startCampaign(humans:string[],count:number,difficulty:Difficulty,mapSee
     players:names.map((name,i)=>empire(name,i>=humans.length)),relations:names.map(()=>names.map(()=>'peace'))}
   if(modern) { game.modern=true; for(const p of game.players) p.modern=true }
   if(mapSeed!==undefined) game.mapSeed=mapSeed
-  const sites=frontier?frontierSites():undefined
+  const sites=frontier?frontierSites(modern):undefined
   if(sites) game.frontier={...sites.frontier}
   const starts=sites?[sites.frontier.harbor,sites.rival]:names.map((name,i)=>origin(name,i))
   names.forEach((name,i)=>{

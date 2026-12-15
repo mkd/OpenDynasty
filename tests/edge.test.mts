@@ -250,7 +250,7 @@ test('managed solo frontiers require a boolean choice, an immutable seed and exa
   assert.equal((await host('/start',{code,revision,frontier:'yes'})).status,400)
   const started=await host('/start',{code,revision,frontier:true})
   assert.equal(started.status,200)
-  assert.equal(started.data.view.frontier.crossing,125962)
+  assert.equal(started.data.view.frontier.crossing,192363)
   assert.equal((await host('')).data.rooms.find(r=>r.code===code).frontier,true)
   const seek=await host('/command',{code,revision:started.data.revision,command:{type:'seek',unit:3}})
   assert.equal(seek.data.view.units[2].seeking,true)

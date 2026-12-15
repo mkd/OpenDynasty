@@ -350,7 +350,7 @@ function renderLobby() {
     if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
     lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier,clockMinutes)
     if(mode==='resume'&&api.guest) el('settings').insertAdjacentHTML('afterbegin',guestNote(true))
-    spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined)
+    spin(id,mode==='join'?taken.length:0,frontier?frontierSites(true).frontier.harbor:undefined)
   }
 }
 function clearWorld() {
@@ -897,7 +897,7 @@ document.addEventListener('click',e=>{
     if(d.civ) {
       id=d.civ
       document.querySelectorAll<HTMLElement>('[data-civ]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.civ===id)))
-      describe(id,previewSeed(),mode==='join',frontier);spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined);score.play('select')
+      describe(id,previewSeed(),mode==='join',frontier);spin(id,mode==='join'?taken.length:0,frontier?frontierSites(true).frontier.harbor:undefined);score.play('select')
       return
     }
     if(d.action!==undefined) return send(actions[+d.action])

@@ -12,13 +12,13 @@ Dismiss any of the three opening tips with its × button. The preference is loca
 
 ## How the opening works
 
-The scenario uses the original [New World](newworld.md) atlas. The [site selector](../src/earth/frontier.ts) looks for a river with space for a detour, a legal harbor beside fish, a closer inland district beside stone and a reachable rival homeland on the far side. Only the three public landmarks appear in the scenario description sent to the player. Units, settlements and orders still use the ordinary visibility rules.
+The scenario uses the original [New World](newworld.md) atlas. The [site selector](../src/earth/frontier.ts) looks for a river with space for a detour, a legal harbor beside fish, a closer inland district beside stone and a reachable rival homeland on the far side. New campaigns compare qualifying coastal pairs for similar room to expand, early food and production, and walking distance to the fair. If no pair fits, the original placement is used. Only the three public landmarks appear in the scenario description sent to the player. Units, settlements and orders still use the ordinary visibility rules.
 
 Scouts use the same path planner as **Go to**. If the route is blocked, or if nobody is at the fair, they look for unvisited public sites and then explore fresh terrain. No unit receives extra moves, sight or contact information.
 
 ## Persistence and tests
 
-New saves pin `rulesVersion` to `classic-v1` or `frontier-v1` and `mapVersion` to `earth-hex-4` or `new-world-v1`. Existing unpinned worlds load as classic. Seed and seat count distinguish the original and expanded New World placement families. Unknown or mismatched recipes are rejected before taking orders. No new database column is required.
+New saves pin `rulesVersion` to `classic-v2` or `frontier-v2` and `mapVersion` to `earth-hex-4` or `new-world-v1`. Earlier saves keep their first-ruleset starts and decisions. Existing unpinned worlds load as classic. Seed and seat count distinguish the original and expanded New World placement families. Unknown or mismatched recipes are rejected before taking orders. No new database column is required.
 
 Both hosts accept `frontier: true` only on a host's start request for a seeded world containing one human and one bot. The host chooses the seed when creating the lobby. A start request cannot replace it.
 
