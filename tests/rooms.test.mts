@@ -551,3 +551,17 @@ test('room display names survive registration, preserve seats and refresh peers 
   assert.equal(cleared.players[0].displayName,undefined)
   assert.equal(cleared.players[1].displayName,'Taivas')
 })
+
+test('a solo checkpoint keeps its player name independently of later edits to the source room',async t=>{
+  const {request,room,identify}=await fixture(t)
+  const owner=await identify()
+  const fresh=await room('',owner,{civ:'spain',bots:1,displayName:'Cielo'})
+  const game=await room('/start',owner,{code:fresh.code,revision:fresh.revision})
+  const ref={code:game.code,revision:game.revision}
+  const {id}=await (await request('checkpoints',owner,{...ref,name:'Autumn'})).json()
+  await room('/name',owner,{...ref,displayName:'Invierno'})
+  const restored=await (await request('checkpoints/restore',owner,{id})).json()
+  assert.equal(restored.players[0].displayName,'Cielo')
+  assert.deepEqual(restored.view,game.view)
+  assert.equal((await room('/'+game.code,owner)).players[0].displayName,'Invierno')
+})

@@ -13,12 +13,14 @@ export function openCheckpoints(db) {
     saved INTEGER NOT NULL, game TEXT NOT NULL
   ) STRICT;
   CREATE INDEX IF NOT EXISTS saved_worlds ON checkpoints(user, id DESC);`)
+  if (!db.prepare('PRAGMA table_info(checkpoints)').all().some(column => column.name === 'display_name'))
+    db.exec('ALTER TABLE checkpoints ADD COLUMN display_name TEXT')
   const list = db.prepare(`SELECT id,name,civ,turn,saved,json_extract(game,'$.mapSeed') AS mapSeed,
     json_type(game,'$.frontier') AS frontier, COALESCE(json_extract(game,'$.difficulty'), 'normal') AS difficulty
     FROM checkpoints WHERE user=? ORDER BY id DESC`)
   const count = db.prepare('SELECT count(*) AS n FROM checkpoints WHERE user=?')
-  const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game) VALUES(?,?,?,?,?,?)')
-  const fetch = db.prepare('SELECT civ,game FROM checkpoints WHERE user=? AND id=?')
+  const insert = db.prepare('INSERT INTO checkpoints(user,name,civ,turn,saved,game,display_name) VALUES(?,?,?,?,?,?,?)')
+  const fetch = db.prepare('SELECT civ,game,display_name AS displayName FROM checkpoints WHERE user=? AND id=?')
   const remove = db.prepare('DELETE FROM checkpoints WHERE user=? AND id=?')
   return (method, path, user, body, {create, readGame, write, response}) => {
     if (method === 'GET' && path === '/api/checkpoints') {
@@ -42,7 +44,8 @@ export function openCheckpoints(db) {
       const game = readGame(code)
       if (game.players[0].bot || game.players.slice(1).some(p => !p.bot))
         throw new RequestError(409, 'Shared worlds save automatically.')
-      const result = insert.run(user, name, game.players[0].civ, game.turn, Date.now(), JSON.stringify(game))
+      const seat = db.prepare('SELECT display_name FROM seats WHERE code=? AND user=?').get(code,user)
+      const result = insert.run(user, name, game.players[0].civ, game.turn, Date.now(), JSON.stringify(game),seat.display_name)
       return {id: result.lastInsertRowid}
     }
     const {id} = body
@@ -58,7 +61,7 @@ export function openCheckpoints(db) {
       if (!supportedRecipe(saved)) throw new RequestError(409, recipeError)
       const game = migrateGame(saved)
       const copy = create(user, {
-        civ: row.civ, bots: game.players.length - 1, mapSeed: game.mapSeed, difficulty: game.difficulty
+        civ: row.civ, displayName: row.displayName ?? '', bots: game.players.length - 1, mapSeed: game.mapSeed, difficulty: game.difficulty
       })
       write(copy, game)
       return response(copy.code, user, game)
