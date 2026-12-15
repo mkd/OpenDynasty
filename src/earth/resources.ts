@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The client and the authoritative server derive deposits from the same
 // immutable Earth. A save needs no resource table and changing seats has no effect.
+import { term } from './i18n.ts'
 import { coordinates, neighbors, origin, terrain, world, radius, land, type Terrain } from './geography.ts'
 import type { City, Empire } from './types.ts'
 
@@ -24,7 +25,7 @@ export type ResourceId=keyof typeof resources
 export function resourceEffect(source:ResourceId|Bonus) {
   const values=typeof source==='string'?resources[source]:source
   return (['food','production','gold','defense'] as const)
-    .filter(key=>values[key]).map(key=>'+'+values[key]+' '+key).join(' · ')
+    .filter(key=>values[key]).map(key=>'+'+values[key]+' '+term(key)).join(' · ')
 }
 
 // The first number is the chance per hundred hexes. Repeated entries weight

@@ -24,7 +24,7 @@ export function count(n:number,enOne:string,enMany:string,esOne:string,esMany:st
 
 // Only pass authored game vocabulary here. City names and other free text
 // must remain literal even when a player names their capital "Library".
-export function term(text:string) {
+export function term(text:string):string {
   if(active==='en') return text
   if(Object.hasOwn(es,text)) return es[text]
   // Production and improvement rules share short technology requirements.
@@ -32,9 +32,18 @@ export function term(text:string) {
     const tech=text.slice('Requires '.length)
     if(Object.hasOwn(es,tech)) return 'Requiere '+es[tech]
   }
+  const missing=/^Finish (.+) first$/.exec(text)
+  if(missing) {
+    const names=missing[1].split(/, (?:and )?| and /)
+    if(names.every(n=>Object.hasOwn(es,n))) return 'Completa primero '+new Intl.ListFormat('es').format(names.map(n=>es[n]))
+  }
+  const shortfall=/^Need (\d+) more gold\.$/.exec(text)
+  if(shortfall) return 'Faltan '+shortfall[1]+' de oro.'
+  const payout=/^Earn (\d+) (gold|science)(?: and (\d+) faith)? and retire this unit\.$/.exec(text)
+  if(payout) return 'Gana '+payout[1]+' de '+term(payout[2])+(payout[3]?' y '+payout[3]+' de fe':'')+' y retira esta unidad.'
   return text
 }
-const terms=new Set(['unit','item','tech','effect','work','task','relation','policy','faith','region','path','era','reason','cargo'])
+const terms=new Set(['civ','unit','item','tech','effect','work','task','relation','policy','faith','region','path','era','reason','cargo'])
 export function newsText(event:Pick<News,'key'|'params'|'text'>) {
   const {key,params,text}=event
   if(active==='en'||!key||!Object.hasOwn(messages,key)||!params) return text
@@ -44,6 +53,11 @@ export function newsText(event:Pick<News,'key'|'params'|'text'>) {
     if(!Object.hasOwn(params,name)) return text
     const arg=params[name]
     if(typeof arg==='number') values[name]=numberText(arg)
+    else if(name==='items'&&key==='queueBatch') {
+      // Only production names and rule explanations appear in this field.
+      values[name]=arg.replace(/([^(),]+?) \(([^()]+)\)/g,(_,item:string,reason:string)=>
+        (item.startsWith(' ')?' ':'')+term(item.trim())+' ('+term(reason)+')')
+    }
     else if(name==='outcome'||name==='damage') values[name]=arg.replace(' retired',' retirado').replace(' HP',' PS').replace(' (lost)',' (baja)')
     else values[name]=terms.has(name)?term(arg):arg
   }
