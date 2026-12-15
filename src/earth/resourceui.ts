@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import './resource.css'
 import { districtDates } from './cityplans.ts'
-import { tr } from './i18n.ts'
+import { tr, term } from './i18n.ts'
 import { shoalAt } from './shoals.ts'
 import { fishes } from './wildlife.ts'
 import { techs } from './content.ts'
@@ -21,10 +21,10 @@ function location(center:number,tile:number) {
 
 function status(deposits:Deposits,index:number) {
   const {active,locked,id}=deposits[index]
-  if(active) return 'Worked'
-  if(locked) return 'Needs '+techs[resources[id].requires].name
+  if(active) return tr('Worked','En uso')
+  if(locked) return tr('Needs ','Requiere ')+term(techs[resources[id].requires].name)
   // The simulation ranks all unlocked resources ahead of locked ones.
-  return 'Needs population '+(index+1)
+  return tr('Needs population ','Requiere población ')+(index+1)
 }
 
 // Use only what the viewer can see. Never infer a rival’s technology or workers.
@@ -55,7 +55,7 @@ function art(id:ResourceId) {
 }
 function row(id:ResourceId,detail:string,active:boolean,name=resources[id].name) {
   return `<div class="resource-row" data-worked="${active}">
-    ${art(id)}<div><div class="resource-label"><b>${name}</b>
+    ${art(id)}<div><div class="resource-label"><b>${term(name)}</b>
     <span>${resourceEffect(id)}</span></div><small>${escapeHtml(detail)}</small></div></div>`
 }
 
@@ -84,7 +84,7 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
     const dates=districtDates(v,site,{pin:selected?undefined:tile})
     return `<div class="cs-pin">
       <small>${dates}</small>
-      <button aria-label="${action} ${resources[id].name} · ${location(site.tile,tile)}" data-city-ui="pin:${selected?'auto':tile}" aria-pressed="${selected}"${readonly?' disabled':''}>
+      <button aria-label="${action} ${term(resources[id].name)} · ${location(site.tile,tile)}" data-city-ui="pin:${selected?'auto':tile}" aria-pressed="${selected}"${readonly?' disabled':''}>
       ${action}</button></div>`
   }
   if(!deposits.length) return `<small class="resource-empty">No resources on this hex or its neighbors. ${garrison}</small>`+legend
@@ -95,15 +95,15 @@ export function district(v:View,site:City|number,expanded=false,controls=false) 
     <summary>
       ${art(first)}
       <span class="resource-overview">
-        <span class="resource-label"><b>${typeof site==='number'?'First harvest':'Local resources'}</b>
-        <span>${worked} of ${deposits.length} worked</span></span>
-        <small>${worked<=1?resources[first].name+' · ':''}${effect}</small>
+        <span class="resource-label"><b>${typeof site==='number'?tr('First harvest','Primera cosecha'):tr('Local resources','Recursos locales')}</b>
+        <span>${worked} ${tr('of','de')} ${deposits.length} ${tr('worked','en uso')}</span></span>
+        <small>${worked<=1?term(resources[first].name)+' · ':''}${effect}</small>
       </span>
     </summary>
     ${deposits.map(({tile,id,active,locked},i)=>row(id,location(city.tile,tile)+' · '+status(deposits,i),active)+pin(tile,locked,id)).join('')}
     <p>${v.modern?tr('Each citizen works one local deposit. A pin takes priority over the governor. Dates preview the change.',
       'Cada habitante explota un recurso local. La selección manual tiene prioridad. Las fechas muestran el resultado previsto.'):
-      'Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold.'} ${garrison||'Defense strengthens the garrison.'}</p>
+      'Each citizen automatically works one resource on the city hex or a neighboring hex. Food comes first, then production, defense and gold.'} ${garrison||tr('Defense strengthens the garrison.','La defensa refuerza la guarnición.')}</p>
     ${legend}
   </details>`
 }

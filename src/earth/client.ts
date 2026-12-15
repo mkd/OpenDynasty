@@ -574,13 +574,13 @@ async function send(cmd:Command) {
     const v=room.view, id=cmd.unit, unit=v.units.find(x=>x.owner===v.me&&x.id===id)
     if(!unit) return
     const {price,problem,cancelled}=upgradeQuote(unit,cmd.choice,v.self,v.cities)
-    if(problem) return message(problem)
-    if(!confirm('Upgrade '+roster[unit.kind].name+' to '+roster[cmd.choice].name+' for '+price+' gold? '+
-      'Uses all movement.'+(cancelled?' Cancels '+cancelled+'.':''))) return
+    if(problem) return message(term(problem))
+    if(!confirm(tr('Upgrade ','¿Mejorar ')+term(roster[unit.kind].name)+tr(' to ',' a ')+term(roster[cmd.choice].name)+tr(' for ',' por ')+price+tr(' gold? ',' de oro? ')+
+      term('Uses all movement.')+(cancelled?tr(' Cancels ',' Cancela ')+term(cancelled)+'.':''))) return
   }
   if(cmd.type==='move') {
     const forecast=battleForecast(room.view,cmd.unit,cmd.tile)
-    if(forecast&&!confirm(forecast.text+'\nContinue?')) return
+    if(forecast&&!confirm(forecast.text+tr('\nContinue?','\n¿Continuar?'))) return
   }
   if(cmd.type==='tradition') {
     const name=document.querySelector<HTMLInputElement>('#heritage-name')?.value.trim()

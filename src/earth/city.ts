@@ -2,7 +2,7 @@
 import './city.css'
 import { governorPanel, planner, queueHeading, selectedPlan, type Planner } from './cityplans.ts'
 import { mandates, queueLimit } from './plans.ts'
-import { tr } from './i18n.ts'
+import { tr, term, count } from './i18n.ts'
 import { cityIndex, cityTier, portrait } from './atlas.ts'
 import { civs, idleResearch, production, techs, year, YEARS_PER_TURN } from './content.ts'
 import { restoreInput } from './continuity.ts'
@@ -35,11 +35,11 @@ const symbols:Record<string,Parameters<typeof icon>[0]> = {
   shrine:'sun', library:'lore', walls:'tower', market:'coin', university:'city',
   factory:'wood', institute:'log', orbit:'port', reactor:'sun', habitat:'home', colony:'route'
 }
-const display = (key:string)=>key==='research'?'Research':production[key].name
+const display = (key:string)=>term(key==='research'?'Research':production[key].name)
 const unlocked = (v:View)=>v.winner===null && !v.self.ready && !v.self.eliminated
 const disabled = (blocked:boolean)=>blocked?' disabled':''
-const turns = (n:number)=>n===1?'1 turn':n+' turns'
-const duration = (n:number)=>turns(n)+' · '+(n*YEARS_PER_TURN).toLocaleString('en-US')+' years'
+const turns = (n:number)=>count(n,'turn','turns','turno','turnos')
+const duration = (n:number)=>turns(n)+' · '+count(n*YEARS_PER_TURN,'year','years','año','años')
 const owned = (v:View)=>v.cities.filter(c=>c.owner===v.me)
 
 function cityPortrait(v:View,c:City) {
@@ -48,30 +48,30 @@ function cityPortrait(v:View,c:City) {
   const coastal=neighbors(c.tile).some(tile=>terrain[tile]==='coast')
   return `<div class="cs-portrait cs-${founder.style}${coastal?' cs-coast':''}">
       <div class="cs-skyline" aria-hidden="true" style="background-position:${cityIndex(founder.style)*25}% ${cityTier(c)*50}%"></div>
-      <div class="cs-origin"><span>Founded ${year(c.founded)}</span><strong>${founder.name}</strong></div>
+      <div class="cs-origin"><span>${tr('Founded ','Fundación ')}${year(c.founded)}</span><strong>${founder.name}</strong></div>
     </div>
-    <div class="cs-yields" aria-label="City income per turn">
-      ${resources.map(([key,glyph,label])=>`<div title="${label} per turn">
-        <b>${icon(glyph)}+${y[key]}</b><small>${label}</small></div>`).join('')}
+    <div class="cs-yields" aria-label="${tr('City income per turn','Ingresos por turno')}">
+      ${resources.map(([key,glyph,label])=>`<div title="${term(label)} ${tr('per turn','por turno')}">
+        <b>${icon(glyph)}+${y[key]}</b><small>${term(label)}</small></div>`).join('')}
     </div>`
 }
 function meter(label:string,value:number,target:number) {
-  return `<progress value="${Math.min(value,target)}" max="${target}" aria-label="${label}"></progress>
-    <small>${value} / ${target} ${label}</small>`
+  return `<progress value="${Math.min(value,target)}" max="${target}" aria-label="${term(label)}"></progress>
+    <small>${value} / ${target} ${term(label)}</small>`
 }
 function garrison(v:View,c:City,expanded:boolean) {
   const here=v.units.filter(u=>u.owner===v.me && u.tile===c.tile)
-  const title=`<b>${icon('guard')} Garrison</b>`
-  if(!here.length) return `<section class="cs-garrison" aria-label="Garrison">
-    <div class="cs-post">${title}<small>No units stationed here</small></div></section>`
+  const title=`<b>${icon('guard')} ${tr('Garrison','Guarnición')}</b>`
+  if(!here.length) return `<section class="cs-garrison" aria-label="${tr('Garrison','Guarnición')}">
+    <div class="cs-post">${title}<small>${tr('No units stationed here','Sin unidades en este lugar')}</small></div></section>`
   // Match the global queue's priority for new recruits, then show all other duties.
   const ready=awaiting(v).filter(u=>u.tile===c.tile)
   const pending=new Set(ready)
   const units=[...ready,...here.filter(u=>!pending.has(u))]
-  return `<section class="cs-garrison" aria-label="Garrison">
+  return `<section class="cs-garrison" aria-label="${tr('Garrison','Guarnición')}">
     <details${expanded?' open':''}>
       <summary class="cs-post">${title}<span class="cs-count">${units.length}</span>
-        ${ready.length?`<small>${ready.length} awaiting orders</small>`:''}
+        ${ready.length?`<small>${ready.length}${tr(' awaiting orders',' sin órdenes')}</small>`:''}
       </summary>
       <div class="unit-rows">${units.map(u=>unitRow(v,u)).join('')}</div>
     </details>
@@ -82,12 +82,12 @@ function population(v:View,c:City) {
   const n=growthTime(c,v.yields[c.id])
   const problem=capped?(c.population===12?'Discover Biology to grow beyond 12.':'Maximum population reached.')
     :c.food>=growth(c)?'Food stores are full.'
-    :!v.self.religion?'Establish a religion to hold a festival.'
-    :v.self.faith<40?'Save 40 faith to fill the food stores.':''
+    :!v.self.religion?tr('Establish a religion to hold a festival.','Funda una religión para celebrar fiestas.')
+    :v.self.faith<40?tr('Save 40 faith to fill the food stores.','Reúne 40 de fe para llenar los graneros.'):''
   return `<div class="cs-panel cs-population">
-    <div class="cs-line"><h3>Population ${c.population}</h3>
+    <div class="cs-line"><h3>${tr('Population ','Población ')}${c.population}</h3>
       <span class="cs-time">${capped?'At capacity':duration(n)}</span></div>
-    <small>${capped?problem:`Grows to ${c.population+1} in ${year(v.turn+n)}`}</small>
+    <small>${capped?problem:`${tr('Grows to','Crece a')} ${c.population+1} ${tr('in','en')} ${year(v.turn+n)}`}</small>
     ${meter('food',c.food,growth(c))}
     <div class="cs-line cs-control">
       <button data-city-ui="festival"${disabled(!!problem||!unlocked(v))}>Festival · 40 ${icon('sun')}<span class="cs-unit"> faith</span></button>
@@ -99,10 +99,10 @@ function timeline(v:View,amount:number,total:number,rate:number,n:number,label:s
   const units=science?'science':'production'
   return `<div class="cs-timeline">
     <div class="cs-line"><span class="cs-time">${n?turns(n):'Paused'}</span>
-      <small>${label}${n?' · '+year(v.turn+n):''}</small></div>
-    <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?'Empire research':'Production progress'}"></progress>
-    <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${units}</span>
-      <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+' per turn'}</span></div>
+      <small>${term(label)}${n?' · '+year(v.turn+n):''}</small></div>
+    <progress value="${Math.min(amount,total)}" max="${total}" aria-label="${science?tr('Empire research','Investigación del imperio'):tr('Production progress','Progreso de producción')}"></progress>
+    <div class="cs-line"><span>${Math.min(amount,total)} / ${total} ${term(units)}</span>
+      <span>${amount>total?'+'+(amount-total)+' stored':'+'+rate+tr(' per turn',' por turno')}</span></div>
   </div>`
 }
 
@@ -112,16 +112,16 @@ function funding(v:View,c:City,key:string,n:number) {
   const shortfall=price-v.self.gold
   const waiting=usesCitizen(key)&&c.population===1
   const soonest=waiting?growthTime(c,v.yields[c.id]):1
-  if(!price) return `<div class="cs-funded">${icon('check')} Fully funded
-    <small>${waiting?'Training needs population 2.':'Ready next turn.'}</small></div>`
-  const arrival=soonest===1?'next turn':'in '+turns(soonest)
+  if(!price) return `<div class="cs-funded">${icon('check')} ${tr('Fully funded','Financiación completa')}
+    <small>${waiting?tr('Training needs population 2.','Se requiere una población de 2.'):tr('Ready next turn.','Listo el próximo turno.')}</small></div>`
+  const arrival=soonest===1?tr('next turn','el próximo turno'):tr('in ','en ')+turns(soonest)
   return `<div class="cs-funding">
     <button class="gold" data-city-ui="rush" aria-describedby="cs-budget"${disabled(!unlocked(v)||shortfall>0)}>
-      ${icon('coin')} Fund now · ${price} gold
+      ${icon('coin')} ${tr('Fund now · ','Financiar · ')}${price} ${tr('gold','de oro')}
     </button>
     <div id="cs-budget">
-      <small>${v.self.gold} gold available${shortfall>0?' · <b>Need '+shortfall+' more gold</b>':''}</small>
-      <small>${n>soonest?'If funded, ready ':'Ready '}${arrival}${waiting?' at size 2':''}${n===soonest?' either way':''}.</small>
+      <small>${v.self.gold}${tr(' gold available',' de oro disponible')}${shortfall>0?' · <b>'+tr('Need ','Faltan ')+shortfall+tr(' more gold',' de oro')+'</b>':''}</small>
+      <small>${n>soonest?tr('If funded, ready ','Con financiación, listo '):tr('Ready ','Listo ')}${arrival}${waiting?' at size 2':''}${n===soonest?' either way':''}.</small>
     </div>
   </div>`
 }
@@ -140,15 +140,15 @@ function construction(v:View,c:City,eta:Record<string,number>) {
     const total=goal?cost(goal):0
     const n=rate?Math.max(1,Math.ceil((total-v.self.science)/rate)):0
     progress=goal?timeline(v,v.self.science,total,rate,n,techs[goal].name,true):'<b>'+idleResearch(v.self.techs)+'</b>'
-    action=`<div class="cs-conversion"><b>${y.production} production → +${Math.ceil(y.production/2)} base science</b>
-      <small>Each turn · ${c.production} production in reserve</small></div>`
+    action=`<div class="cs-conversion"><b>${y.production} ${term('production')} → +${Math.ceil(y.production/2)}${tr(' base science',' de ciencia básica')}</b>
+      <small>${tr('Each turn · ','Cada turno · ')}${c.production}${tr(' production in reserve',' de producción en reserva')}</small></div>`
   }
-  return `<section class="cs-panel cs-production" aria-label="Current production">
+  return `<section class="cs-panel cs-production" aria-label="${tr('Current production','Producción actual')}">
     <div class="cs-job">
       <span class="cs-emblem">${isUnit(key)?portrait(key):icon(glyph)}</span>
-      <div><div class="kicker">${c.building==='governor'?'Production · Auto':'In production'}</div>
+      <div><div class="kicker">${term(c.building==='governor'?'Production · Auto':'In production')}</div>
         <h3 aria-live="polite">${display(key)}</h3></div>
-      <button data-city-ui="pick" aria-label="Change production"${disabled(!unlocked(v))}>Change ${icon('next')}</button>
+      <button data-city-ui="pick" aria-label="${tr('Change production','Cambiar producción')}"${disabled(!unlocked(v))}>${tr('Change','Cambiar')} ${icon('next')}</button>
     </div>
     ${progress}${action}
   </section>`
@@ -157,7 +157,7 @@ function construction(v:View,c:City,eta:Record<string,number>) {
 function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queueing:boolean) {
   const choice=(key:string,label:string,detail:string,symbol:'crown'|'lore')=>
     `<button data-city-ui="choose:${key}" aria-pressed="${c.building===key}"${disabled(!unlocked(v))}>
-      ${icon(symbol)}<span>${label}<small>${detail}</small></span></button>`
+      ${icon(symbol)}<span>${term(label)}<small>${term(detail)}</small></span></button>`
   const rows=Object.entries(production).filter(([,item])=>filter==='all'||item.category===filter)
     .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)||
       (queueing&&!isUnit(key)&&(currentBuild(c,v.self)===key||c.queue?.includes(key))?tr('Already scheduled','Ya programado'):'')}))
@@ -170,32 +170,32 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queuein
       const time=eta[key]
       return `<button class="cs-order" data-branch="${branch}" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
         ${isUnit(key)?portrait(key):icon(symbols[key]??'city')}
-        <span><b>${item.name}</b><small>${item.detail}</small>
-          ${problem?`<small class="cs-lock">${problem}</small>`:''}</span>
+        <span><b>${term(item.name)}</b><small>${item.detail}</small>
+          ${problem?`<small class="cs-lock">${term(problem)}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+' Built':`${item.cost} ${icon('wood')}<span class="cs-unit"> production</span>`}
-          ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?'Selected · ':''}${turns(time)}</small>`:''}</span>
+          ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?tr('Selected · ','Selección · '):''}${turns(time)}</small>`:''}</span>
       </button>`
     }).join('')
   return `<div class="cs-catalogue">
     <div class="cs-intro">
       ${queueHeading(v,c,queueing)}
       <small>${queueing?tr('Select a building, unit or project to add after the current order.','Elige un edificio, una unidad o un proyecto para añadir a la cola.'):
-        c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?'Stored production carries over. Open Units to see future recruits.':'Stored production carries over when you switch.'}</small>
+        c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?tr('Stored production carries over. Open Units to see future recruits.','La producción se conserva. Abre Unidades para ver futuros reclutas.'):tr('Stored production carries over when you switch.','La producción se conserva al cambiar.')}</small>
       <div class="cs-modes"${queueing?' hidden':''}>
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
         ${choice('research','Research','Convert ½ to science','lore')}
         ${c.queue?.length?'<small class="cs-clear-note">'+tr('Governor or Research clears the queue.','Gobernador o Investigación vacía la cola.')+'</small>':''}
       </div>
-      <div class="cs-filters" role="group" aria-label="Production categories">
-        ${Object.entries(filters).map(([id,label])=>`<button data-city-ui="filter:${id}" aria-pressed="${filter===id}">${label}</button>`).join('')}
+      <div class="cs-filters" role="group" aria-label="${tr('Production categories','Categorías de producción')}">
+        ${Object.entries(filters).map(([id,label])=>`<button data-city-ui="filter:${id}" aria-pressed="${filter===id}">${term(label)}</button>`).join('')}
       </div>
     </div>
     ${filter==='unit'?`<div class="cs-search">
-      <input type="search" aria-label="Find a unit" placeholder="Find a unit" maxlength="60">
-      <select aria-label="Unit group"><option value="">All roles</option>
-       <option value="ready">Available now</option><option value="land">Land</option>
-       <option value="sea">Naval</option><option value="air">Air</option><option value="civil">Civilian</option></select></div>`:''}
-    <div class="cs-orders">${rows}<small class="cs-empty" hidden>No matching units. Try another name or group.</small></div>
+      <input type="search" aria-label="${tr('Find a unit','Buscar unidad')}" placeholder="${tr('Find a unit','Buscar unidad')}" maxlength="60">
+      <select aria-label="${tr('Unit group','Grupo de unidades')}"><option value="">${tr('All roles','Todas las funciones')}</option>
+       <option value="ready">${tr('Available now','Disponibles')}</option><option value="land">${tr('Land','Tierra')}</option>
+       <option value="sea">Naval</option><option value="air">${tr('Air','Aire')}</option><option value="civil">${tr('Civilian','Civil')}</option></select></div>`:''}
+    <div class="cs-orders">${rows}<small class="cs-empty" hidden>${tr('No matching units. Try another name or group.','Sin resultados. Prueba otro nombre o grupo.')}</small></div>
   </div>`
 }
 
@@ -241,13 +241,13 @@ function filterUnits(restore=false) {
   }
   session.search=find.value
   session.branch=group.value
-  const term=find.value.trim().toLowerCase()
+  const query=find.value.trim().toLowerCase()
   let shown=0
   for(const row of sheet.querySelectorAll<HTMLButtonElement>('.cs-order')) {
     const key=row.dataset.cityUi!.split(':')[1]
     const matchGroup=!group.value || group.value===row.dataset.branch || (group.value==='ready' && !row.querySelector('.cs-lock'))
-    const words=production[key].name+' '+key+' '+(techs[production[key].requires]?.name??'')
-    row.hidden=!matchGroup || !words.toLowerCase().includes(term)
+    const words=[production[key].name,key,techs[production[key].requires]?.name??''].flatMap(x=>[x,term(x)]).join(' ')
+    row.hidden=!matchGroup || !words.toLowerCase().includes(query)
     if(!row.hidden) shown++
   }
   sheet.querySelector<HTMLElement>('.cs-empty')!.hidden=shown>0
@@ -280,18 +280,18 @@ function render(reset=false) {
   }
   sheet.innerHTML=`<div class="cs-title">
       <div class="cs-cycle">
-        <button data-city-ui="prev" aria-label="Previous city"${disabled(cities.length<2)}>${icon('next')}</button>
+        <button data-city-ui="prev" aria-label="${tr('Previous city','Ciudad anterior')}"${disabled(cities.length<2)}>${icon('next')}</button>
         <span>${index+1} / ${cities.length}</span>
-        <button data-city-ui="next" aria-label="Next city"${disabled(cities.length<2)}>${icon('next')}</button>
+        <button data-city-ui="next" aria-label="${tr('Next city','Ciudad siguiente')}"${disabled(cities.length<2)}>${icon('next')}</button>
       </div>
       <h2 id="city-name" dir="auto"></h2>
-      <button data-city-ui="rename" aria-label="Rename city" aria-controls="cs-rename" aria-expanded="${!!editing}"${disabled(!unlocked(v))}>Rename</button>
-      <button data-city-ui="close" aria-label="Close city" autofocus>×</button>
+      <button data-city-ui="rename" aria-label="${tr('Rename city','Renombrar ciudad')}" aria-controls="cs-rename" aria-expanded="${!!editing}"${disabled(!unlocked(v))}>${tr('Rename','Renombrar')}</button>
+      <button data-city-ui="close" aria-label="${tr('Close city','Cerrar ciudad')}" autofocus>×</button>
     </div>
     <form id="cs-rename" hidden>
-      <input aria-label="City name" dir="auto" maxlength="${CITY_NAME_LIMIT}" autocomplete="off" spellcheck="false" required>
-      <button type="submit" class="gold">Save name</button>
-      <button type="button" data-city-ui="cancel">Cancel</button>
+      <input aria-label="${tr('City name','Nombre de la ciudad')}" dir="auto" maxlength="${CITY_NAME_LIMIT}" autocomplete="off" spellcheck="false" required>
+      <button type="submit" class="gold">${tr('Save name','Guardar nombre')}</button>
+      <button type="button" data-city-ui="cancel">${tr('Cancel','Cancelar')}</button>
     </form>
     ${!unlocked(v)?'<div class="cs-readonly">City orders are closed for this turn.</div>':''}
     ${construction(v,c,eta)}
