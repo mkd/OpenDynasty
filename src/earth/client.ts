@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import {version} from '../../package.json'
 import './hover.css'
 import './unitlist.css'
 import { awaiting, orderList, report, stackList } from './unitlist.ts'
@@ -226,7 +227,7 @@ function menu() {
     <button data-do="mix">Music and sound settings</button>
     ${room?'<button data-do="leave">Leave this world permanently</button>':''}
     <div class="between"><a href="./source.zip">Source code</a>${api.managed?'':'<a href="./atlas.html" target="_blank" rel="noopener">Art studies</a>'}</div>
-    <small>OpenDynasty contributors · AGPL-3.0-only code · CC BY-SA 4.0 art and music</small>`)
+    <small>OpenDynasty ${version} · AGPL-3.0-only code · CC BY-SA 4.0 original art and music</small>`)
 }
 function renderLobby() {
   profile()

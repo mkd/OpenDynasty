@@ -84,3 +84,11 @@ Next balance checks should compare human expansion and technology paths against 
 - Use the production rules to explain project requirements and the harvest calculation to preview [worker orders](resources.md). Distinguish the end of a chosen research path from completing all discoveries.
 - Keep visible terrain patches resident during redraws. Allow up to 64 patches on larger displays, then return to the usual 48 when the view shrinks.
 - Validate the art in the committed Docker archive before building and include the publisher’s full license texts in the [source downloads](deployment.md#source-and-release-checks).
+
+## 2026-12-15 · OD-013 · Living Frontiers preview
+
+- Keep the 0.8.1 deployment and the preview separate. The upload meter measures bytes written by the receiving process. The remote digest and the final post-install checks are separate milestones.
+- Use one opt-in solo opening to study settlement choices, first contact, border pressure and trade. Keep the two existing map families on their original recipes. Bump the wire version to force stale clients to reload.
+- Compare classic runs with `node tests/campaign-matrix.mjs --check`. The expanded CSV preserves the 104 baseline rows and adds observations about the active rules and behavior. Report the three play policies separately.
+- Keep the music playable without recordings. Load the stereo collections as needed and display only successfully decoded collections. Add sampled instruments to one theme before expanding the set.
+- Check browser layouts and transitions with `npm run test:browser -- tests/frontier.spec.ts`. Attach screenshots, timing and available heap data to each run. Human onboarding tests, listening comparisons and cross-device performance remain release checks.

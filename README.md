@@ -2,6 +2,17 @@
 
 An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
+## 0.9 preview · Living Frontiers
+
+Choose **Solo → Living Frontiers**, select **Suomi** and use the initial map, seed 17. Try the harbor first. Found Turku, close the city, delegate the worker and send the explorer to **Seek neighbors**. End the turn, then open **World**. Check what each side earns, accept passage, and end another turn. Close the pass, reroute and reload. The bypass should preserve the two gold you earned on the original route. Replay that seed and walk inland to collect the toll instead.
+
+- [The opening](docs/frontier.md) and [the River Fair contract](docs/river-fair.md) apply to this solo, one-rival scenario. Earth and New World retain the classic rules and opponent counts.
+- The [inspector](docs/inspector.md) can be hidden or resized. The orders list groups newly trained units, blocked routes, pending choices and arrivals. The chronicle keeps individual reports.
+- Try **Game menu → Music and sound settings**. With **Play all**, the scenario opens on *Tides of Time*. The [audio credits](docs/audio.md) explain the orchestral samples and field recordings. The other two scores retain their synthesized arrangements.
+- **Game menu** includes reduced map motion and high-contrast faction crests. The [art review](docs/art.md) covers the shoreline, movement effects and close-zoom behavior. The preview keeps the existing illustration sheets.
+
+A prebuilt Mac preview includes **Play-OpenDynasty.command**. Running it starts a private local server on port 5190. Close it with Control-C. Saves stay in the local account’s Library/Application Support/OpenDynasty/Preview-0.9 directory. Preview sessions are independent of normal local games and production.
+
 ## Run a server
 
 From a clean Git checkout, use Node.js 24.15 or newer, npm and Git.
