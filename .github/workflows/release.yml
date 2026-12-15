@@ -16,7 +16,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [node, worker, installer, chromium, webkit, prebuilt, container]
+        suite: [node, worker, installer, prebuilt, container]
+        include:
+          - {suite: chromium, shard: 1}
+          - {suite: chromium, shard: 2}
+          - {suite: webkit, shard: 1}
+          - {suite: webkit, shard: 2}
+          - {suite: webkit, shard: 3}
+          - {suite: webkit, shard: 4}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,7 +51,9 @@ jobs:
       - if: matrix.suite == 'chromium' || matrix.suite == 'webkit'
         run: |
           npx playwright install --with-deps ${{ matrix.suite }}
-          npm run test:browser -- --project=${{ matrix.suite }}
+          total=2
+          if [ '${{ matrix.suite }}' = webkit ]; then total=4; fi
+          npm run test:browser -- --project=${{ matrix.suite }} --shard=${{ matrix.shard }}/"$total"
       - if: matrix.suite == 'prebuilt'
         run: |
           bash deploy/subpath/package.sh demo@localhost example.invalid auto "$RUNNER_TEMP/prebuilt"
@@ -54,7 +63,7 @@ jobs:
       - if: failure() && (matrix.suite == 'chromium' || matrix.suite == 'webkit')
         uses: actions/upload-artifact@v4
         with:
-          name: browser-failures-${{ matrix.suite }}
+          name: browser-failures-${{ matrix.suite }}-${{ matrix.shard }}
           path: |
             test-results/**/error-context.md
             test-results/**/test-failed-*.png
