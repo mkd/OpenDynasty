@@ -48,3 +48,26 @@ test('only available resources are pinnable and current orders include projected
   assert.equal(planner(legacy,legacy.cities[0],{},true),'')
   assert.doesNotMatch(district(legacy,legacy.cities[0],true,true),/data-city-ui="pin/)
 })
+
+test('earlier models leave the short list but stay searchable and active orders stay visible',async()=>{
+  const {catalogue}=await import('../src/earth/city.ts')
+  const {forecast}=await import('../src/earth/forecast.ts')
+  const g=applyCommand(createGame(['egypt','japan'],0,undefined,'normal',false,'living'),0,{type:'found',unit:1})
+  const c=g.cities[0]
+  g.players[0].techs=['engineering']
+  const view=project(g,0)
+  const list=(tab:'all'|'unit')=>catalogue(view,c,tab,forecast(view,c),false)
+  assert.match(list('all'),/Earlier models remain available under Units/)
+  assert.match(list('all'),/choose:engineer/)
+  assert.doesNotMatch(list('all'),/choose:worker/)
+  assert.match(list('unit'),/choose:worker[^>]*>[\s\S]*?Newer model · Engineers/)
+  c.building='worker'
+  assert.match(list('all'),/choose:worker/)
+  c.building='walls'
+  c.queue=['worker']
+  assert.match(list('all'),/choose:worker/)
+  try {
+    setLanguage('es')
+    assert.match(list('unit'),/Modelo más reciente/)
+  } finally {setLanguage('en')}
+})

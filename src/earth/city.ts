@@ -15,6 +15,7 @@ import { CITY_NAME_LIMIT, cityName } from './names.ts'
 import { district } from './resourceui.ts'
 import { roster, isUnit, unitIcon, usesCitizen } from './roster.ts'
 import { buildError, cost, currentBuild, governor, growth, productionPrice, rushCost } from './rules.ts'
+import { successor } from './upgrades.ts'
 import { researchTarget } from './state.ts'
 import { awaiting, unitRow } from './unitlist.ts'
 import type { City, Command, Mandate, View } from './types.ts'
@@ -155,16 +156,22 @@ function construction(v:View,c:City,eta:Record<string,number>) {
   </section>`
 }
 
-function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queueing:boolean) {
+export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queueing:boolean) {
   const choice=(key:string,label:string,detail:string,symbol:'crown'|'lore')=>
     `<button data-city-ui="choose:${key}" aria-pressed="${c.building===key}"${disabled(!unlocked(v))}>
       ${icon(symbol)}<span>${term(label)}<small>${term(detail)}</small></span></button>`
+  let archived=false
   const rows=Object.entries(production).filter(([,item])=>filter==='all'||item.category===filter)
     .map(([key,item])=>({key,item,problem:buildError(c,key,v.self,v.cities)||
       (queueing&&!isUnit(key)&&(currentBuild(c,v.self)===key||c.queue?.includes(key))?tr('Already scheduled','Ya programado'):'')}))
-    .filter(({key,problem})=>filter!=='all'||!isUnit(key)||!problem||c.building===key)
+    .map(row=>({...row,next:!row.problem&&isUnit(row.key)?successor(v,c,row.key):undefined}))
+    .filter(({key,problem,next})=>{
+      if(filter!=='all'||!isUnit(key)||c.building===key||c.queue?.includes(key)) return true
+      if(next) archived=true
+      return !problem&&!next
+    })
     .sort((a,b)=>Number(!!a.problem)-Number(!!b.problem)||a.item.cost-b.item.cost)
-    .map(({key,item,problem})=> {
+    .map(({key,item,problem,next})=> {
       const selected=!queueing&&c.building===key
       const unit=isUnit(key)?roster[key]:undefined
       const branch=unit?(unit.domain==='land'&&!unit.combat?'civil':unit.domain):''
@@ -172,6 +179,7 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queuein
       return `<button class="cs-order" data-branch="${branch}" data-city-ui="choose:${key}" aria-pressed="${selected}"${disabled(!!problem||!unlocked(v))}>
         ${isUnit(key)?portrait(key):icon(symbols[key]??'city')}
         <span><b>${term(item.name)}</b><small>${item.detail}</small>
+          ${next?`<small class="cs-successor">${tr('Newer model','Modelo más reciente')} · ${term(roster[next].name)}</small>`:''}
           ${problem?`<small class="cs-lock">${term(problem)}</small>`:''}</span>
         <span class="cs-cost">${problem==='Complete'?icon('check')+' Built':`${item.cost} ${icon('wood')}<span class="cs-unit"> production</span>`}
           ${!problem&&queueing?'<small>'+tr('Add to queue','Añadir a la cola')+'</small>':!problem?`<small title="${duration(time)}">${selected?tr('Selected · ','Selección · '):''}${turns(time)}</small>`:''}</span>
@@ -182,6 +190,7 @@ function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,queuein
       ${queueHeading(v,c,queueing)}
       <small>${queueing?tr('Select a building, unit or project to add after the current order.','Elige un edificio, una unidad o un proyecto para añadir a la cola.'):
         c.purchased?`Changing orders refunds ${c.purchased*productionPrice} gold. Earned production carries over.`:filter==='all'?tr('Stored production carries over. Open Units to see future recruits.','La producción se conserva. Abre Unidades para ver futuros reclutas.'):tr('Stored production carries over when you switch.','La producción se conserva al cambiar.')}</small>
+      ${archived?'<small>'+tr('Earlier models remain available under Units.','Los modelos anteriores siguen disponibles en Unidades.')+'</small>':''}
       <div class="cs-modes"${queueing?' hidden':''}>
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
         ${choice('research','Research','Convert ½ to science','lore')}
