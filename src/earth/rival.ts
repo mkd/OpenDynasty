@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Strategic decisions read the same view as a human. Automation uses local sight.
 import { chooseJob } from './jobs.ts'
+import { guardStep, objective } from './strategy.ts'
 import { frontierDiplomacy } from './frontier-diplomacy.ts'
 import { kinds, roster, canAutomate, isUnit } from './roster.ts'
 import { civs, projects, religions } from './content.ts'
@@ -156,6 +157,11 @@ function settle(g:Game,u:Unit) {
   if(tile>=0&&stepToward(g,u,tile)>=0) order(g,u.owner,{type:'goto',unit:u.id,tile})
 }
 function guard(g:Game,me:number,u:Unit,view:View) {
+  if(view.modern) {
+    const tile=guardStep(view,u)
+    if(tile!==undefined) order(g,me,{type:'move',unit:u.id,tile})
+    return
+  }
   const seen=[...view.units,...view.cities]
   const foes=seen.filter(x=>view.relations[x.owner]==='war'||view.relations[x.owner].startsWith('truce'))
   const home=view.cities.find(c=>c.owner===me)
@@ -213,6 +219,7 @@ export function runBot(g:Game,me:number) {
     } else if(current==='peace' && !ambition && (g.turn+me)%17===0)
       order(g,me,{type:'diplomacy',player,choice:'offer'})
   }
+  if(g.modern) p.objective=objective(project(g,me),plan.cities)
   for(const u of units) if(roster[u.kind].combat&&u.moves) guard(g,me,u,project(g,me))
   // Use coastal navigation earlier if an expedition has run out of land.
   const isolated=level==='hard' && !p.techs.includes('sailing') && cities.length>0 &&
@@ -226,7 +233,7 @@ export function runBot(g:Game,me:number) {
   const policy=p.techs.includes('parliament')?(p.techs.includes('mars')?'planned':'democracy'):
     p.techs.includes('republic')?'republic':p.techs.includes('law')?'monarchy':'clan'
   if(p.government!==policy&&p.policyTurn<=g.turn) order(g,me,{type:'government',choice:policy})
-  if(level==='hard') {
+  if(level==='hard'||p.objective?.kind==='mars') {
     // Reforms and beliefs may have changed forecasts. Give unique projects
     // and new settlers to the most productive city first.
     v.yields=totals(g,me).yields
@@ -236,11 +243,11 @@ export function runBot(g:Game,me:number) {
   for(const city of cities) {
     if(city.building!=='governor') continue
     let choice=projects.find(id=>!buildError(city,id,p,cities))
-    if(!choice && !expanding && city.population>=plan.settleAt && cities.length<plan.cities) {
+    if(!choice && !expanding && p.objective?.kind!=='mars' && city.population>=plan.settleAt && cities.length<plan.cities) {
       choice='settler'
       expanding=true
     }
-    if(!choice && v.relations.some(r=>r==='war'||r.startsWith('truce')) && units.filter(u=>roster[u.kind].combat).length<cities.length &&
+    if(!choice && (p.objective?.kind==='crossing'||v.relations.some(r=>r==='war'||r.startsWith('truce'))) && units.filter(u=>roster[u.kind].combat).length<cities.length &&
         !cities.some(c=>isUnit(c.building)&&roster[c.building].combat)) {
       // Prefer a mobile defender over a cheaper obsolete formation.
       const rating=(k:typeof kinds[number])=>roster[k].power+2*roster[k].moves
