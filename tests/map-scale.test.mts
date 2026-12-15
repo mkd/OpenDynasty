@@ -19,7 +19,7 @@ test('units grow progressively from the strategic view without enlarging order m
 
 test('the first village stays taller than a worker at close zoom',()=>{
   const shape=cityShape({population:1,buildings:[]},0)
-  for(const w of [133,198,245]) {
+  for(const w of [133,198,245,343]) {
     const figure=unitLayout(w,'worker','grass','vanguard',false,0)
     const height=figure.size*.653
     // The rear house and front tent span about 40 units in the village drawing.
@@ -46,7 +46,7 @@ test('camera distance and travel preserve unit legibility in all formations',()=
   for(const kind of kinds) for(const tactical of [true,false])
     for(const formation of ['vanguard','company','column'] as const) {
       let prior=0
-      for(const width of [26,39,40,75,76,144,145,198,245]){
+      for(const width of [26,39,40,75,76,144,145,198,245,343]){
         const field=unitLayout(width,kind,'grass',formation,tactical,0)
         const town=unitLayout(width,kind,'grass',formation,tactical,1)
         const moving=unitLayout(width,kind,'grass',formation,tactical,.5)
@@ -61,8 +61,17 @@ test('camera distance and travel preserve unit legibility in all formations',()=
     }
 })
 
+test('the last 40% of zoom keeps every field unit in proportion to the map',()=>{
+  for(const kind of kinds) for(const surface of ['grass','coast'] as const) {
+    const size=(w:number)=>unitLayout(w,kind,surface,'vanguard',false,0).size
+    for(const w of [245.01,300,343]) assert.ok(Math.abs(size(w)/size(245)-w/245)<1e-8)
+  }
+  const worker=unitLayout(343,'worker','grass','vanguard',false,0)
+  assert.ok(Math.abs(worker.size/(32+.096*245)-3.08)<1e-8)
+})
+
 test('the outside of a three-ship column fits on the side of a city',()=>{
-  for(const w of [76,145,198,245]) for(const garrison of [0,.25,.5,.75,1]) {
+  for(const w of [76,145,198,245,343]) for(const garrison of [0,.25,.5,.75,1]) {
     const {size,shift}=unitLayout(w,'trireme','coast','column',false,garrison)
     // figures.ts places the outside vessel at 0.58 of a scaled frame.
     assert.ok(shift+size*.56*(.58+.92*.81/2)<=w/2)
@@ -71,12 +80,12 @@ test('the outside of a three-ship column fits on the side of a city',()=>{
 
 test('sea creatures preserve species order and fit within their surveyed swimming areas',()=>{
   let last=0
-  for(const w of [26,39,75,76,145,198,245]) {
+  for(const w of [26,39,75,76,145,198,245,343]) {
     const fish=marineScale(w,'fish')*.279*w
     const dolphin=marineScale(w,'dolphins')*.369*w
     const whale=marineScale(w,'whale')*.73*w
     assert.ok(last<fish && fish<dolphin && dolphin<whale && whale<=w*.73)
     last=fish
   }
-  assert.ok(last<24)
+  assert.ok(last<28)
 })

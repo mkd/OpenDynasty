@@ -7,6 +7,11 @@ import type { Terrain } from './grid.ts'
 import type { Formation } from './models.ts'
 import type { ResourceId } from './resources.ts'
 
+// Hex width in CSS pixels. In the last 40% of zoom, scale the entire
+// scene together so figures keep their proportions relative to buildings.
+const closeView=245
+export const maximumZoom=closeView*1.4
+
 export function unitLayout(width:number,kind:Kind,surface:Terrain,formation:Formation,tactical:boolean,garrison:number) {
   const {domain,form}=roster[kind]
   const afloat=domain==='sea'||(domain==='land'&&(surface==='coast'||surface==='ocean'))
@@ -15,10 +20,11 @@ export function unitLayout(width:number,kind:Kind,surface:Terrain,formation:Form
   // Keep the distant silhouettes. As the camera approaches, enlarge the
   // people in every formation by the same number of pixels. This preserves
   // the extra width of vessels and vehicles without magnifying it again.
-  const progress=Math.max(0,(width-45)/200)
-  const person=32+.096*width
-  const frame=afloat?32+.31*width:foot?person:mounted?33+.15*width:32+.225*width
-  const enlarged=frame+person*1.2*progress
+  const w=Math.min(width,closeView)
+  const progress=Math.max(0,(w-45)/(closeView-45))
+  const person=32+.096*w
+  const frame=afloat?32+.31*w:foot?person:mounted?33+.15*w:32+.225*w
+  const enlarged=(frame+person*1.2*progress)*Math.max(1,width/closeView)
   // Three broad pieces side by side extend past half their frame. Reserve
   // space on the edge of a town as the formation moves into its garrison.
   const townLimit=!foot&&formation==='column'?.36:.41

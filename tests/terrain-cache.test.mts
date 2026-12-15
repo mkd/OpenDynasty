@@ -85,8 +85,8 @@ test('shoreline pens follow fractional depth and leave the river channel alone',
 })
 
 test('near density follows device scale and stays within the mixed-raster budget',()=>{
-  assert.deepEqual([26,75.99,76,144.99,145,245].map(mapDetail),
-    ['strategic','strategic','regional','regional','near','near'])
+  assert.deepEqual([26,75.99,76,144.99,145,245,343].map(mapDetail),
+    ['strategic','strategic','regional','regional','near','near','near'])
   const scale=(w:number,dpr:number,width=1485,height=1012)=>rasterScale(w,w*squash,width,height,dpr)
   assert.equal(scale(50,2),.25)
   assert.equal(scale(130,2),2)
@@ -95,7 +95,7 @@ test('near density follows device scale and stays within the mixed-raster budget
   assert.equal(scale(145,2,3840,2160),2)
   const land=new TestLandscape()
   const draw=(x:number,w:number)=>frame(land,x,135,1485,1012,w,2)
-  for(const w of [145,146,198,120,56,145,76,198]) for(let i=0;i<6;i++) {
+  for(const w of [145,146,198,343,120,56,145,76,198]) for(let i=0;i<6;i++) {
     const x=8*i, n=draw(x,w)
     assert.equal(draw(x,w),n)
     assert.equal(land.builds,0)

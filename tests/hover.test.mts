@@ -89,7 +89,7 @@ test('foreign orders never appear and hidden hexes have no cards',()=>{
 
 test('hover panels flip at map edges and avoid the source hex and city banner',()=>{
   const card={width:278,height:212}, board={width:940,height:600}
-  for(const width of [26,100,245]) for(const x of [0,265,580,939]) for(const y of [0,300,599]) {
+  for(const width of [26,100,245,343]) for(const x of [0,265,580,939]) for(const y of [0,300,599]) {
     const p=cardPosition({x,y},width,true,card,board)
     assert.ok(p.fits)
     assert.ok(p.x>=10 && p.y>=10)

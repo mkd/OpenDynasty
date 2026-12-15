@@ -7,7 +7,7 @@ import { drawStatus } from './status.ts'
 import { HoverCard, type HoverAction } from './hover.ts'
 import { Travel } from './travel.ts'
 import { onArt } from './atlas.ts'
-import { marineScale, unitLayout } from './map-scale.ts'
+import { marineScale, maximumZoom, unitLayout } from './map-scale.ts'
 import { illustration } from './figures.ts'
 import { border, deposit, hex } from './hexpaint.ts'
 import { animalAt, type Animal } from './habitats.ts'
@@ -247,7 +247,7 @@ export class EarthMap {
   private constrain(zoom:number) {
     // Limit the number of detailed chunks in view. The minimap always shows Earth.
     const min=minimumZoom(this.width,this.height)
-    return clamp(zoom,min,Math.max(min,245))
+    return clamp(zoom,min,Math.max(min,maximumZoom))
   }
   private resize() {
     if (!this.canvas.clientWidth || !this.canvas.clientHeight) return

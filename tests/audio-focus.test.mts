@@ -59,7 +59,7 @@ test('camera cannot borrow marine recordings across a coastal edge or leak a nea
   const water=neighbors(land).find(marineWater)!
   const ear=new MapListener()
   ear.setLocation(scene([land,water]),land)
-  for(const size of [28,98,245]){
+  for(const size of [28,98,245,343]){
     camera(ear,land,size)
     inland(ear.mix())
     camera(ear,water,size)
