@@ -507,14 +507,16 @@ test('registering a returning guest preserves both active seats and saved v1 rul
   }
 })
 
-test('the 1.0 loopback preview does not replace the 0.9 guest cookie on the same host',async t=>{
+test('the three loopback previews preserve independent guest cookies on the same host',async t=>{
   const previous=await fixture(t,{cookiePath:'/api/'})
   const next=await fixture(t,{cookiePath:'/api/',previewOne:true})
-  const old=await previous.identify(),current=await next.identify()
+  const living=await fixture(t,{cookiePath:'/api/',previewWorld:true})
+  const old=await previous.identify(),current=await next.identify(),latest=await living.identify()
+  assert.match(latest.cookie,/^od_preview_world=/)
   assert.match(old.cookie,/^opendynasty=/)
   assert.match(current.cookie,/^od_preview_one=/)
-  const cookie=old.cookie+'; '+current.cookie
-  for(const [host,session] of [[previous,old],[next,current]] as const){
+  const cookie=old.cookie+'; '+current.cookie+'; '+latest.cookie
+  for(const [host,session] of [[previous,old],[next,current],[living,latest]] as const){
     const res=await host.request('session',{user:session.user,cookie})
     assert.equal((await res.json()).user,session.user)
   }
