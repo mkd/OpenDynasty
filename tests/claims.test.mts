@@ -82,3 +82,16 @@ test('a same-turn capture or new settlement invalidates every cached owner proje
   assert.equal(improvementClaims(cities,1)[tile],undefined)
   assert.equal(improvementClaims(cities,0)[tile],cities[1].id)
 })
+
+test('switching from Research to a finite order keeps the predicted deposit and date',()=>{
+  let g=applyCommand(start(),0,{type:'found',unit:1})
+  const city=g.cities[0].id
+  g.players[0].techs=['stone']
+  g.cities[0].production=16
+  g=applyCommand(g,0,{type:'build',city,choice:'research'})
+  const before=project(g,0)
+  g=applyCommand(g,0,{type:'build',city,choice:'walls'})
+  const after=project(g,0)
+  assert.equal(after.yields[city].food,before.yields[city].food)
+  assert.equal(forecast(before,before.cities[0]).walls,forecast(after,after.cities[0]).walls)
+})
