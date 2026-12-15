@@ -88,4 +88,3 @@ export function closePanorama() {
   popup?.close()
   focus=undefined
 }
-

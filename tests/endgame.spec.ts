@@ -38,6 +38,7 @@ async function completedWorld(page:Page) {
 
 test('revisit a Mars victory, step through scenes, review a loss and inspect the same Earth',async({page})=>{
   await page.setViewportSize({width:390,height:844})
+  const painting=page.waitForResponse(response=>new URL(response.url()).pathname==='/panoramas/mars.webp')
   await completedWorld(page)
   const victory=page.getByRole('dialog',{name:'Victory',exact:true})
   const action=(name:string)=>victory.getByRole('button',{name,exact:true}).click()
@@ -45,6 +46,8 @@ test('revisit a Mars victory, step through scenes, review a loss and inspect the
     expect(await victory.locator('.od-screen').evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1)
   }
   await expect(victory.getByRole('heading',{name:'A home on Mars'})).toBeVisible()
+  expect((await painting).ok()).toBe(true)
+  await expect(victory.locator('.od-hero')).toHaveCSS('background-image',/\/panoramas\/mars\.webp/)
   await checkWidth()
   await action('Replay flight')
   for(const name of ['Leaving Earth','Orbital assembly','Touchdown on Mars']) {

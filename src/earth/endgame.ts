@@ -234,7 +234,7 @@ export function openOutcome(v:View,api:Archive,home?:()=>void,animate=false) {
   const result=campaignResult(v)
   if(!result) return
   const {box,screen,render,cleanup}=sheet(result.won?victory():tr('The campaign ends','Fin de la campaña'))
-  const backdrop=mediaPath(result.mars?'panoramas/mars.webp':'concepts/living-antiquity.png')
+  const backdrop=new URL(mediaPath(result.mars?'panoramas/mars.webp':'concepts/living-antiquity.png'),document.baseURI).href
   screen.style.setProperty('--od-image',`url("${backdrop}")`)
   const cover=()=>render(hero(v,!home))
   const film=()=>{

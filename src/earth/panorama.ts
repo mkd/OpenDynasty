@@ -84,4 +84,3 @@ export function galleryPage(site:Landscape,age:number) {
   ${landmarks.map((_,i)=>`<button data-age="${i}" aria-pressed="${age===i}"><small>0${i+1}</small>${ageLabel(i)}</button>`).join('')}
   </nav>`
 }
-
