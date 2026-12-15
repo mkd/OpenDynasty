@@ -4,6 +4,20 @@
 
 Use the second column of each mapping to find a unit in the game. Developers can use the stable ID in the third column. These comparisons cover names and broad themes only. OpenDynasty defines its own artwork, progression, balance and behavior.
 
+## Reading unit ratings
+
+**Attack / Defense / Moves** shows what a unit can do each turn. The last number is its full movement allowance. The separate movement counter shows how much you have left. Moving between two road hexes costs half a point.
+
+| Unit | Rating | How to read it |
+| --- | --- | --- |
+| Explorer | **0/3/3** | Can defend with 3 and move 3 points per turn. Cannot attack. |
+| Warrior | **8/8/2** | Starts with 8 attack, 8 defense and 2 movement points. |
+| Fortified Warrior | **8/11/2** | Fortifying adds 3 defense once the order takes effect. |
+
+Production and upgrade cards include your empire’s technology, era and government bonuses. Select a unit on the map to see how its position, fortifications, nearby support and city change its defense. Siege units show their extra attack against a garrison separately.
+
+A **Base** label marks the original design. Research cards and visible foreign units use these values. The battle preview gives a range when the other side’s bonuses are unknown.
+
 ## Source snapshots
 
 Each link opens the exact unit file used for the development comparison. The final two columns count labels shared with Classic and labels absent from Classic.
