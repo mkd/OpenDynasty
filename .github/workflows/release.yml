@@ -38,6 +38,7 @@ jobs:
           npm test
           npm run build
           node tests/campaign-matrix.mjs --check > "$RUNNER_TEMP/legacy.csv"
+          node tests/living-trials.mjs > "$RUNNER_TEMP/living.jsonl"
           node docs/export-examples.mjs "$RUNNER_TEMP/exports"
       - if: matrix.suite == 'worker'
         run: |
@@ -48,9 +49,14 @@ jobs:
         run: |
           python3 -B -m unittest discover -s deploy/subpath
           for script in deploy/subpath/*.command deploy/subpath/*.sh; do bash -n "$script"; done
-      - if: matrix.suite == 'chromium' || matrix.suite == 'webkit'
+      - name: Install ${{ matrix.suite }} and system libraries
+        if: matrix.suite == 'chromium' || matrix.suite == 'webkit'
+        timeout-minutes: 7
+        run: npx playwright install --with-deps ${{ matrix.suite }}
+      - name: Play campaigns in ${{ matrix.suite }} (group ${{ matrix.shard }})
+        if: matrix.suite == 'chromium' || matrix.suite == 'webkit'
+        timeout-minutes: 15
         run: |
-          npx playwright install --with-deps ${{ matrix.suite }}
           total=2
           if [ '${{ matrix.suite }}' = webkit ]; then total=4; fi
           npm run test:browser -- --project=${{ matrix.suite }} --shard=${{ matrix.shard }}/"$total"
