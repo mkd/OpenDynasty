@@ -39,3 +39,10 @@ export function depositSize(width:number,id:ResourceId,busy:boolean,road:boolean
   const span=orchard?17+.205*width:herd?17+.095*width:19+.155*width
   return Math.min(span*(road?.67:busy?.8:1),width*(road?.225:busy?.31:orchard?.49:.425))
 }
+
+// Preserve room for the original swim paths. Only reduce the occupied
+// length as the sea expands, so shoals and pods still stay in clear water.
+export function marineScale(width:number,species:'whale'|'dolphins'|'fish') {
+  const span=species==='whale'?48+.39*width:species==='dolphins'?39+.24*width:33+.19*width
+  return Math.min(1,span/width)
+}

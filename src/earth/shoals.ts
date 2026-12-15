@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original marine wildlife, CC BY-SA 4.0. All positions are relative to the
 // centre of one hex. A shoal carries no simulation state between camera moves.
+import { marineScale } from './map-scale.ts'
 import { coordinates, terrain, world } from './geography.ts'
 import { marineWater } from './habitats.ts'
 
@@ -224,7 +225,11 @@ function avoidShore(c:Brush,tile:number,water:Soundings) {
   }
 }
 
-export function drawShoal(c:Brush,x:number,y:number,w:number,h:number,tile:number,timeMs:number,water?:Soundings,species:Shoal=shoalAt(tile)):void {
+export function drawMapShoal(c:Brush,x:number,y:number,w:number,h:number,tile:number,timeMs:number,water:Soundings) {
+  drawShoal(c,x,y,w,h,tile,timeMs,water,shoalAt(tile),marineScale(w,'fish'))
+}
+
+export function drawShoal(c:Brush,x:number,y:number,w:number,h:number,tile:number,timeMs:number,water?:Soundings,species:Shoal=shoalAt(tile),bodyScale=1):void {
   const hash=Math.imul(tile+1,0x9e3779b1)>>>0
   const phase=hash/4294967296, direction=hash&8?1:-1
   const school=schools[species]
@@ -260,7 +265,7 @@ export function drawShoal(c:Brush,x:number,y:number,w:number,h:number,tile:numbe
     const tail=bend+.099*Math.sin(beat-1.42)
     const roll=beat*.23+turn
     const sheen=(.5+.5*Math.cos(roll))**3
-    const size=length*(w<55?1.19:1)
+    const size=length*bodyScale*(w<55?1.19:1)
     c.save()
     c.translate(px+.022,py+.036)
     c.rotate(Math.atan2(vy,vx))

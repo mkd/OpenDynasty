@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { unitLayout, depositSize } from '../src/earth/map-scale.ts'
+import { unitLayout, depositSize, marineScale } from '../src/earth/map-scale.ts'
 import { animalSize } from '../src/earth/wildlife.ts'
 import { kinds } from '../src/earth/roster.ts'
 import { cityShape } from '../src/earth/settlement.ts'
@@ -48,4 +48,16 @@ test('camera distance and travel preserve unit legibility in all formations',()=
         prior=field.size
       }
     }
+})
+
+test('sea creatures preserve species order and fit within their surveyed swimming areas',()=>{
+  let last=0
+  for(const w of [26,39,75,76,145,198,245]) {
+    const fish=marineScale(w,'fish')*.279*w
+    const dolphin=marineScale(w,'dolphins')*.369*w
+    const whale=marineScale(w,'whale')*.73*w
+    assert.ok(last<fish && fish<dolphin && dolphin<whale && whale<=w*.73)
+    last=fish
+  }
+  assert.ok(last<24)
 })

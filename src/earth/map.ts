@@ -7,7 +7,7 @@ import { drawStatus } from './status.ts'
 import { HoverCard, type HoverAction } from './hover.ts'
 import { Travel } from './travel.ts'
 import { onArt } from './atlas.ts'
-import { unitLayout } from './map-scale.ts'
+import { marineScale, unitLayout } from './map-scale.ts'
 import { illustration } from './figures.ts'
 import { border, deposit, hex } from './hexpaint.ts'
 import { animalAt, type Animal } from './habitats.ts'
@@ -15,7 +15,7 @@ import { drawCetaceans, swimmingArea } from './cetaceans.ts'
 import { paintAnimal, wildlifeNote, type Swimmer } from './wildlife.ts'
 import { resourceAt } from './resources.ts'
 import { hexResource } from './resourceui.ts'
-import { drawShoal } from './shoals.ts'
+import { drawMapShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
 import { Landscape, screenScale, mapDetail, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
 import { cityArt, cityLabel, cityStandard, improvement, type CityFlag } from './pieces.ts'
@@ -447,7 +447,7 @@ export class EarthMap {
     }
     for(const id of this.shoals) {
       const {x,y}=this.screen(id)
-      drawShoal(c,x,y,w,h,id,this.quiet?0:t,this.terrain)
+      drawMapShoal(c,x,y,w,h,id,this.quiet?0:t,this.terrain)
     }
     // Natural ocean swells continue beneath the fog. Fade them together with
     // the seabed, then paint controls and visible units over the composite.
@@ -601,7 +601,7 @@ export class EarthMap {
         if(id) {
           if(id==='fish') {
             if(!strategic && this.visible.has(key)) this.shoals.push(key)
-            else drawShoal(c,x,y,w,h,key,0,this.terrain)
+            else drawMapShoal(c,x,y,w,h,key,0,this.terrain)
           } else this.foreground.add(key)
           deposit(c,x,y,w,id,busy,view.improvements[key]==='road')
           continue
@@ -614,6 +614,7 @@ export class EarthMap {
         if(animal==='whale'||animal==='dolphins') {
           const area=swimmingArea(key,this.terrain,animal)
           if(!area) continue
+          area.scale*=marineScale(w,animal)
           this.swimmers.push({tile:key,species:animal,area})
         } else {
           this.foreground.add(key)
