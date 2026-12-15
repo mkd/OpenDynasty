@@ -35,6 +35,8 @@ function distance(a:Point,b:Point) { return Math.hypot(a.x-b.x,a.y-b.y) }
 function midpoint(a:Point,b:Point) { return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5} }
 
 export class EarthMap {
+  onCamera?:(x:number,y:number,size:number)=>void
+  private keyTile:number|null=null
   private canvas:HTMLCanvasElement
   private mini:HTMLCanvasElement
   private onTile:(tile:number,cityLabel:boolean)=>void
@@ -182,6 +184,17 @@ export class EarthMap {
       id?wildlifeNote(id):hexResource(this.view,tile,this.seen)
     this.survey.hidden=!details
     this.survey.innerHTML=details
+  }
+  centerTile() { return hexAt(this.pos.x,this.pos.y) }
+  panBy(dx:number,dy:number) {
+    if(!Number.isFinite(dx)||!Number.isFinite(dy)) return
+    this.resetPointer()
+    this.pos.x+=dx; this.pos.y+=dy
+    this.invalidate()
+  }
+  keyboardCursor(tile:number|null) {
+    this.keyTile=tile!==null&&Number.isInteger(tile)&&tile>=0&&tile<WIDTH*HEIGHT?tile:null
+    this.request()
   }
   focus(tile:number) {
     if (!Number.isInteger(tile) || tile<0 || tile>=WIDTH*HEIGHT) return
@@ -353,6 +366,7 @@ export class EarthMap {
     if(this.dirty) {
       this.ground(view)
       this.drawMini(view)
+      this.onCamera?.(this.pos.x,this.pos.y,this.tileSize)
       this.dirty=false
     }
     const c=this.ctx, w=this.tileSize, h=w*squash
@@ -449,7 +463,17 @@ export class EarthMap {
       const {x,y}=this.screen(hit.tile)
       drawImpact(c,x,y,w,hit.label,t-hit.start)
     }
-    this.travel.draw(c,view,selected,this.choosing?this.hovered:selected?.target??null,
+    if(this.keyTile!==null) {
+      const p=this.screen(this.keyTile)
+      c.save()
+      hex(c,p.x,p.y,w*.89,h*.89)
+      c.lineJoin='round'
+      c.strokeStyle='#061522'; c.lineWidth=5; c.stroke()
+      c.setLineDash([6,3])
+      c.strokeStyle='#fff'; c.lineWidth=2.5; c.stroke()
+      c.restore()
+    }
+    this.travel.draw(c,view,selected,this.choosing?this.keyTile??this.hovered:selected?.target??null,
       this.touchTarget>=0,tile=>this.screen(tile),w,this.width,this.height)
   }
   private ground(view:View) {
