@@ -13,7 +13,7 @@ import { resourceAt } from './resources.ts'
 import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
-import { Landscape, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
+import { Landscape, mapDetail, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { drawFormation } from './models.ts'
@@ -359,11 +359,12 @@ export class EarthMap {
     this.frame=0
     const view=this.view
     if(!view || !this.tileSize || document.hidden) return
+    const strategic=mapDetail(this.tileSize)==='strategic'
     if(this.quiet) { this.motions.clear(); this.clashes=[] }
-    else this.request()
+    else if(!strategic||this.motions.size||this.clashes.length) this.request()
     this.clashes=this.clashes.filter(hit=>t-hit.start<impactDuration&&this.visible.has(hit.tile))
     if(!this.dirty && document.querySelector('dialog[open]') && !this.motions.size) return
-    if(!this.dirty && !this.quiet && t-this.last<(this.motions.size?15:65)) return
+    if(!this.dirty && !this.quiet && !strategic && t-this.last<(this.motions.size?15:65)) return
     this.last=t
     for (const [id,motion] of this.motions) if (t-motion.start>=duration) this.motions.delete(id)
     if(this.dirty) {
@@ -378,7 +379,7 @@ export class EarthMap {
     c.drawImage(this.background,0,0)
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
-    if(!this.quiet)
+    if(!this.quiet && !strategic)
       this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
     for(const {tile,species,area} of this.swimmers) {
       const {x,y}=this.screen(tile)
@@ -446,11 +447,11 @@ export class EarthMap {
       if(prefs.display==='sculpted' ||
         !illustration(c,p.x,p.y,size,u.kind,owner.era,surface,prefs.formation,facing)) {
         drawFormation(c,p.x,p.y,size,u.kind,nation.color,owner.era,surface,
-          this.quiet?0:t,!!m,facing,0,nation.style,prefs.formation,u)
+          this.quiet||strategic&&!m?0:t,!!m,facing,0,nation.style,prefs.formation,u,this.dpr)
       }
       drawCrest(c,p.x-size*.292,p.y+size*(inTown?.034:.146),clamp(w*.124,13,22),
         nation.color,u.owner,view.me,view.relations[u.owner],u.hp,prefs.contrast||this.contrast.matches||prefs.display==='tactical')
-      if(u.owner===view.me && (w>=50||this.unit===u.id))
+      if(u.owner===view.me)
         drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
       if(stack.length>1) {
         const {x,y}=this.screen(id)
@@ -487,7 +488,8 @@ export class EarthMap {
     const c=this.background.getContext('2d',{alpha:false})!
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
 
-    this.terrain.draw(c,left,top,w,h,this.width,this.height)
+    const strategic=mapDetail(w)==='strategic'
+    this.terrain.draw(c,left,top,w,h,this.width,this.height,this.dpr)
     // Supersample the hex silhouette before scaling for soft fog edges.
     const fx=Math.floor(left)-1,fy=Math.floor(top)-1
     this.fog.width=(Math.ceil(right)-fx+1)*fogScale;this.fog.height=(Math.ceil(bottom)-fy+1)*fogScale
@@ -523,7 +525,7 @@ export class EarthMap {
         const id=resourceAt(key)
         if(id) {
           if(id==='fish') {
-            if(this.visible.has(key)) this.shoals.push(key)
+            if(!strategic && this.visible.has(key)) this.shoals.push(key)
             else drawShoal(c,x,y,w,h,key,0,this.terrain)
           } else this.foreground.add(key)
           deposit(c,x,y,w,id,busy)
@@ -531,7 +533,7 @@ export class EarthMap {
         }
         // Only draw encounters in sight. Cities, infrastructure, units and
         // harvestable resources always have priority over roaming wildlife.
-        if(busy || !this.visible.has(key)) continue
+        if(strategic || busy || !this.visible.has(key)) continue
         const animal=animalAt(key,prefs.wildlife)
         if(!animal) continue
         if(animal==='whale'||animal==='dolphins') {
@@ -551,7 +553,7 @@ export class EarthMap {
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[city.owner]
       drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain)
-      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain)
+      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr)
     }
   }
   private drawMini(view:View) {

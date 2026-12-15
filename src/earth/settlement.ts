@@ -264,18 +264,18 @@ function square(m:Mesh,level:number,style:Style) {
 }
 
 const towns=new Map<string,HTMLCanvasElement>()
-export function settlement(city:City,style:Style,color:string,era:number) {
+export function settlement(city:City,style:Style,color:string,era:number,resolution:224|448=224) {
   const {lots:count,tier,floors}=cityShape(city,era)
   const level=count>=17 ? 3 : count>=11 ? 2 : count>=7 ? 1 : 0
   const walls=tier===2
   const seed=city.id%3
-  const key=[style,color,count,floors,seed,walls,era<3?0:era].join('/')
+  const key=[style,color,count,floors,seed,walls,era<3?0:era,resolution].join('/')
   const cached=towns.get(key)
   if(cached) return cached
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=224
+  canvas.width=canvas.height=resolution
   const ctx=canvas.getContext('2d')!
-  const image=ctx.createImageData(224,224)
+  const image=ctx.createImageData(resolution,resolution)
   const m=new Mesh(image,.00959,.525)
   square(m,level,style)
   // Two irregular streets, with a central avenue leading to the landmark.
@@ -300,7 +300,7 @@ export function settlement(city:City,style:Style,color:string,era:number) {
   })
   m.finish(false,0)
   ctx.putImageData(image,0,0)
-  if(towns.size>=48) towns.delete(towns.keys().next().value!)
+  if(towns.size>=24) towns.delete(towns.keys().next().value!)
   towns.set(key,canvas)
   return canvas
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original editable miniature studies, CC BY-SA 4.0. All silhouettes use local 100-unit cells.
-import { type Brush, type Landscape, polygon, ellipse } from './paint.ts'
+import { type Brush, type Landscape, mapDetail, polygon, ellipse } from './paint.ts'
 import { random } from './relief.ts'
 import { cityShape, districtPlots, settlement } from './settlement.ts'
 import { cityArtReady, cityHouse, stamp } from './atlas.ts'
@@ -114,7 +114,7 @@ function cityStandard(c:Brush,w:number,owner:number,color:string,base:number) {
 }
 
 export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style,color:string,era:number,
-  shore?:Pick<Landscape,'hasWater'>) {
+  shore?:Pick<Landscape,'hasWater'>,dpr=1) {
   c.save(); c.translate(x,y); c.scale(w/100,w/100)
   const shape=cityShape(city,era), scale=shape.footprint/100
   const shadow=c.createRadialGradient(6,9,1,6,9,45)
@@ -122,18 +122,19 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
   c.save(); c.scale(1.16*scale,.5*scale);c.fillStyle=shadow;c.fillRect(-40,-36,94,92);c.restore()
   c.imageSmoothingEnabled=true
   c.imageSmoothingQuality='high'
-  const additions=w>=76?wards(city,era,shore):[]
+  const strategic=mapDetail(w)==='strategic'
+  const additions=strategic?[]:wards(city,era,shore)
   const flags=()=>{
     for(const lot of additions) drawWard(c,lot.id,lot.x,lot.y,lot.width)
     c.restore()
-    if(w>=76) {
+    if(!strategic) {
       c.save(); c.translate(x,y)
       cityStandard(c,w,city.owner,color,shape.base-shape.core*.58)
       c.restore()
     }
   }
   if(prefs.display!=='sculpted' && cityArtReady()) {
-    const plots=w<76?[]:districtPlots(city.tile,shape,shore)
+    const plots=strategic?[]:districtPlots(city.tile,shape,shore)
     c.lineCap='round'
     for(const lot of plots) {
       // Short lanes tie each new quarter into the central square.
@@ -150,7 +151,7 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
       if(lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
     }
     if(stamp(c,'cities',style,0,shape.base,shape.core,shape.core,shape.tier)) {
-      if(shape.tier && w>=76) cityHouse(c,style,'landmark',4,shape.base-shape.core*.48,style==='step'?23:17)
+      if(shape.tier && !strategic) cityHouse(c,style,'landmark',4,shape.base-shape.core*.48,style==='step'?23:17)
       for(const lot of plots) {
         if(!lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
       }
@@ -165,7 +166,7 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
   }
   // The mesh texture includes transparent padding on all four sides.
   const size=Math.min(105,shape.footprint+13)/scale
-  c.drawImage(settlement(city,style,color,era),-size/2,-size/2,size,size)
+  c.drawImage(settlement(city,style,color,era,w*dpr>224?448:224),-size/2,-size/2,size,size)
   c.restore()
   flags()
 }
@@ -196,8 +197,11 @@ export function cityLabel(c:Brush,x:number,y:number,w:number,city:City,color:str
   c.font=subFont
   const orderWidth=order?c.measureText(order.name).width+c.measureText(order.eta).width+24:0
   c.font='600 '+font+'px system-ui'
-  const eta=growthLabel(city,v), gap=eta?c.measureText(eta).width+11:0
-  const width=Math.min(w*2.7,Math.max(100,w*1.27),Math.max(orderWidth,c.measureText(city.name).width+32+gap))
+  const strategic=mapDetail(w)==='strategic'
+  const seat=strategic?'#'+(city.owner+1):''
+  const indent=seat?Math.ceil(c.measureText(seat).width+6):0
+  const eta=strategic?undefined:growthLabel(city,v), gap=eta?c.measureText(eta).width+11:0
+  const width=Math.min(w*2.7,Math.max(100,w*1.27),Math.max(orderWidth,c.measureText(city.name).width+32+gap+indent))
   const head=font+(order?5:10), h=order?head+sub+6:head
   const left=x-width/2,top=y+w*.22
   c.translate(left,top)
@@ -205,10 +209,14 @@ export function cityLabel(c:Brush,x:number,y:number,w:number,city:City,color:str
   c.beginPath(); c.roundRect(0,0,width,h,4); c.fill(); c.stroke()
   c.textBaseline='middle'
   c.textAlign='center'
+  if(seat) {
+    c.fillStyle='#ffefc3'
+    c.fillText(seat,indent*.5+3,head/2,indent)
+  }
   c.fillStyle=color
-  c.fillText(String(city.population),12,head/2,18)
+  c.fillText(String(city.population),12+indent,head/2,18)
   c.fillStyle='#fff4d4';c.textAlign='left'
-  c.fillText(city.name,25,head/2,Math.max(10,width-gap-31))
+  c.fillText(city.name,25+indent,head/2,Math.max(10,width-gap-indent-31))
   if(eta) {
     c.font='500 '+(font-1)+'px system-ui'
     c.fillStyle='#baf5bc';c.textAlign='right';c.fillText(eta,width-6,head/2,gap-4)

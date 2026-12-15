@@ -72,15 +72,15 @@ export class Relief {
     return this.elevation[(Math.floor(y)+apron)*stride+Math.floor(x)+apron]
   }
 
-  private build(left:number,top:number) {
+  private build(left:number,top:number,step:1|4) {
     const {cloud,ridge,wind,details}=surfaceNoise()
     const size=CHUNK+7
     const cells=Array.from({length:size*size},(_,i)=>
       material(terrain[index(left+i%size-3,top+Math.floor(i/size)-3)]))
     const color=this.albedo
-    for(let y=0;y<rows;y++) {
+    for(let y=0;y<rows;y+=step) {
       const v=((top*GRAIN+y-apron)%period+period)%period
-      for(let x=0;x<stride;x++) {
+      for(let x=0;x<stride;x+=step) {
         const u=((left*GRAIN+x-apron)%period+period)%period
         const p=y*stride+x, i=v*period+u, j=u*period+(v+173)%period
         const a=cloud[i], b=cloud[j], fold=ridge[i], crag=ridge[j]
@@ -154,29 +154,32 @@ export class Relief {
 
   // Project the terrain from north to south, resolving occlusion in painter's
   // order. Light from the upper left gives outcrops a warm face and blue shade.
-  paint(data:Uint8ClampedArray,left:number,top:number) {
-    this.build(left,top)
+  paint(data:Uint8ClampedArray,left:number,top:number,step:1|4=1) {
+    // At continental scale project every fourth sample. Heights stay in world
+    // units. Gradients and both shadow taps must stay on the sampled lattice.
+    this.build(left,top,step)
+    const side=SIZE/step
     const z=this.elevation, rgb=this.albedo
     const previous=new Int32Array(SIZE).fill(-1)
-    const depth=new Uint8Array(SIZE*SIZE)
-    const diagonal=stride+1
-    for(let y=0;y<SIZE+GRAIN;y++) {
-      for(let x=0;x<SIZE;x++) {
+    const depth=new Uint8Array(side*side)
+    const diagonal=stride+1, near=step===1?5:4
+    for(let y=0;y<SIZE+GRAIN;y+=step) {
+      for(let x=0;x<SIZE;x+=step) {
         const p=(y+apron)*stride+x+apron, h=z[p]
-        const sy=y-Math.round(h), end=previous[x]
+        const sy=y/step-Math.round(h/step), end=previous[x]
         previous[x]=sy
-        if((sy>=SIZE && end>=SIZE-1) || sy<0) continue
+        if((sy>=side && end>=side-1) || sy<0) continue
         let red=rgb[p*4], green=rgb[p*4+1], blue=rgb[p*4+2]
         if(h>0) {
-          const dx=(z[p+1]-z[p-1])*.5, dy=(z[p+stride]-z[p-stride])*.5
-          const shadow=unit(Math.max(z[p-diagonal*5]-h-2.5,z[p-diagonal*16]-h-8)*.24)
+          const dx=(z[p+step]-z[p-step])*.5/step, dy=(z[p+stride*step]-z[p-stride*step])*.5/step
+          const shadow=unit(Math.max(z[p-diagonal*near]-h-2.5,z[p-diagonal*16]-h-8)*.24)
           const sun=(.75*dx+.39*dy+.6)/Math.sqrt(1+dx*dx+dy*dy)
           const light=Math.max(-.75,(sun-.57)*.9-shadow*.45)
           red*=1+light; green*=1+light*.87; blue*=1+light*.68
           blue+=Math.max(0,-light)*23
         }
-        for(let row=Math.max(0,Math.min(end+1,sy));row<=Math.min(SIZE-1,sy);row++) {
-          const t=row*SIZE+x, k=t*4
+        for(let row=Math.max(0,Math.min(end+1,sy));row<=Math.min(side-1,sy);row++) {
+          const t=row*side+x/step, k=t*4
           data[k]=red; data[k+1]=green; data[k+2]=blue; data[k+3]=255
           depth[t]=rgb[p*4+3]
         }

@@ -63,3 +63,30 @@ test('odd-row projection agrees across the date line and polar water',()=>{
   compare(WIDTH-3,39,3,1)
   compare(0,HEIGHT-CHUNK-3,0,3)
 })
+
+test('strategic relief uses the same seams, depths and river channels after a change of scale',()=>{
+  const size=SIZE/4
+  function overview(x:number,y:number) {
+    const rgba=new Uint8ClampedArray(size*size*4)
+    const water=relief.paint(rgba,x,y,4)
+    channels(rgba,water,x,y,4)
+    for(let i=3;i<rgba.length;i+=4) if(rgba[i]!==255) assert.fail('Blank strategic pixel')
+    return {rgba,water}
+  }
+  const tile=coord(135.8,35), x=tile%WIDTH, y=Math.floor(tile/WIDTH)
+  const a=overview(x,y)
+  assert.equal(a.water.length,size*size)
+  assert.ok(a.water.includes(134))
+  assert.ok(a.water.includes(255))
+  patch(0,0)
+  assert.deepEqual(overview(x,y),a)
+  for(const [col,row] of [[x,y],[WIDTH-3,39],[0,0],[0,HEIGHT-9]]) {
+    const left=overview(col,row), right=overview((col+3)%WIDTH,row+2)
+    const w=2*GRAIN/4
+    for(let j=0;j<size-w;j++) {
+      const start=(j+w)*size+3*GRAIN/4
+      assert.deepEqual(left.water.slice(start,start+w),right.water.slice(j*size,j*size+w))
+      assert.deepEqual(left.rgba.slice(4*start,4*(start+w)),right.rgba.slice(4*j*size,4*(j*size+w)))
+    }
+  }
+})

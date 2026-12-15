@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { kinds, roster, type Kind } from '../src/earth/roster.ts'
-import { renderPose, type Formation } from '../src/earth/models.ts'
+import { renderPose, poseResolution, type Formation } from '../src/earth/models.ts'
 import { armJoint, gestureFor, motionFrame, posture, type Gesture } from '../src/earth/modelpose.ts'
 import { sub, type Point } from '../src/earth/modelmesh.ts'
 import type { Terrain } from '../src/earth/geography.ts'
@@ -92,4 +92,10 @@ test('orders produce distinct silhouettes in both inspector and strategy camera'
       assert.notEqual(at(action,1.37),at('idle',1.37),kind)
     }
   }
+})
+
+test('high-density miniatures gain pixels without using inspector detail',()=>{
+  assert.deepEqual([40,90,150,198,245,400].map(size=>poseResolution(size,1)),[96,160,160,256,256,640])
+  assert.deepEqual([40,90,150,198,245,400].map(size=>poseResolution(size,2)),[128,256,384,512,512,640])
+  assert.equal(poseResolution(190,3),poseResolution(190,2))
 })

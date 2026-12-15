@@ -3,24 +3,26 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame } from '../src/earth/engine.ts'
 import { WIDTH, hexCenter } from '../src/earth/geography.ts'
-import { CHUNK, Landscape, minimumZoom, squash, type Brush } from '../src/earth/paint.ts'
+import { CHUNK, Landscape, minimumZoom, mapDetail, rasterScale, squash, type Brush } from '../src/earth/paint.ts'
 
 // Exercise the real viewport traversal, LRU and coordinate wrapping without
 // allocating hundreds of megabytes of canvas backing stores in the Node suite.
 class TestLandscape extends Landscape {
   builds=0
+  size=800
   protected override rasterize(left:number,top:number) {
     this.builds++
-    return {canvas:{left,top} as unknown as HTMLCanvasElement,boughs:[]}
+    return {canvas:{left,top,width:this.size,height:this.size} as unknown as HTMLCanvasElement,boughs:[]}
   }
 }
 
-function frame(land:TestLandscape,x:number,y:number,width:number,height:number,w=minimumZoom(width,height)) {
+function frame(land:TestLandscape,x:number,y:number,width:number,height:number,w=minimumZoom(width,height),dpr=1) {
   const cells=new Set<HTMLCanvasElement>()
   const c={drawImage(canvas:HTMLCanvasElement){cells.add(canvas)}} as unknown as Brush
   const h=w*squash
   land.builds=0
-  land.draw(c,x-width/(2*w),y-height/(2*h),w,h,width,height)
+  land.size=400*rasterScale(w,h,width,height,dpr)
+  land.draw(c,x-width/(2*w),y-height/(2*h),w,h,width,height,dpr)
   return cells.size
 }
 
@@ -37,11 +39,15 @@ test('the 1080p Suomi start keeps all 49 patches between dirty redraws',()=>{
   assert.equal(land.builds,7)
   assert.equal(draw(),49)
   assert.equal(land.builds,7)
-  // Zooming in returns the borrowed slot. Only one patch should be cold.
-  assert.ok(draw(x,198)<48)
+  // Entering a new detail level must never stretch low-resolution rasters.
+  const close=draw(x,198)
+  assert.equal(land.builds,close)
+  assert.equal(draw(x,198),close)
   assert.equal(land.builds,0)
   assert.equal(draw(),49)
-  assert.equal(land.builds,1)
+  assert.equal(land.builds,close+1)
+  assert.equal(draw(),49)
+  assert.equal(land.builds,0)
   land.clear()
   assert.equal(draw(),49)
   assert.equal(land.builds,49)
@@ -76,4 +82,26 @@ test('shoreline pens follow fractional depth and leave the river channel alone',
   assert.ok(foam.lines.length>0&&foam.lines.length<lip.lines.length)
   const river=breakers(depth.fill(134)) as unknown as {lip:Track,foam:Track}
   assert.deepEqual([river.lip.lines.length,river.foam.lines.length],[0,0])
+})
+
+test('near density follows device scale and stays within the mixed-raster budget',()=>{
+  assert.deepEqual([26,75.99,76,144.99,145,245].map(mapDetail),
+    ['strategic','strategic','regional','regional','near','near'])
+  const scale=(w:number,dpr:number,width=1485,height=1012)=>rasterScale(w,w*squash,width,height,dpr)
+  assert.equal(scale(50,2),.25)
+  assert.equal(scale(130,2),2)
+  assert.equal(scale(198,1),2)
+  assert.equal(scale(198,2),3)
+  assert.equal(scale(145,2,3840,2160),2)
+  const land=new TestLandscape()
+  const draw=(x:number,w:number)=>frame(land,x,135,1485,1012,w,2)
+  for(const w of [145,146,198,120,56,145,76,198]) for(let i=0;i<6;i++) {
+    const x=8*i, n=draw(x,w)
+    assert.equal(draw(x,w),n)
+    assert.equal(land.builds,0)
+    const bytes=Reflect.get(land,'bytes')
+    assert.ok(bytes>=land.size**2*4*n&&bytes<=64*400*400*17)
+  }
+  land.clear()
+  assert.equal(Reflect.get(land,'bytes'),0)
 })

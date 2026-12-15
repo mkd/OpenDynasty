@@ -106,5 +106,8 @@ test('the production line and its click area only appear on owned cities at norm
   assert.equal(own.bars[1],own.bars[0]*.5)
   assert.ok(own.hit.height>other.hit.height)
   assert.ok(!other.text.includes('Granary') && !far.text.includes('Granary'))
+  assert.ok(far.text.includes('#1'))
+  assert.ok(draw({...city,owner:1},26).text.includes('#2'))
+  assert.ok(!own.text.includes('#1'))
   assert.equal(other.bars.length+far.bars.length,0)
 })

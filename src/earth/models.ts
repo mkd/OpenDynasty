@@ -119,17 +119,24 @@ function remember(key:string,pose:Pose) {
   poses.set(key,pose)
 }
 
+// Density changes the raster budget, never the pose, gesture, or silhouette.
+export function poseResolution(size:number,dpr:number) {
+  const pixels=size*Math.min(2,dpr)
+  return size>260 ? 640 : pixels>384 ? 512 : pixels>256 ? 384 :
+    pixels>164 ? 256 : pixels>88 ? 160 : pixels>48 ? 128 : 96
+}
+
 export function drawFormation(
   ctx:CanvasRenderingContext2D,x:number,y:number,size:number,kind:Kind,color:string,
   era:number,terrain:Terrain,timeMs:number,moving:boolean,facing:1|-1,
-  yawRadians=0,style:Style='stone',variant:Formation='vanguard',unit?:Unit
+  yawRadians=0,style:Style='stone',variant:Formation='vanguard',unit?:Unit,dpr=1
 ) {
   const form=appearance(kind,terrain)
   const detailed=size>260
   const {gesture,steps,frame}=motionFrame(timeMs,moving,detailed,unit)
   const angles=detailed ? 192 : 96
   const yaw=Math.round(yawRadians/tau*angles)%angles
-  const resolution=detailed ? 640 : size>164 ? 256 : size>88 ? 160 : size>48 ? 128 : 96
+  const resolution=poseResolution(size,dpr)
   const key=[form,kind,color,Math.min(3,era),style,variant,moving,gesture,frame,yaw,resolution].join('/')
   let pose=poses.get(key)
   if(pose) {

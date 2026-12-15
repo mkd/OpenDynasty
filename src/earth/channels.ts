@@ -89,18 +89,20 @@ function bed(left:number,top:number) {
 
 // The projected river shares the sea's shallow-water palette and animated
 // surface. Only river chunks allocate a distance field or need this colour pass.
-export function channels(data:Uint8ClampedArray,depth:Uint8Array,left:number,top:number) {
+export function channels(data:Uint8ClampedArray,depth:Uint8Array,left:number,top:number,step:1|4=1) {
   const field=bed(left,top)
   if(!field) return
   const {cloud,ridge,period}=surfaceNoise()
-  for(let p=0;p<field.length;p++) {
-    if(field[p]>=100 || depth[p]!==255) continue
-    const x=((left*GRAIN+p%SIZE)%period+period)%period
-    const y=((top*GRAIN+Math.floor(p/SIZE))%period+period)%period
+  const side=SIZE/step
+  for(let p=0;p<depth.length;p++) {
+    const sample=step===1?p:(Math.floor(p/side)*SIZE+p%side)*step
+    if(field[sample]>=100 || depth[p]!==255) continue
+    const x=((left*GRAIN+sample%SIZE)%period+period)%period
+    const y=((top*GRAIN+Math.floor(sample/SIZE))%period+period)%period
     const i=y*period+x, a=cloud[i], b=cloud[x*period+(y+173)%period]
     const gravel=ridge[((y*4+163)%period)*period+((x*3+65)%period)]
     const width=Math.min(7,Math.max(1.8,4.2+a*3+b*2.7+ridge[i]*3.9+gravel*3.2))
-    const distance=Math.sqrt(field[p]), edge=distance-width
+    const distance=Math.sqrt(field[sample]), edge=distance-width
     const water=clamp(.65-edge), shelf=clamp(1+.39*edge+gravel)
     const flood=clamp(1.2-edge*.2)*(.72+a*.37)*clamp((10-distance)*.5)
     const silt=clamp(.84-edge*.44+gravel*4+b*2)

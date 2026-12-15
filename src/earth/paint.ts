@@ -12,7 +12,18 @@ export type Brush = CanvasRenderingContext2D
 // Keep the usual 48-patch working set when possible. A large viewport can
 // borrow up to 16 more slots, for about 166 MiB of RGBA and depth rasters
 // (64 × (800² × 4 + 400²)). Shared ocean textures and paths are separate.
-const normalSlots=48, maxSlots=64
+const normalSlots=48, maxSlots=64, rasterLimit=maxSlots*SIZE*SIZE*17
+export function mapDetail(width:number) {
+  return width<76?'strategic':width<145?'regional':'near'
+}
+// Choose a density for the whole viewport, using its maximum number of
+// visible patches across all fractional pan offsets. Panning never swaps tiers.
+export function rasterScale(w:number,h:number,width:number,height:number,dpr:number) {
+  const level=mapDetail(w)
+  if(level==='strategic') return .25
+  const cells=(Math.ceil(width/(CHUNK*w))+1)*(Math.ceil(height/(CHUNK*h))+1)
+  return level==='near'&&dpr>1&&cells*SIZE*SIZE*37<=rasterLimit?3:2
+}
 export const squash=.74
 export function minimumZoom(width:number,height:number) {
   let zoom=Math.max(26,width/(WIDTH-1),height/(HEIGHT*squash),Math.sqrt(width*height/600))
@@ -129,7 +140,16 @@ function swell(c:Brush) {
 }
 
 type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, surf?:Path2D[], depth?:Uint8Array, strand?:ReturnType<typeof breakers>, boughs:Plant[] }
+function byteSize(patch:Patch) {
+  return patch.canvas.width*patch.canvas.height*4+(patch.depth?.byteLength??0)
+}
+
 export class Landscape {
+  private bytes=0
+  private scale=2
+  private key(x:number,y:number) {
+    return index(x,y)+WIDTH*HEIGHT*(this.scale===2?0:this.scale===3?1:2)
+  }
   private cache=new Map<number,Patch>()
   private slots=normalSlots
   private ocean=new Map<number,Patch>()
@@ -140,6 +160,7 @@ export class Landscape {
 
   clear() {
     this.cache.clear()
+    this.bytes=0
     clearGrove()
   }
 
@@ -150,7 +171,9 @@ export class Landscape {
     const x=Math.floor((center.x+fx)*GRAIN), y=Math.floor((center.y+fy)*GRAIN)
     if(y<0 || y>=HEIGHT*GRAIN) return false
     const left=Math.floor(x/SIZE), top=Math.floor(y/SIZE)
-    const layer=this.cache.get(index(left*CHUNK,top*CHUNK))
+    const layer=this.cache.get(this.key(left*CHUNK,top*CHUNK))
+    if(this.scale===.25 && layer?.depth)
+      return layer.depth[Math.floor((y-top*SIZE)/4)*(SIZE/4)+Math.floor((x-left*SIZE)/4)]<179
     if(!layer?.sea) return false
     return !layer.depth || layer.depth[(y-top*SIZE)*SIZE+x-left*SIZE]<179
   }
@@ -158,12 +181,13 @@ export class Landscape {
   // Mark the whole viewport as recently used before the first cache miss.
   // Otherwise a pan to the west can evict an eastern patch still needed in
   // this frame. Shoreline checks and animations also need all patches later.
-  draw(c:Brush,left:number,top:number,w:number,h:number,width:number,height:number) {
+  draw(c:Brush,left:number,top:number,w:number,h:number,width:number,height:number,dpr=1) {
+    this.scale=rasterScale(w,h,width,height,dpr)
     const cells=[]
     for(let row=CHUNK*Math.floor(top/CHUNK);row<top+height/h;row+=CHUNK) {
       for(let col=CHUNK*Math.floor(left/CHUNK);col<left+width/w;col+=CHUNK) {
         const x=(col%WIDTH+WIDTH)%WIDTH
-        this.touch(index(x,row))
+        this.touch(this.key(x,row))
         cells.push({col,row,x})
       }
     }
@@ -173,14 +197,18 @@ export class Landscape {
       const sx=(col-left)*w, sy=(row-top)*h
       c.drawImage(this.chunk(x,row),sx,sy,w*CHUNK+.5,h*CHUNK+.5)
       if(w>100) {
-        const patch=this.cache.get(index(x,row))!
+        const patch=this.cache.get(this.key(x,row))!
         if(patch.depth) paintStrand(c,patch.strand??=breakers(patch.depth),sx,sy,w,h)
       }
     }
   }
 
-  private trim(limit:number) {
-    while(this.cache.size>limit) this.cache.delete(this.cache.keys().next().value!)
+  private trim(limit:number,needed=0) {
+    while(this.cache.size>limit || this.bytes+needed>rasterLimit) {
+      const oldest=this.cache.keys().next().value!
+      this.bytes-=byteSize(this.cache.get(oldest)!)
+      this.cache.delete(oldest)
+    }
   }
 
   private touch(key:number) {
@@ -193,23 +221,35 @@ export class Landscape {
   }
 
   chunk(left:number,top:number) {
-    const key=index(left,top)
+    const key=this.key(left,top)
     const hit=this.touch(key)
     if(hit) return hit.canvas
-    this.trim(this.slots-1)
     const layer=this.rasterize(left,top)
+    const cost=byteSize(layer)
+    this.trim(this.slots-1,cost)
+    this.bytes+=cost
     this.cache.set(key,layer)
     return layer.canvas
   }
 
   protected rasterize(left:number,top:number):Patch {
+    if(this.scale===.25) {
+      const canvas=document.createElement('canvas'), side=SIZE/4
+      canvas.width=canvas.height=side
+      const c=canvas.getContext('2d',{alpha:false})!
+      const surface=c.createImageData(side,side)
+      const depth=this.relief.paint(surface.data,left,top,4)
+      channels(surface.data,depth,left,top,4)
+      c.putImageData(surface,0,0)
+      return {canvas,depth,boughs:[]}
+    }
     const offshore=oceanKey(left,top)
     let layer=this.ocean.get(offshore)
     if(!layer) {
       const canvas=document.createElement('canvas')
       // Rasterise the elevation field once. Trees and rocks are composited
-      // at twice this resolution so silhouettes stay sharp at close zoom.
-      const scale=offshore>=0?1:2
+      // at 2×, or 3× on high-density screens at close zoom.
+      const scale=offshore>=0?1:this.scale
       canvas.width=canvas.height=SIZE*scale
       const c=canvas.getContext('2d',{alpha:false})!
       const surface=c.createImageData(SIZE,SIZE)
@@ -257,7 +297,7 @@ export class Landscape {
     glow.addColorStop(1,'#ffdea000')
     for(let row=CHUNK*Math.floor(top/CHUNK);row<top+height/h;row+=CHUNK) {
       for(let col=CHUNK*Math.floor(left/CHUNK);col<left+width/w;col+=CHUNK) {
-        const layer=this.cache.get(index(col,row))
+        const layer=this.cache.get(this.key(col,row))
         if(!layer || !layer.sea && !layer.boughs.length) continue
         const sx=(col-left)*w, sy=(row-top)*h
         c.save()
@@ -322,7 +362,7 @@ export class Landscape {
           }
           c.restore()
         }
-        for(const plant of layer.boughs) {
+        if(mapDetail(w)==='near') for(const plant of layer.boughs) {
           const id=hexAt(col+plant.x/GRAIN,row+plant.y/GRAIN)
           if(visible.has(id) && !cities?.has(id) && !foreground?.has(id)) sway(c,plant,t)
         }
