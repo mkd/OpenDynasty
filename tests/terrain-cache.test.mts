@@ -105,3 +105,25 @@ test('near density follows device scale and stays within the mixed-raster budget
   land.clear()
   assert.equal(Reflect.get(land,'bytes'),0)
 })
+
+test('high-density near terrain supplies regional views without another relief pass',t=>{
+  const previous=Object.getOwnPropertyDescriptor(globalThis,'document')
+  t.after(()=>previous?Object.defineProperty(globalThis,'document',previous):Reflect.deleteProperty(globalThis,'document'))
+  const copies:number[]=[]
+  const context={drawImage:(canvas:HTMLCanvasElement)=>copies.push(canvas.width)}
+  Object.defineProperty(globalThis,'document',{configurable:true,value:{createElement:()=>({getContext:()=>context})}})
+  class Closeup extends Landscape {
+    first=true
+    protected override rasterize(left:number,top:number) {
+      if(!this.first) return super.rasterize(left,top)
+      this.first=false
+      return {canvas:{width:1200,height:1200} as HTMLCanvasElement,boughs:[]}
+    }
+  }
+  const land=new Closeup()
+  const widths:number[]=[]
+  const c={drawImage:(canvas:HTMLCanvasElement)=>widths.push(canvas.width)} as unknown as Brush
+  for(const zoom of [145,144,143,145]) land.draw(c,0,0,zoom,zoom*squash,300,300,2)
+  assert.deepEqual(widths,[1200,800,800,1200])
+  assert.deepEqual(copies,[1200])
+})

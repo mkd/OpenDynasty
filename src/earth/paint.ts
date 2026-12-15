@@ -147,8 +147,8 @@ function byteSize(patch:Patch) {
 export class Landscape {
   private bytes=0
   private scale=2
-  private key(x:number,y:number) {
-    return index(x,y)+WIDTH*HEIGHT*(this.scale===2?0:this.scale===3?1:2)
+  private key(x:number,y:number,scale=this.scale) {
+    return index(x,y)+WIDTH*HEIGHT*(scale===2?0:scale===3?1:2)
   }
   private cache=new Map<number,Patch>()
   private slots=normalSlots
@@ -242,6 +242,17 @@ export class Landscape {
       channels(surface.data,depth,left,top,4)
       c.putImageData(surface,0,0)
       return {canvas,depth,boughs:[]}
+    }
+    // Regional and near share projection and silhouettes. A high-density
+    // close-up already contains every regional sample. Resolve that image
+    // once instead of regenerating every visible patch at the boundary.
+    const close=this.scale===2?this.cache.get(this.key(left,top,3)):undefined
+    if(close) {
+      if(close.canvas.width===SIZE) return close // periodic ocean
+      const canvas=document.createElement('canvas')
+      canvas.width=canvas.height=SIZE*2
+      canvas.getContext('2d',{alpha:false})!.drawImage(close.canvas,0,0,SIZE*2,SIZE*2)
+      return {...close,canvas}
     }
     const offshore=oceanKey(left,top)
     let layer=this.ocean.get(offshore)
