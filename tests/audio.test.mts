@@ -2,6 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readStrain, metre, passageTitles, type Passage } from '../src/earth/passages.ts'
+import { soundLibrary } from '../src/earth/sound-panel.ts'
 import { Soundscape, type Cue } from '../src/earth/audio.ts'
 import { hz, record, sampleKey, type Voice } from '../src/earth/instruments.ts'
 import { bars, playlist, currentTrack, isSoundtrack, scoreBar, type Soundtrack } from '../src/earth/music.ts'
@@ -309,6 +310,17 @@ test('audio is opt-in with independent faders, previews, cue throttling, pause a
     assert.ok(starts.length>=4 && starts.every(at=>at>=now))
   }
   assert.ok(!faders.has(.252),'launch preview leaves the music volume alone')
+  const library=soundLibrary()
+  for(const group of library) {
+    now++
+    starts.length=0
+    assert.ok(sound.preview(group.clips[0].sound))
+    assert.ok(starts.length)
+  }
+  sound.setEffectsVolume(0)
+  assert.ok(sound.canPreview(library[0].clips[0].sound))
+  assert.ok(!sound.canPreview(library[1].clips[0].sound))
+  sound.setEffectsVolume(.55)
   now+=10
   starts.length=0
   sound.move({kind:'warrior',tile:tile-1},tile)

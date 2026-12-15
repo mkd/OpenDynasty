@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { ages, cities, themes, construction, discoveries, recruits, endings,
   describeUpdate, sceneNotes, echoTheme, phraseNotes } from '../src/earth/cuebook.ts'
-import { scorePreviews } from '../src/earth/sound-panel.ts'
+import { scorePreviews, soundLibrary } from '../src/earth/sound-panel.ts'
 import { setLanguage } from '../src/earth/i18n.ts'
 import { civs, techs, production } from '../src/earth/content.ts'
 import { createGame, project, applyCommand } from '../src/earth/engine.ts'
@@ -97,5 +97,23 @@ test('local labels name the three previews in both languages',t=>{
     ['es',['Ciudad','Descubrimiento','Lanzamiento a Marte']]] as const) {
     setLanguage(language)
     for(const label of labels) assert.ok(scorePreviews().includes(label))
+  }
+})
+
+test('all 150 sounds are available by name in English and Spanish',t=>{
+  t.after(()=>setLanguage('en'))
+  for(const language of ['en','es'] as const) {
+    setLanguage(language)
+    const groups=soundLibrary()
+    assert.equal(groups.length,9)
+    assert.equal(groups.flatMap(g=>g.clips).length,150)
+    assert.match(scorePreviews(),language==='es'?/Biblioteca sonora/:/Sound library/)
+    for(const [i,group] of groups.entries()) {
+      assert.equal(new Set(group.clips.map(c=>c.label)).size,group.clips.length,group.name)
+      for(const clip of group.clips) {
+        assert.ok(clip.label && clip.label.trim().length>0)
+        assert.equal(clip.sound.ambient,i===0)
+      }
+    }
   }
 })

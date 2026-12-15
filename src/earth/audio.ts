@@ -7,11 +7,14 @@ import { campaignBar, CampaignScore } from './arrangement.ts'
 import { FieldPlayer, MapListener } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import { isMilestone, motifs, type Milestone } from './milestones.ts'
-import { describeUpdate, sceneNotes, echoTheme, type Details } from './cuebook.ts'
+import { describeUpdate, sceneNotes, echoTheme, phraseNotes, type Phrase, type Details } from './cuebook.ts'
+import type { accents, landmarks } from './foley.ts'
 import { ageIndex } from './ages.ts'
 import type { News, Unit, View } from './types.ts'
 
-export type Preview = Milestone | 'launch' | 'city' | 'research' | 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
+export type Audition = {ambient:true,sample:keyof typeof landmarks} |
+  {ambient:false,sample:keyof typeof accents} | {ambient:false,phrase:Phrase,beat:number}
+export type Preview = Milestone | Audition | 'launch' | 'city' | 'research' | 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
 export type Cue = Milestone | 'launch' | 'city' | 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
   'battle' | 'defend' | 'capture' | 'join' | 'recruit' | 'trade'
 
@@ -213,7 +216,18 @@ class Ensemble {
     }
     const bus = this.ctx.createGain()
     this.lastPreview = {at: now, bus}
-    if (which === 'nature' || which === 'shore') {
+    if (typeof which==='object') {
+      bus.connect(which.ambient?this.field.volume:this.effects)
+      if('sample' in which) {
+        this.field.play(bus,which.sample,now+.03,which.ambient?.28:.34,1,-.22,.19)
+      } else {
+        const banks=this.field.banks
+        void banks.request('keys')
+        void banks.request('tides')
+        for(const note of phraseNotes(which.phrase,which.beat,.22))
+          this.perform({...note,at:now+.03+note.at},banks.get('tides'),banks.get('keys'),bus)
+      }
+    } else if (which === 'nature' || which === 'shore') {
       bus.connect(this.field.volume)
       this.field.play(bus, which==='shore'?'surf':'leaves', now + .01, .12, 1.13, -.42, .15, false, true)
       this.field.play(bus, which==='shore'?'gulls':'birds', now + .09, .146, 1, .32, .21)
@@ -501,11 +515,15 @@ export class Soundscape {
     this.trigger('move',this.listener.active ? {...motion,center:pan,level:motion.level*gain} : motion)
   }
 
+  canPreview(which: Preview) {
+    const ambient=typeof which==='object'?which.ambient:which==='nature'||which==='shore'
+    return !!this.ensemble && this.enabled && !document.hidden &&
+      (ambient?this.ambienceVolume:this.effectsVolume)>0
+  }
+
   preview(which: Preview) {
-    const band = this.ensemble
-    if (!band || !this.enabled || document.hidden) return false
-    if (!(which === 'nature' || which === 'shore' ? this.ambienceVolume : this.effectsVolume)) return false
-    return band.preview(which,this.era,this.details)
+    if(!this.canPreview(which)) return false
+    return this.ensemble!.preview(which,this.era,this.details)
   }
 
   play(cue: Cue, response?:'tension'|'resolution') {

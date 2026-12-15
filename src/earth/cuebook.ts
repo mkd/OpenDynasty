@@ -9,7 +9,7 @@ import type { Note } from './orchestra.ts'
 // Scale degrees above D, 0 is the fifth below, m and b the flattened third
 // and seventh. A dash extends a note, _ is a breath. Each gesture pairs a
 // melodic player with an answering voice. Nothing here consumes game RNG.
-type Phrase = [lead:Voice,line:string,reply:Voice]
+export type Phrase = [lead:Voice,line:string,reply:Voice]
 const scale:Record<string,number>={0:57,1:62,2:64,m:65,3:66,4:67,5:69,6:71,b:72,7:73,8:74,9:76}
 export const themes:Record<string,Phrase>={
   egypt:      ['lute','15-m42-1','flute'],
