@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Camera coordinates are expressed in world tiles. Wrap horizontally at the date line.
+import { ageIndex, publicAge } from './ages.ts'
 import { drawStatus } from './status.ts'
 import { HoverCard, type HoverAction } from './hover.ts'
 import { Travel } from './travel.ts'
@@ -551,12 +552,14 @@ export class EarthMap {
       }
     }
     if(this.hovered>=0) this.hover(this.hovered,true)
+    const age=ageIndex(view.self)
     for(const city of view.cities) {
       const p=this.screen(city.tile)
       if (p.x < -w || p.x>this.width+w || p.y< -h || p.y>this.height+h) continue
       const owner=view.players[city.owner]
       drawQuay(c,view,city.tile,p.x,p.y,w,h,this.terrain)
-      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr)
+      cityArt(c,p.x,p.y,w,city,civs[view.players[city.founder].civ].style,civs[owner.civ].color,owner.era,this.terrain,this.dpr,
+        city.owner===view.me?age:publicAge(owner.era))
     }
   }
   private drawMini(view:View) {

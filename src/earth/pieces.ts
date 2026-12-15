@@ -2,6 +2,8 @@
 // Original editable miniature studies, CC BY-SA 4.0. All silhouettes use local 100-unit cells.
 import { type Brush, type Landscape, mapDetail, polygon, ellipse } from './paint.ts'
 import { random } from './relief.ts'
+import { cityCore, cityLandmark } from './skyline.ts'
+import { publicAge } from './ages.ts'
 import { cityShape, districtPlots, settlement } from './settlement.ts'
 import { cityArtReady, cityHouse, stamp } from './atlas.ts'
 import { drawWard, wards } from './wards.ts'
@@ -114,7 +116,7 @@ function cityStandard(c:Brush,w:number,owner:number,color:string,base:number) {
 }
 
 export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style,color:string,era:number,
-  shore?:Pick<Landscape,'hasWater'>,dpr=1) {
+  shore?:Pick<Landscape,'hasWater'>,dpr=1,age=publicAge(era)) {
   c.save(); c.translate(x,y); c.scale(w/100,w/100)
   const shape=cityShape(city,era), scale=shape.footprint/100
   const shadow=c.createRadialGradient(6,9,1,6,9,45)
@@ -123,8 +125,9 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
   c.imageSmoothingEnabled=true
   c.imageSmoothingQuality='high'
   const strategic=mapDetail(w)==='strategic'
-  const additions=strategic?[]:wards(city,era,shore)
+  const additions=strategic||age>=4?[]:wards(city,era,shore)
   const flags=()=>{
+    cityLandmark(c,style,age,scale)
     for(const lot of additions) drawWard(c,lot.id,lot.x,lot.y,lot.width)
     c.restore()
     if(!strategic) {
@@ -132,6 +135,10 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
       cityStandard(c,w,city.owner,color,shape.base-shape.core*.58)
       c.restore()
     }
+  }
+  if(cityCore(c,city,style,age,scale,w>=112,shore)) {
+    flags()
+    return
   }
   if(prefs.display!=='sculpted' && cityArtReady()) {
     const plots=strategic?[]:districtPlots(city.tile,shape,shore)
@@ -151,7 +158,7 @@ export function cityArt(c:Brush,x:number,y:number,w:number,city:City,style:Style
       if(lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
     }
     if(stamp(c,'cities',style,0,shape.base,shape.core,shape.core,shape.tier)) {
-      if(shape.tier && !strategic) cityHouse(c,style,'landmark',4,shape.base-shape.core*.48,style==='step'?23:17)
+      if(shape.tier && !strategic) cityHouse(c,style,'landmark',age===1?4:-9,shape.base-shape.core*(age===1?.48:.24),style==='step'?23:17)
       for(const lot of plots) {
         if(!lot.rear) cityHouse(c,style,lot.side,lot.x,lot.y,lot.width)
       }
