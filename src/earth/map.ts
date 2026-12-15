@@ -69,7 +69,7 @@ export class EarthMap {
   private visible=new Set<number>()
   private ownership=new Map<number,number>()
   private clashes:ReturnType<typeof impacts>=[]
-  private get quiet() {return this.reduced.matches}
+  private get quiet() {return this.reduced.matches||prefs.reduceMotion}
   private motions=new Map<number,Motion>()
   private fog=document.createElement('canvas')
   private survey:HTMLElement
@@ -431,7 +431,7 @@ export class EarthMap {
           this.quiet?0:t,!!m,facing,0,nation.style,prefs.formation,u)
       }
       drawCrest(c,p.x-size*.292,p.y+size*(inTown?.034:.146),clamp(w*.124,13,22),
-        nation.color,u.owner,view.me,view.relations[u.owner],u.hp,this.contrast.matches||prefs.display==='tactical')
+        nation.color,u.owner,view.me,view.relations[u.owner],u.hp,prefs.contrast||this.contrast.matches||prefs.display==='tactical')
       if(u.owner===view.me && (w>=50||this.unit===u.id))
         drawStatus(c,p.x+size*(inTown?.2:.264),p.y-size*.16,clamp(w*.146,14,22),u)
       if(stack.length>1) {

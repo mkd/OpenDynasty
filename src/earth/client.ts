@@ -419,6 +419,7 @@ function receive(next:Room,cmd?:Command) {
     else if(headline && headline!==fresh.at(-1)) message(headline.text)
   }
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
+  if(fresh.length) map?.effects(fresh)
   if(cmd?.type==='found') {
     const city=citiesOf(v).find(c=>c.tile===s.tile)
     if(city) manageCity(city.id)
