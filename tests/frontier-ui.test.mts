@@ -36,6 +36,7 @@ test('three tips can be dismissed independently without changing orders',()=>wit
     actions.length=0
     return council(project(game,0),{section:'land',unit,tile:game.units.find(u=>u.id===unit)!.tile,route:false},actions)
   }
+  assert.doesNotMatch(details(3),/Walk inland/)
   assert.match(details(1),/Harbor or inland/)
   assert.deepEqual(actions.find(c=>c.type==='goto'),{type:'goto',unit:1,tile:game.frontier!.inland})
   dismissTip('site')
@@ -45,7 +46,11 @@ test('three tips can be dismissed independently without changing orders',()=>wit
   assert.match(details(2),/Delegate local work/)
   assert.deepEqual(actions.find(c=>c.type==='auto'),{type:'auto',unit:2})
   dismissTip('worker')
-  assert.match(details(3),/Meet at the River Fair/)
+  const explorer=details(3)
+  assert.match(explorer,/Meet at the River Fair/)
+  assert.doesNotMatch(explorer,/>Select explorer</)
+  assert.match(explorer,/data-seek/)
+  assert.equal(actions.filter(c=>c.type==='seek').length,1)
   dismissTip('fair')
   const guide=details(3)
   assert.doesNotMatch(guide,/Frontier tip/)

@@ -72,7 +72,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   const mine=citiesOf(v)
   function act(c:Command,title:string,hint='',disabled='',gold=false) {
     const i=actions.push(c)-1
-    return `<button data-action="${i}" class="choice ${gold?'gold':''}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>
+    return `<button data-action="${i}" ${c.type==='seek'?'data-seek ':''}class="choice ${gold?'gold':''}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>
       <b>${title}</b>${hint?'<small>'+hint+'</small>':''}${disabled?'<small class="reason">'+disabled+'</small>':''}</button>`
   }
   function lab() {
@@ -197,7 +197,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
   const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} units here <span>Choose unit ${icon('next')}</span></button>`:''
-  return menu+stack+frontierGuide(v,actions)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
+  return menu+stack+frontierGuide(v,actions,s.unit)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }
