@@ -9,3 +9,6 @@
   #session-tools {top:48px;left:7px;max-width:90%}
   #session-tools button {font-size:12px;padding:5px 8px}
 }
+
+#timer-hint { display:block; margin-top:4px; line-height:1.35; color:#cee1d9 }
+[data-time-left] { font-variant-numeric:tabular-nums }

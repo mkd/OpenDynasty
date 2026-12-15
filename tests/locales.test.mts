@@ -47,12 +47,12 @@ test('a language switch changes countdown labels without changing a host deadlin
   setLanguage('es')
   t.after(()=>setLanguage('en'))
   assert.equal(pace(clock),'5 min + 1 min de cortesía')
-  assert.equal(remaining(clock,1000),'Turno 0:49')
-  assert.equal(remaining(clock,50000),'Cortesía 1:00')
-  assert.equal(remaining(clock,110000),'Resolviendo el turno…')
-  assert.equal(remaining({...clock,remainingMs:1000},110000),'Reloj en pausa')
+  assert.equal(remaining(clock,1000),'Quedan 0:49')
+  assert.equal(remaining(clock,50000),'Prórroga 1:00')
+  assert.equal(remaining(clock,110000),'Siguiente turno…')
+  assert.equal(remaining({...clock,remainingMs:1000},110000),'Tiempo en pausa')
   setLanguage('en')
-  assert.equal(remaining(clock,50000),'Grace 1:00')
+  assert.equal(remaining(clock,50000),'Extra time 1:00')
 })
 
 test('the field guide distinguishes managed accounts from guest campaigns in each language',t=>{

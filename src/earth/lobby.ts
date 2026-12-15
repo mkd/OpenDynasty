@@ -5,7 +5,7 @@ import { mediaPath } from './media.ts'
 import { displayDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
 import { civs } from './content.ts'
-import { pace } from './clock.ts'
+import { pace, timerPicker } from './clock.ts'
 import { escapeHtml } from './names.ts'
 import { icon } from './icons.ts'
 import { difficulties, MAX_PLAYERS, type Difficulty, type Room, type RoomSummary } from './types.ts'
@@ -146,8 +146,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
     (hint?`<p class="hint">${hint}</p>`:'')+
     (mode==='join'?`<label class="between">${tr('Invitation code','Código de invitación')}<input id="code" maxlength="384" value="${escapeHtml(invite)}" placeholder="${tr('Code or invite link','Código o enlace')}" autocapitalize="characters" autocomplete="off"></label>`:
       mapPicker(mode,frontier,seed)+botSetup(mode,frontier?1:bots,level,frontier))+
-    (mode==='host'?`<label class="pace">${tr('Turn clock','Reloj de turnos')}<select id="clock-minutes">${[0,5,60,1440].map((n,i)=>
-      `<option value="${n}" ${n===minutes?'selected':''}>${n?[null,'5 min','1 h','24 h'][i]+' + '+(n===5?1:5)+tr(' min grace',' min de cortesía'):tr('Unlimited','Sin límite')}</option>`).join('')}</select></label>`:'')+
+    (mode==='host'?timerPicker(minutes):'')+
     `<button data-do="create" class="gold" aria-describedby="selected-nation">
       ${term(mode==='solo'?'Begin civilization':mode==='host'?'Create multiplayer room':'Join world')}
       <span id="selected-nation" aria-hidden="true">${term(civs[id].name)}</span>${icon('next')}</button>`
@@ -162,10 +161,9 @@ export function waiting(room:Room,user:string) {
   byId('roster').className='stack'
   byId('roster').innerHTML=`<div class="code"><div class="kicker">${tr('Invitation code','Código de invitación')}</div><strong>${room.code}</strong></div>
     <button class="share" data-do="copy">${tr('Copy invite link','Copiar invitación')}</button>
-    ${room.clock?`<p><b>${pace(room.clock)}</b>${tr(' per turn. The host can pause. Unissued orders wait after grace and everyone keeps their seat.',
-      ' por turno. El anfitrión puede pausar la partida. Al vencer el plazo, las unidades sin órdenes esperan y cada persona conserva su plaza.')}</p>`:''}
-    <p>${tr('Share the link so friends can join from another browser or device. Each player needs a different civilization.',
-      'Comparte el enlace para que tus amigos se unan desde otro navegador o dispositivo. Cada persona debe elegir una civilización distinta.')}</p>
+    <p>${room.clock?`<b>${pace(room.clock)}</b>${tr(' each turn. The host can pause the timer.',' por turno. El anfitrión puede pausar el tiempo.')}`:
+      tr('No time limit. Everyone must end their turn.','Sin límite de tiempo. Todos deben terminar su turno.')}</p>
+    <p>${tr('Friends need a different browser or device to join.','Cada amigo necesita otro navegador o dispositivo.')}</p>
     ${room.players.map(p=>`<div class="between line"><span>${escapeHtml(displayName(p.user))}${p.user===user?' · '+term('You'):''}</span><b style="color:${civs[p.civ].color}">${term(civs[p.civ].name)}</b></div>`).join('')}
     <small>${botLabel(room.bots,room.difficulty)} · ${count(MAX_PLAYERS-n,'open seat','open seats','plaza libre','plazas libres')}</small>`
   const ready=n>=2&&(!room.clock||room.players.length>=2)

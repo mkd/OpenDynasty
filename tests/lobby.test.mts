@@ -18,7 +18,10 @@ test('the Spanish launch screen covers private rooms, search by city and bonus, 
     assert.deepEqual(flags.map(f=>f.hidden),[false,true,true])
     lobby('finland','host',[],0,'',false,[])
     assert.match(panels.settings.innerHTML,/Sin límite/)
-    assert.match(panels.settings.innerHTML,/min de cortesía/)
+    assert.match(panels.settings.innerHTML,/Tiempo por turno/)
+    assert.match(panels.settings.innerHTML,/todos pulsen Fin del turno/)
+    lobby('finland','host',[],0,'',false,[],undefined,'normal',false,5)
+    assert.match(panels.settings.innerHTML,/1 min de cortesía/)
     lobby('finland','join',[],0,'"<foo>',false,[])
     assert.doesNotMatch(panels.settings.innerHTML,/<foo>/)
     const room={code:'12345678',host:'Amber',players:[{user:'Amber',civ:'finland'}],turn:1,

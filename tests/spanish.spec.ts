@@ -30,7 +30,7 @@ test('Spanish guest help, sign-in errors and invitation validation work before s
   await expect(form.getByRole('alert')).toHaveText('Nombre de cuenta o contraseña incorrectos.')
   await press('Cerrar')
   await press('Crear sala')
-  await expect(page.getByLabel('Reloj de turnos')).toContainText('Sin límite')
+  await expect(page.getByLabel('Tiempo por turno')).toContainText('Sin límite')
   await press('Unirse')
   await page.getByLabel('Código de invitación').fill('ABC')
   await press('Unirse al mundo')

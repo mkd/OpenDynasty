@@ -6,7 +6,7 @@ import { term, tr, count, newsText } from './i18n.ts'
 import {version} from '../../package.json'
 import './hover.css'
 import './session.css'
-import { pace, remaining } from './clock.ts'
+import { inExtraTime, pace, remaining, timerHint, timerLabel } from './clock.ts'
 import './unitlist.css'
 import './hex-cursor.css'
 import { openOutcome, openHall } from './endgame.ts'
@@ -167,11 +167,24 @@ async function submitOrder(cmd?:Command) {
 function updateClock() {
   const clock=room?.view&&room.clock
   clockButton.hidden=!clock
-  clockButton.title=tr('Turn clock and grace period','Reloj de turnos y periodo de cortesía')
+  clockButton.title=timerLabel()
   if(clock) {
-    const text=remaining(clock,api.now())
+    const now=api.now()
+    const text=remaining(clock,now)
     if(text!==clockButton.textContent) clockButton.textContent=text
-    clockButton.dataset.grace=String(text.startsWith(tr('Grace ','Cortesía ')))
+    clockButton.dataset.grace=String(inExtraTime(clock,now))
+    if(dialog.open) {
+      const current=dialog.querySelector('[data-time-left]')
+      if(current && current.textContent!==text) current.textContent=text
+      const toggle=dialog.querySelector<HTMLButtonElement>('[data-do="clock-toggle"]')
+      if(toggle) {
+        toggle.hidden=room?.host!==api.user
+        const caption=clock.remainingMs===undefined?tr('Pause timer','Pausar'):tr('Resume timer','Reanudar')
+        if(toggle.textContent!==caption) toggle.textContent=caption
+      }
+    }
+  } else if(dialog.open && dialog.querySelector('[data-time-panel]')) {
+    dialog.close()
   }
 }
 function profile() {
@@ -334,7 +347,7 @@ function menu() {
     <button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button>
     <button data-do="gallery">${tr('Through the ages','A través del tiempo')}</button>
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
-    ${room?.clock&&room.view?'<button data-do="timer">'+tr('Turn clock · ','Reloj de turnos · ')+remaining(room.clock,api.now())+'</button>':''}
+    ${room?.clock&&room.view?'<button data-do="timer">'+timerLabel()+' · <span data-time-left>'+remaining(room.clock,api.now())+'</span></button>':''}
     ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>':''}
     ${room?.view?`<button data-do="log">${tr('Chronicle','Crónica')}</button>
@@ -709,13 +722,17 @@ async function control(key:string) {
     case 'timer': {
       if(!room?.clock) return
       const clock=room.clock
-      return modal(tr('Turn clock','Reloj de turnos'),`<p>${pace(clock)} · ${remaining(clock,api.now())}</p>
-        <p>${tr('During grace you can still give orders. After grace, the next visit or update ends unfinished turns. Existing routes continue and everyone keeps their seat.',
-          'Durante el periodo de cortesía aún puedes dar órdenes. Al terminar, la siguiente visita o actualización cierra los turnos pendientes. Se mantienen las rutas y las plazas.')}</p>
-        <p>${tr('Pausing freezes the countdown. Everyone can still issue orders and finish the turn.',
-          'La pausa detiene el reloj. Todos pueden seguir dando órdenes y terminar el turno.')}</p>
-        ${api.user===room.host?`<button data-do="clock-toggle">${clock.remainingMs===undefined?tr('Pause clock','Pausar reloj'):tr('Resume clock','Reanudar reloj')}</button>`:
-          '<small>'+tr('Only the host can pause or resume.','Solo el anfitrión puede pausar o reanudar el reloj.')+'</small>'}`)
+      modal(timerLabel(),`<section data-time-panel>
+        <h3 data-time-left>${remaining(clock,api.now())}</h3>
+        <p>${pace(clock)} · ${tr('All players share this timer.','Todos comparten este tiempo.')}</p>
+        <p>${tr('End early when everyone is ready. You can still play during extra time.',
+          'Si todos terminan, el turno avanza antes. Puedes jugar durante la prórroga.')}</p>
+        <p>${tr('When time runs out, idle units wait. Routes continue and you keep your seat.',
+          'Al agotarse el tiempo, las unidades sin órdenes esperan. Las rutas siguen y conservas tu plaza.')}</p>
+        <small>${tr('Only the host can pause the timer. You can still play while paused.',
+          'Solo el anfitrión puede pausar el tiempo. Puedes seguir jugando durante la pausa.')}</small></section>
+        <button data-do="clock-toggle" hidden></button>`)
+      return updateClock()
     }
     case 'clock-toggle':
       if(room?.clock) receive(await api.clock(room,room.clock.remainingMs===undefined))
@@ -851,7 +868,10 @@ document.addEventListener('submit',e=>{
 })
 document.addEventListener('input',e=>{
   const input=e.target as HTMLInputElement
-  if(input.id==='clock-minutes') clockMinutes=Number(input.value)
+  if(input.id==='clock-minutes') {
+    clockMinutes=Number(input.value)
+    el('timer-hint').textContent=timerHint(clockMinutes)
+  }
   if(input.id==='find-nation') return filterNations(input.value)
   if(input.id==='code') {
     const previous=taken.join(','), priorSeed=invitationSeed, priorSeats=inviteSeats
