@@ -2,7 +2,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
-import { count, newsText, setLanguage } from '../src/earth/i18n.ts'
+import { tradePanel } from '../src/earth/tradeui.ts'
+import { count, newsText, setLanguage, term } from '../src/earth/i18n.ts'
 import { year } from '../src/earth/content.ts'
 import { report } from '../src/earth/messages.ts'
 
@@ -30,4 +31,33 @@ test('names stay literal when changing the language of a saved report',()=>{
   } finally {setLanguage('en')}
   assert.equal(newsText(last),'Library founded. The governor will manage construction.')
   assert.equal(year(1),'10,000 BC')
+})
+
+test('River Fair terms and receipts change language while city names and orders stay literal',()=>{
+  let game=createGame(['finland'],1,17,'normal',true,true)
+  game=applyCommand(game,0,{type:'found',unit:1,name:'River & Pine'})
+  game=applyCommand(game,0,{type:'seek',unit:3})
+  while(game.turn<20&&!game.trade?.offer) game=applyCommand(game,0,{type:'end'})
+  assert.equal(game.trade?.offer?.from,1)
+  const show=()=>tradePanel(project(game,0),(_,label)=>term(label))
+  const original=show()
+  assert.match(original,/River Fair · Trade offer/)
+  setLanguage('es')
+  try {
+    assert.match(show(),/Feria del Río · Oferta comercial/)
+    assert.match(show(),/Propuesta de la Feria del Río/)
+    assert.match(show(),/River &amp; Pine/)
+    assert.match(show(),/10 cosechas · peaje de 1 de oro/)
+    assert.match(show(),/Aceptar el paso/)
+    setLanguage('en')
+    assert.equal(show(),original)
+    setLanguage('es')
+    game=applyCommand(game,0,{type:'trade',choice:'accept'})
+    assert.match(show(),/10 cosechas restantes/)
+    game=applyCommand(game,0,{type:'end'})
+    assert.match(show(),/Ganancias 2 de oro · Rival 1 de oro/)
+    game=applyCommand(game,0,{type:'trade',choice:'close'})
+    assert.match(show(),/Paso cerrado/)
+    assert.match(show(),/Desviar la ruta/)
+  } finally {setLanguage('en')}
 })
