@@ -8,7 +8,7 @@ import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 
-import { viewDelivery } from './views.mjs'
+import { publicResult, resultColumns, viewDelivery } from './views.mjs'
 import { receiptFor, expired, waitForAbsent, timedOut, clockError, validClock, lobbyClock, nextClock, clockChange } from './turns.mjs'
 
 const hex = bytes => Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('')
@@ -72,7 +72,7 @@ function player(user, civ, seat) {
 
 function summary(code, revision, members, state) {
   const { host, bots, turn, status } = state
-  return { code, revision, host, bots, turn, status, mapSeed: state.mapSeed ?? undefined,
+  return { code, revision, host, bots, turn, status, ...publicResult(state), mapSeed: state.mapSeed ?? undefined,
     ...(state.clock ? {clock:state.clock} : {}),
     ...(state.game?.frontier || state.frontier ? { frontier: true } : {}),
     difficulty: state.difficulty ?? 'normal',
@@ -90,7 +90,7 @@ async function list(db, user) {
   const rows = await db.prepare(`SELECT code, revision, members,
     json_extract(state, '$.host') AS host, json_extract(state, '$.bots') AS bots,
     json_extract(state, '$.turn') AS turn, json_extract(state, '$.status') AS status,
-    json_type(state, '$.game.frontier') AS frontier, json_extract(state,'$.clock') AS timer,
+    json_type(state, '$.game.frontier') AS frontier, json_extract(state,'$.clock') AS timer, ${resultColumns(true)},
     json_extract(state, '$.mapSeed') AS mapSeed, json_extract(state, '$.difficulty') AS difficulty
     FROM worlds WHERE ${membership} ORDER BY updated DESC, code`).bind(user).all()
   return { rooms: rows.results.map(row => summary(row.code, row.revision, JSON.parse(row.members), {...row,clock:row.timer && JSON.parse(row.timer)})) }

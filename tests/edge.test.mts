@@ -352,3 +352,24 @@ test('interleaved D1 campaigns keep positions and exploration identical to isola
     assert.deepEqual((await call('/'+code)).data.view,view)
   }))
 })
+
+test('private Hall projections show the winner and route on older games without downloading a world',async t=>{
+  const {client,db}=server()
+  t.after(()=>db.close())
+  const host=await client('hall-player'),other=await client('hall-outsider')
+  const {code,revision}=(await host('',{civ:'india',bots:1})).data
+  await host('/start',{code,revision})
+  assert.equal((await host('')).data.rooms[0].result,undefined)
+  const state=JSON.parse(db.prepare('SELECT state FROM worlds WHERE code=?').get(code)!.state as string)
+  state.status='finished'
+  state.game.version=1
+  state.game.winner=1
+  for(const [route,projects] of [['earth',['orbit']],['mars',['orbit','reactor','habitat','colony']]] as const) {
+    state.game.players[1].projects=projects
+    db.prepare('UPDATE worlds SET state=? WHERE code=?').run(JSON.stringify(state),code)
+    const row=(await host('')).data.rooms[0]
+    assert.deepEqual(row.result,{civ:state.game.players[1].civ,route})
+    assert.ok(!('game' in row || 'view' in row || 'lastProject' in row))
+    assert.deepEqual((await other('')).data.rooms,[])
+  }
+})

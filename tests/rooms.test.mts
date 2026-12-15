@@ -206,6 +206,10 @@ test('a solo world persists bot turns, reaches a final result and rejects furthe
   assert.equal(world.status, 'finished')
   assert.notEqual(world.view!.winner, null)
   await restart()
+  const records = (await (await request('rooms',solo)).json()).rooms
+  assert.deepEqual(records[0].result,{civ:world.view!.players[world.view!.winner!].civ,route:'mars'})
+  assert.ok(!('view' in records[0] || 'lastProject' in records[0]))
+  assert.deepEqual((await (await request('rooms',await identify())).json()).rooms,[])
   assert.deepEqual(await room('/' + code, solo), world)
   const after = await request('rooms/command', solo, { code, revision: world.revision, command: {type:'end'} })
   assert.equal(after.status, 409)

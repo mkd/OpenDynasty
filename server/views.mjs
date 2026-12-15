@@ -1,4 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Only used by seat-filtered list queries. Project two public fields without
+// retrieving all the game snapshots. Use the actual winner, not the order of
+// the remaining members (a player may have retired and bots have no member).
+export function resultColumns(managed) {
+  const json=managed?'state':'rooms.game'
+  const root=managed?'$.game':'$'
+  const winner=`json_extract(${json}, '${root}.winner')`
+  const field=suffix=>`CASE WHEN ${winner} IS NOT NULL THEN
+    json_extract(${json}, '${root}.players[' || ${winner} || '].${suffix}') END`
+  return `${field('civ')} AS victor, ${field('projects[#-1]')} AS lastProject`
+}
+
+export function publicResult({victor,lastProject}) {
+  if(!victor) return {}
+  return {result:{civ:victor,route:lastProject==='colony'?'mars':'earth'}}
+}
+
 // Only pass projected room responses AFTER authentication and membership checks.
 // The opaque token selects a private baseline, never a room or a user.
 // A rolling log may retain founding events, evict some older entries, then

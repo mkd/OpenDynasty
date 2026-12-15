@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { publicResult, resultColumns } from './views.mjs'
 import { randomBytes } from 'node:crypto'
 import { civs } from '../src/earth/content.ts'
 import { MAX_PLAYERS, validDifficulty } from '../src/earth/types.ts'
@@ -79,7 +80,7 @@ export function openRooms(db) {
   const checkpoints = openCheckpoints(db)
   const summary = 'SELECT rooms.code, host, bots, difficulty, revision, status, turn, mapSeed, turn_clock AS timer'
   const tables = 'FROM rooms LEFT JOIN room_maps USING (code)'
-  const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier
+  const list = db.prepare(`${summary}, json_type(rooms.game, '$.frontier') AS frontier, ${resultColumns(false)}
     ${tables} JOIN seats USING (code) WHERE user = ? ORDER BY updated DESC, rooms.code`)
   const find = db.prepare(`${summary} ${tables} WHERE rooms.code = ?`)
   const members = db.prepare('SELECT user, civ FROM seats WHERE code = ? ORDER BY seat')
@@ -90,8 +91,8 @@ export function openRooms(db) {
   const commit = db.prepare(`UPDATE rooms SET host = ?, bots = ?, status = ?, turn = ?,
     revision = revision + 1, game = ?, updated = ?, turn_clock = ? WHERE code = ? AND revision = ?`)
 
-  function summarize({ frontier, timer, ...meta }) {
-    return { ...meta, ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
+  function summarize({ frontier, timer, victor, lastProject, ...meta }) {
+    return { ...meta, ...publicResult({victor,lastProject}), ...(timer ? {clock:JSON.parse(timer)} : {}), ...(frontier ? { frontier: true } : {}), mapSeed: meta.mapSeed ?? undefined, players: members.all(meta.code) }
   }
   function checkCapacity(user) {
     if (active.get(user).n >= 24) throw new RequestError(409, 'Leave an unused room before creating or joining another.')
