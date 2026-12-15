@@ -5,6 +5,7 @@ import './session.css'
 import { pace, remaining } from './clock.ts'
 import './unitlist.css'
 import './hex-cursor.css'
+import { accessTitle, accessSettings, applyDisplay, displayControls } from './access.ts'
 import { hexCursor } from './hex-cursor.ts'
 import { awaiting, orderList, report, stackList } from './unitlist.ts'
 import { isSoundtrack, soundtracks, type Soundtrack } from './music.ts'
@@ -238,8 +239,19 @@ function help() {
     <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
     <p>Keyboard shortcuts include N for the next unit, U for units awaiting orders, F to found a city, G for Go to and E to end the turn. On touchscreens, tap once to preview a route and again to confirm.</p>`)
 }
+function displayMenu() {
+  modal(accessTitle(),accessSettings())
+}
+displayControls(()=>{
+  if(room?.view) {
+    renderGame(false)
+    map?.refresh()
+  } else renderLobby()
+  displayMenu()
+})
 function menu() {
   modal('OpenDynasty',`
+    <button data-do="display">${accessTitle()}</button>
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">Turn clock · '+remaining(room.clock,api.now())+'</button>':''}
     ${canSave()?'<button data-do="save">Save game</button>':''}
@@ -609,10 +621,12 @@ async function control(key:string) {
       return dialog.close()
     case 'save':return saveGame()
     case 'saves':return saves()
+    case 'display':return displayMenu()
     case 'motion':case 'contrast': {
       const flag=key==='motion'?'reduceMotion':'contrast'
       prefs[flag]=!prefs[flag]
       writePref(flag,String(prefs[flag]))
+      applyDisplay()
       map?.refresh()
       menu()
       el('content').querySelector<HTMLButtonElement>('[data-do="'+key+'"]')?.focus()

@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.reading-settings { display:grid; gap:9px }
+.reading-settings label {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:10px; padding:6px 0; border-bottom:var(--line)
+}
+#content .reading-settings input[type=checkbox] {
+  margin:0; accent-color:var(--mint); width:24px; height:24px; cursor:pointer
+}
+.reading-settings select { max-width:100% }
+html[data-quiet] *,html[data-quiet] *::before,html[data-quiet] *::after {
+  transition:none!important; animation:none!important; scroll-behavior:auto!important
+}
+html[data-contrast] {
+  --ink:white; --gold:#ffe076; --mint:#acffdf; --dim:#ecf6ff; --line:1px solid #90abbe;
+}
+html[data-contrast] :is(#panel,#footer,dialog,#report button,#navigation,.highlight,.civil) { background:#041820 }
+html[data-contrast] :is(p,small,.reason,.kicker) { color:var(--ink) }
+html[data-contrast] .gold:enabled,html[data-contrast] .gold:enabled small { color:#071318 }
+html[data-contrast] button[aria-pressed=true]:enabled {
+  background:#023b4d; border-color:#ffe076; box-shadow:inset 0 -3px #ffe076; color:white
+}
+html[data-contrast] button:disabled { border-style:dashed; color:#ccd5d5 }
+html[data-contrast] :focus-visible { outline:3px solid #fff130; outline-offset:-3px }
+
+/* Keep the canvas in CSS pixels. Scaling an ancestor would displace mouse
+   and touch hit testing, so enlarge the interface typography independently. */
+html[data-scale] :is(#details,#hex-controls,#content,.cs-body,.rt-detail,#settings,#roster,#setup-heading) {
+  font-size:calc(15px * var(--read-scale)); overflow-wrap:anywhere
+}
+html[data-scale] :is(#details,#hex-controls,#content,.cs-body,.rt-detail,#settings,#roster,#setup-heading)
+:is(button,input:not([type=checkbox]),select,p,label,summary,.order-state) {
+  font-size:calc(14px * var(--read-scale)); overflow-wrap:anywhere; min-width:0; max-width:100%
+}
+html[data-scale] :is(#details,#hex-controls,#content,.cs-body,.rt-detail,#settings,#roster,#setup-heading)
+:is(small,.kicker) { font-size:calc(12px * var(--read-scale)); white-space:normal; overflow-wrap:anywhere }
+html[data-scale] :is(#tabs,#footer,#report,.rt-action) button { font-size:calc(13px * var(--read-scale)); white-space:normal }
+html[data-scale] :is(.between,.cs-line,.cs-modes,.map-picker,.cs-filters,.modes) { flex-wrap:wrap }
+html[data-scale] :is(.cs-yields,.unit-orders,.grid,.ai-setup) { grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)) }
+html[data-scale] #found-city { grid-template-columns:minmax(0,1fr) }
+html[data-scale] .cs-body { grid-template-columns:minmax(0,1fr) minmax(0,1fr) }
+html[data-scale] :is(#found-city input,.cs-search input) { min-height:44px }
+html[data-scale] #footer .order-tools span { display:none }
+html[data-scale] #game[data-size=compact] { --sheet:calc(138px + env(safe-area-inset-bottom)) }
+html[data-scale] #setup { overflow:auto; grid-template-rows:auto minmax(190px,1fr) auto }
+html[data-scale] #roster { min-height:175px }
+
+html[data-scale] .ai-setup select { width:100% }
+html[data-scale] .cs-title h2 { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+html[data-scale] .rt-action { flex-wrap:wrap }
+html[data-large] :is(button,select,input:not([type=checkbox]),summary,.reading-settings label) {
+  min-height:44px!important; min-width:44px!important
+}
+html[data-large] .playing header { height:auto; min-height:56px }
+html[data-large] .playing header nav { gap:3px }
+html[data-large] #game[data-size=compact] { --sheet:calc(128px + env(safe-area-inset-bottom)) }
+html:is([data-scale],[data-large],:lang(es)) #tabs {
+  overflow:auto; scrollbar-width:thin; scroll-padding-inline:6px
+}
+html:is([data-scale],[data-large],:lang(es)) #tabs button { flex-shrink:0; padding-inline:8px }
+html:is([data-scale],[data-large],:lang(es)) #footer .gold { overflow-wrap:anywhere }
+html:is([data-scale],[data-large],:lang(es)) .cs-title h2 { max-height:2.4em; overflow:auto }
+html:lang(es) .unit-orders button { overflow-wrap:anywhere }
+@media (min-width:1000px) {
+  html[data-scale] #game { --tray:clamp(380px,33vw,520px) }
+}
+@media (max-width:760px) {
+  html[data-scale] #setup { align-self:stretch }
+  html[data-scale] #world { display:none }
+  html[data-scale] #lobby { grid-template-rows:minmax(0,1fr) }
+  html[data-scale] .cs-title { flex-wrap:wrap }
+  html[data-scale] .cs-title h2 { min-width:100px }
+  html[data-large] .playing header nav [data-do=help] { display:none }
+}
+@media (max-width:520px) {
+  html[data-large] #register { display:none }
+  html[data-large] #panel-toggle,html[data-large] #sheet-size { flex-shrink:0 }
+  html[data-large] #navigation .row { max-width:170px }
+  html[data-scale] #content { padding:10px }
+  html[data-scale] :is(.cs-body,.cs-orders,.cs-ledger) { max-width:100% }
+}

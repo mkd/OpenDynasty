@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { prefs } from './preferences.ts'
 // Orthographic projection of the same tile data used by the game. The pin is
 // the center of the selected civilization's actual starting tile.
 import { terrain, coord, coordinates, world, origin } from './geography.ts'
@@ -47,7 +48,7 @@ export function globe(canvas:HTMLCanvasElement) {
     if(!changed&&!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
     const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))
     const begin=performance.now()
-    const instant=changed || first || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const instant=changed || first || prefs.reduceMotion || matchMedia('(prefers-reduced-motion: reduce)').matches
     first=false
     cancelAnimationFrame(frame)
     function spin(time:number) {
