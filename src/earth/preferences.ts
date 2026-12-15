@@ -11,6 +11,8 @@ export const displays=['cinematic','sculpted','tactical'] as const
 export const densities=['quiet','natural','abundant'] as const
 const choice=readPref('formation')
 export const prefs={
+  reduceMotion:readPref('reduceMotion')==='true',
+  contrast:readPref('contrast')==='true',
   formation:formations.find(id=>id===choice)??'vanguard',
   wildlife:densities.find(id=>id===readPref('wildlife'))??'natural',
   grid:readPref('grid')!=='false',

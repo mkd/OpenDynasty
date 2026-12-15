@@ -8,6 +8,7 @@ import { displayWorld, validMapSeed } from './geography.ts'
 import type { HoverAction } from './hover.ts'
 import { combatCue, movementCue, readyForOrders as available } from './duty.ts'
 import { roster } from './roster.ts'
+import { eventHighlights, freshEvents } from './events.ts'
 import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
 import { civs, techs, year } from './content.ts'
@@ -201,7 +202,10 @@ function menu() {
     ${room?'<p>'+mapName(room.mapSeed)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
     ${canSave()?'<button data-do="save">Save game</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
-    ${room?.view?`<button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
+    ${room?.view?`<button data-do="log">Chronicle</button>
+    <button data-do="motion" aria-pressed="${prefs.reduceMotion}">Reduce map motion · ${prefs.reduceMotion?'On':'Off'}</button>
+    <button data-do="contrast" aria-pressed="${prefs.contrast}">High-contrast crests · ${prefs.contrast?'On':'Off'}</button>
+    <button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
     <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
     <button data-do="help">How to play</button>
     <button data-do="mix">Music and sound settings</button>
@@ -356,7 +360,7 @@ function outcome() {
     <button data-do="back" class="gold">Return to worlds</button><button data-do="close">Inspect Earth</button>`)
 }
 function receive(next:Room,cmd?:Command) {
-  const before=room?.view
+  const before=room?.code===next.code?room.view:null
   const v=next.view
   room=next
   profile()
@@ -382,8 +386,11 @@ function receive(next:Room,cmd?:Command) {
   else s.unit=null
   if(cmd) s.route=false
   score.setEra(v.self.era)
+  const fresh=freshEvents(before,v)
+  const highlights=eventHighlights(fresh)
+  // Prefer one urgent cue per update, even after a slow multiplayer poll.
+  // The complete seat-local list stays available in the chronicle.
   const cue=before?combatCue(before.self,v.self):undefined
-  if(cue) score.play(cue)
   if(v.winner!==null&&before?.winner!==v.winner) {
     closeCity()
     document.querySelectorAll<HTMLDialogElement>('dialog[open]').forEach(x=>x.close())
@@ -393,21 +400,22 @@ function receive(next:Room,cmd?:Command) {
   else {
     const learned=v.self.techs.length>before.self.techs.length
     const recruited=changed && awaiting(v).some(x=>x.trained===v.turn)
-    if(learned) {
-      score.play('research')
-      message('Discovered '+techs[v.self.techs.at(-1)!].name)
-    }
-    if(recruited) score.play('recruit')
-    // Only the owner's actual movement creates an effect. An order
-    // targeting a later turn or an unseen bot cannot trigger footsteps.
-    const manual=cmd?.type==='move'||cmd?.type==='goto'
-    const move=!cue && (changed||manual)?movementCue(before,v):undefined
-    if(move) score.move(move.unit,move.to)
-    if(!cue && !learned && !recruited && !move) {
-      if(changed) score.play('turn')
-      else if(cmd) score.play(cmd.type==='found'?'found':
-        ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
-    }
+    const headline=highlights[0]
+    const manual=cmd?.type==='move'||cmd?.type==='goto'||cmd?.type==='seek'
+    const move=(changed||manual)?movementCue(before,v):undefined
+    if(cue) score.play(cue)
+    else if(headline?.kind==='trade'||headline?.kind==='contact') score.play('join')
+    else if(learned) score.play('research')
+    else if(recruited) score.play('recruit')
+    else if(move) score.move(move.unit,move.to)
+    else if(changed) score.play('turn')
+    else if(cmd) score.play(cmd.type==='found'?'found':
+      ['improve','build','festival','rush'].includes(cmd.type)?'build':'select')
+    if(headline && highlights.length>1) {
+      const n=highlights.length-1
+      message(headline.text+' · '+n+(n===1?' more report':' more reports')+' in Chronicle')
+    } else if(learned) message('Discovered '+techs[v.self.techs.at(-1)!].name)
+    else if(headline && headline!==fresh.at(-1)) message(headline.text)
   }
   renderGame((changed&&s.section==='land')||cmd?.type==='found'||cmd?.type==='build'||cmd?.type==='research')
   if(cmd?.type==='found') {
@@ -509,6 +517,15 @@ async function control(key:string) {
   switch(key) {
     case 'save':return saveGame()
     case 'saves':return saves()
+    case 'motion':case 'contrast': {
+      const flag=key==='motion'?'reduceMotion':'contrast'
+      prefs[flag]=!prefs[flag]
+      writePref(flag,String(prefs[flag]))
+      map?.refresh()
+      menu()
+      el('content').querySelector<HTMLButtonElement>('[data-do="'+key+'"]')?.focus()
+      return
+    }
     case 'grid':prefs.grid=!prefs.grid;writePref('grid',String(prefs.grid));map?.refresh();dialog.close();return
     case 'mapstyle':
     case 'inspect':dialog.close();return inspect(v!,s.unit,()=>{map?.refresh();renderGame(false)},key==='inspect')
@@ -564,7 +581,7 @@ async function control(key:string) {
     }
     case 'economy':return modal('Empire income',summary(v!))
     case 'log':return modal('Chronicle',v!.self.news.slice().reverse().map(e=>
-      `<div class="line"><small>${year(e.turn)} · Turn ${e.turn}</small><p>${escapeHtml(e.text)}</p>
+      `<div class="line"><small>${year(e.turn)} · Turn ${e.turn}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(e.text)}</p>
       ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">Locate</button>'}</div>`).join(''))
   }
 }

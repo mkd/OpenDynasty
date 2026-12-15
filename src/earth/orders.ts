@@ -102,7 +102,7 @@ export function march(g:Game,u:Unit,route?:Route) {
       }
     }
     if(!path) {
-      news(g,u.owner,'Route blocked. Choose a new destination.',u.tile,'blocked',u.id)
+      news(g,u.owner,'Route blocked. No clear path remains. Choose a new destination.',u.tile,'blocked',u.id)
       u.target=null
       break
     }

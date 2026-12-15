@@ -12,7 +12,7 @@ import type { Kind,View } from './types.ts'
 type Study={kind:Kind,ground:Terrain,era:number,title:string}
 const choices={vanguard:'Vanguard',company:'Company',column:'Column'}
 const modes={
-  cinematic:['Cinematic','Detailed illustrations at rest. Units switch to animated 3D as they march.'],
+  cinematic:['Cinematic','Painted formations keep the same appearance as they travel and zoom.'],
   sculpted:['Sculpted','Animated 3D units and modeled settlements. Drag the preview to rotate.'],
   tactical:['Tactical','Smaller figures and stronger hex lines make movement easier to plan.']
 }
@@ -58,7 +58,7 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     <section class="nature-guide" hidden></section>`
   document.body.append(sheet)
   const hero=sheet.querySelector('canvas')!,select=sheet.querySelector('select')!
-  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const reduce=prefs.reduceMotion||matchMedia('(prefers-reduced-motion: reduce)').matches
   const stop=new AbortController()
   const panel=sheet.querySelector<HTMLElement>('.nature-guide')!
   const units=sheet.querySelector<HTMLElement>('.unit-studies')!
@@ -95,15 +95,15 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
   function animate(t:number) {
     if(!sheet.open) return
     if(!panel.hidden) {
-      if(!reduce.matches) guide?.animate(t)
-    } else if(orbit&&(walk||!reduce.matches)&&t-last>(walk?50:85)) {paint(t);last=t}
+      if(!reduce) guide?.animate(t)
+    } else if(orbit&&(walk||!reduce)&&t-last>(walk?50:85)) {paint(t);last=t}
     frame=requestAnimationFrame(animate)
   }
   hero.onpointerdown=e=>{hero.setPointerCapture(e.pointerId);drag=e.clientX}
   hero.onpointermove=e=>{
     if(!hero.hasPointerCapture(e.pointerId)) return
     if(!orbit) {orbit=true;show()}
-    angle+=(e.clientX-drag)*.023;drag=e.clientX;paint(reduce.matches && !walk?0:performance.now())
+    angle+=(e.clientX-drag)*.023;drag=e.clientX;paint(reduce && !walk?0:performance.now())
   }
   select.onchange=show
   sheet.onclick=e=>{
