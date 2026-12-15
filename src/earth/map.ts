@@ -13,7 +13,7 @@ import { resourceAt } from './resources.ts'
 import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
-import { CHUNK, Landscape, mapColor, index, ellipse } from './paint.ts'
+import { Landscape, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { closeUnit, drawFormation } from './models.ts'
@@ -25,7 +25,6 @@ type Motion = { dx:number, dy:number, start:number }
 const clamp = (v:number,lo:number,hi:number)=>Math.max(lo,Math.min(v,hi))
 const wrap = (x:number)=>(x%WIDTH+WIDTH)%WIDTH
 const short = (x:number)=>wrap(x+WIDTH/2)-WIDTH/2
-const squash=.74
 const duration=550
 const fogScale=5
 function distance(a:Point,b:Point) { return Math.hypot(a.x-b.x,a.y-b.y) }
@@ -186,8 +185,7 @@ export class EarthMap {
   }
   private constrain(zoom:number) {
     // Limit the number of detailed chunks in view. The minimap always shows Earth.
-    const min=Math.max(26,this.width/(WIDTH-1),this.height/(HEIGHT*squash),
-      Math.sqrt(this.width*this.height/600))
+    const min=minimumZoom(this.width,this.height)
     return clamp(zoom,min,Math.max(min,245))
   }
   private resize() {
@@ -430,12 +428,7 @@ export class EarthMap {
     const c=this.background.getContext('2d',{alpha:false})!
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
 
-    for(let row=CHUNK*Math.floor(top/CHUNK); row<bottom;row+=CHUNK) {
-      for(let col=CHUNK*Math.floor(left/CHUNK);col<right;col+=CHUNK) {
-        const chunk=this.terrain.chunk(wrap(col),row)
-        c.drawImage(chunk,(col-left)*w,(row-top)*h,w*CHUNK+.5,h*CHUNK+.5)
-      }
-    }
+    this.terrain.draw(c,left,top,w,h,this.width,this.height)
     // Supersample the hex silhouette before scaling for soft fog edges.
     const fx=Math.floor(left)-1,fy=Math.floor(top)-1
     this.fog.width=(Math.ceil(right)-fx+1)*fogScale;this.fog.height=(Math.ceil(bottom)-fy+1)*fogScale

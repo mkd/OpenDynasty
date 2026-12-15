@@ -1,12 +1,26 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original, editable terrain artwork (CC BY-SA 4.0). Chunks are presentation only.
-import { HEIGHT, hexAt, hexCenter, terrain } from './geography.ts'
+import { HEIGHT, WIDTH, hexAt, hexCenter, terrain } from './geography.ts'
 import { channels, river } from './channels.ts'
 import { CHUNK, GRAIN, SIZE, TEXTURE_TILES, Relief, index, random, surfaceNoise } from './relief.ts'
 import { clearGrove, grove, sway, type Plant } from './woodland.ts'
 
 export { CHUNK, mapColor, index } from './relief.ts'
 export type Brush = CanvasRenderingContext2D
+
+// Keep the usual 48-patch working set when possible. A large viewport can
+// borrow up to 16 more slots, for about 166 MiB of RGBA and depth rasters
+// (64 × (800² × 4 + 400²)). Shared ocean textures and paths are separate.
+const normalSlots=48, maxSlots=64
+export const squash=.74
+export function minimumZoom(width:number,height:number) {
+  let zoom=Math.max(26,width/(WIDTH-1),height/(HEIGHT*squash),Math.sqrt(width*height/600))
+  // Extreme aspect ratios can cross many seams despite the area limit.
+  // Reserve one partial patch per axis for every possible camera position.
+  while((Math.ceil(width/(CHUNK*zoom))+1)*(Math.ceil(height/(CHUNK*zoom*squash))+1)>maxSlots)
+    zoom*=1.05
+  return zoom
+}
 
 export function ellipse(c:Brush, x:number,y:number,rx:number,ry:number,color:string) {
   c.fillStyle=color
@@ -116,6 +130,7 @@ function swell(c:Brush) {
 type Patch={ canvas:HTMLCanvasElement, sea?:Path2D, surf?:Path2D[], depth?:Uint8Array, boughs:Plant[] }
 export class Landscape {
   private cache=new Map<number,Patch>()
+  private slots=normalSlots
   private ocean=new Map<number,Patch>()
   private relief=new Relief()
   private waves?:CanvasPattern
@@ -139,14 +154,49 @@ export class Landscape {
     return !layer.depth || layer.depth[(y-top*SIZE)*SIZE+x-left*SIZE]<179
   }
 
-  chunk(left:number,top:number) {
-    const key=index(left,top)
+  // Mark the whole viewport as recently used before the first cache miss.
+  // Otherwise a pan to the west can evict an eastern patch still needed in
+  // this frame. Shoreline checks and animations also need all patches later.
+  draw(c:Brush,left:number,top:number,w:number,h:number,width:number,height:number) {
+    const cells=[]
+    for(let row=CHUNK*Math.floor(top/CHUNK);row<top+height/h;row+=CHUNK) {
+      for(let col=CHUNK*Math.floor(left/CHUNK);col<left+width/w;col+=CHUNK) {
+        const x=(col%WIDTH+WIDTH)%WIDTH
+        this.touch(index(x,row))
+        cells.push({col,row,x})
+      }
+    }
+    this.slots=Math.max(normalSlots,cells.length)
+    this.trim(this.slots)
+    for(const {col,row,x} of cells) {
+      c.drawImage(this.chunk(x,row),(col-left)*w,(row-top)*h,w*CHUNK+.5,h*CHUNK+.5)
+    }
+  }
+
+  private trim(limit:number) {
+    while(this.cache.size>limit) this.cache.delete(this.cache.keys().next().value!)
+  }
+
+  private touch(key:number) {
     const hit=this.cache.get(key)
     if(hit) {
       this.cache.delete(key)
       this.cache.set(key,hit)
-      return hit.canvas
     }
+    return hit
+  }
+
+  chunk(left:number,top:number) {
+    const key=index(left,top)
+    const hit=this.touch(key)
+    if(hit) return hit.canvas
+    this.trim(this.slots-1)
+    const layer=this.rasterize(left,top)
+    this.cache.set(key,layer)
+    return layer.canvas
+  }
+
+  protected rasterize(left:number,top:number):Patch {
     const offshore=oceanKey(left,top)
     let layer=this.ocean.get(offshore)
     if(!layer) {
@@ -187,9 +237,7 @@ export class Landscape {
       layer={canvas,...water,boughs}
       if(offshore>=0) this.ocean.set(offshore,layer)
     }
-    this.cache.set(key,layer)
-    if(this.cache.size>48) this.cache.delete(this.cache.keys().next().value!)
-    return layer.canvas
+    return layer
   }
 
   animate(c:Brush,t:number,left:number,top:number,w:number,h:number,width:number,height:number,
