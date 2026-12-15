@@ -127,6 +127,8 @@ for (const [width, height, dpr] of [[1920, 1080, 1], [1920, 1080, 2], [1366, 768
       await page.keyboard.press('f')
       await expect(page.getByRole('dialog', { name: 'Turku' })).toBeVisible()
       await button(page, 'Close city').click()
+      await expect(page.getByRole('dialog',{name:'Turku'})).toBeHidden()
+      await expect(button(page,'Delegate to worker')).toBeVisible()
       await button(page, 'Delegate to worker').click()
       await expect(tip).toContainText('Meet at the River Fair')
       await tip.getByRole('button', { name: 'Select explorer' }).click()
@@ -214,6 +216,8 @@ test('muted keyboard play reaches the inland site and preserves a refused agreem
   await expect(page.getByRole('dialog', { name: 'Turku' })).toBeVisible()
   await press('Close city')
   await press('Delegate to worker')
+  // An order must be acknowledged before another hotkey can be sent.
+  await expect(button(page,'Delegate to worker')).toHaveCount(0)
   await endTurn(page, 4)
   await endTurn(page, 5)
   await press('Review agreements')

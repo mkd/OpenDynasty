@@ -188,6 +188,9 @@ body:not(.playing) #date { display:none }
 @media (max-width:760px) and (orientation:portrait) {
   #details:has(.frontier-guide):has(#found-city,[data-seek]) > :is(.unitlist,.frontier-guide,#found-city,[data-seek]) { order:-1 }
   #details .frontier-guide { gap:4px; padding:6px 9px }
+  /* A narrow font fallback can wrap the tip and push the primary action
+     behind the footer. Show the decision before the horizontal unit strip. */
+  #details:has(.frontier-guide) > :is(.frontier-guide,#found-city,[data-seek]) { order:-2 }
   #details .frontier-guide > button { min-height:38px }
   #details .frontier-guide .plain { min-width:32px; min-height:30px }
   #details [data-seek] { min-height:44px; padding:8px 10px }

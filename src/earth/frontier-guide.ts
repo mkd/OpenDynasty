@@ -41,7 +41,7 @@ export function frontierGuide(v:View,actions:Command[],selected:number|null) {
       return prompt('site',tr('Choose a site','Elige un lugar'),tr('The harbor has fish. Inland stone lies closer to the River Fair.','El puerto tiene pescado. La piedra del interior está más cerca de la Feria del Río.'),
         `<button data-focus="${f.inland}">${tr('Locate inland site','Ver sitio interior')}</button>`)
     return prompt('site',tr('Harbor or inland?','¿Puerto o interior?'),
-      tr('Fish after Sailing here. Inland, get stone after Masonry and reach the fair sooner. Moving costs time.','Aquí podrás pescar con Navegación. En el interior tendrás piedra con Albañilería y llegarás antes a la feria. Moverte lleva tiempo.'),
+      tr('Sailing unlocks harbor fish. Walk inland for stone after Masonry and a shorter trip to the fair.','Navegación permite pescar. En el interior hay piedra con Albañilería y la feria queda más cerca.'),
       readyForOrders(settler)?action({type:'goto',unit:settler.id,tile:f.inland},tr('Walk inland','Ir al interior')):'')
   }
   const worker=mine.find(u=>u.kind==='worker'&&readyForOrders(u))
