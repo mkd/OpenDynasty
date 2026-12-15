@@ -46,3 +46,15 @@ test('a language switch changes countdown labels without changing a host deadlin
   setLanguage('en')
   assert.equal(remaining(clock,50000),'Grace 1:00')
 })
+
+import { fieldGuide } from '../src/earth/help.ts'
+test('the field guide distinguishes managed accounts from guest campaigns in each language',t=>{
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  assert.match(fieldGuide(true),/guarda tus mundos en tu cuenta/)
+  assert.doesNotMatch(fieldGuide(true),/guest|invitado|Move across|Other civilizations/)
+  assert.match(fieldGuide(false),/14 días/)
+  assert.match(fieldGuide(false),/la colonia de Marte/)
+  setLanguage('en')
+  assert.match(fieldGuide(false),/14-day guest/)
+})

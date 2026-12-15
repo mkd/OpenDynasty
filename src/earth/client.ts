@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { displayDate, turnDate } from './calendar.ts'
 import { openEmpire, closeEmpire, refreshEmpire } from './empire.ts'
+import { fieldGuide } from './help.ts'
 import { term, tr, count, newsText } from './i18n.ts'
 import {version} from '../../package.json'
 import './hover.css'
@@ -88,7 +89,7 @@ function sound(on:boolean) {
   writePref('muted',String(!on))
   score.setEnabled(on)
   audioButton.setAttribute('aria-pressed',String(on))
-  audioButton.title=on?'Mute music and sounds':'Enable music and sounds'
+  audioButton.title=on?tr('Mute music and sounds','Silenciar música y sonidos'):tr('Enable music and sounds','Activar música y sonidos')
 }
 function message(text:string) {
   const sheet=document.querySelector('dialog[open]:not(#modal)')
@@ -266,51 +267,37 @@ function showPlaying() {
   const ready=score.readySamples()
   const banks=el('ready-samples')
   banks.hidden=!enabled||!ready.length
-  if(!banks.hidden) banks.textContent='Stereo samples loaded · '+ready.join(' · ')
+  if(!banks.hidden) banks.textContent=tr('Stereo samples loaded · ','Muestras estéreo cargadas · ')+ready.map(term).join(' · ')
   for(const button of dialog.querySelectorAll<HTMLButtonElement>('[data-preview]')) {
     button.disabled=!enabled || !(button.dataset.preview==='nature'||button.dataset.preview==='shore'?prefs.ambience:prefs.effects)
   }
 }
 function soundPanel() {
-  modal('Music and sound',`<button data-do="toggle">${enabled?'Mute all':'Enable audio'}</button>
-    <label class="album">Soundtrack<select id="soundtrack">${Object.entries(soundtracks).map(([key,title])=>
-      `<option value="${key}" ${key===soundtrack?'selected':''}>${title}</option>`).join('')}</select></label>
+  modal(tr('Music and sound','Música y sonido'),`<button data-do="toggle">${enabled?tr('Mute all','Silenciar todo'):tr('Enable audio','Activar sonido')}</button>
+    <label class="album">${tr('Soundtrack','Banda sonora')}<select id="soundtrack">${Object.entries(soundtracks).map(([key,title])=>
+      `<option value="${key}" ${key===soundtrack?'selected':''}>${term(title)}</option>`).join('')}</select></label>
     <small id="playing-track"></small>
-    <label>Music<input id="music" type="range" min="0" max="100" value="${Math.round(prefs.music*100)}"></label>
-    <label>Ambient sounds<input id="ambience" type="range" min="0" max="100" value="${Math.round(prefs.ambience*100)}"></label>
+    <label>${tr('Music','Música')}<input id="music" type="range" min="0" max="100" value="${Math.round(prefs.music*100)}"></label>
+    <label>${tr('Ambient sounds','Sonidos ambientales')}<input id="ambience" type="range" min="0" max="100" value="${Math.round(prefs.ambience*100)}"></label>
     ${listeningControls()}
-    <label>Sound effects<input id="effects" type="range" min="0" max="100" value="${Math.round(prefs.effects*100)}"></label>
-    <div class="kicker">Preview sounds</div>
-    <div class="row sound-tests"><button data-preview="nature">${icon('wood')} Nature</button>
-      <button data-preview="march">${icon('guard')} March</button>
-      <button data-preview="recruit">${icon('tower')} Recruit</button></div>
-    <div class="row sound-tests"><button data-preview="shore">${icon('port')} Shore</button>
-      <button data-preview="battle">${icon('treaty')} Battle</button>
-      <button data-preview="trade">${icon('coin')} Trade</button></div>
+    <label>${tr('Sound effects','Efectos de sonido')}<input id="effects" type="range" min="0" max="100" value="${Math.round(prefs.effects*100)}"></label>
+    <div class="kicker">${tr('Preview sounds','Probar sonidos')}</div>
+    <div class="row sound-tests"><button data-preview="nature">${icon('wood')} ${term('Nature')}</button>
+      <button data-preview="march">${icon('guard')} ${term('March')}</button>
+      <button data-preview="recruit">${icon('tower')} ${term('Recruit')}</button></div>
+    <div class="row sound-tests"><button data-preview="shore">${icon('port')} ${term('Shore')}</button>
+      <button data-preview="battle">${icon('treaty')} ${term('Battle')}</button>
+      <button data-preview="trade">${icon('coin')} ${term('Trade')}</button></div>
     ${captionControls()}
     <small id="ready-samples" hidden></small>
-    <small>Towns and music change with the era. Sound settings are saved on this device.</small>`)
+    <small>${tr('Towns and music change with the era. Sound settings are saved on this device.','Las ciudades y la música cambian con la época. Los ajustes de sonido se guardan en este dispositivo.')}</small>`)
   showPlaying()
 }
 function manageCity(id:number) {
   openCity(room!.view!,id,cmd=>void run(()=>send(cmd)),pickUnit)
 }
 function help() {
-  modal('A race to Mars',`
-    <h3>${turnDate(1)}</h3><p>Earth uses historical homelands. New World generates continents with balanced river starts. Shuffle the map to see another layout. The host chooses the map for everyone. Each civilization starts with 100 gold. Choose up to 15 rivals. Easy rivals favor peace, Normal rivals balance growth and diplomacy, and Hard rivals invest early in expansion and science. Select your settler, then found a city. The city governor starts building as technologies unlock. Train another settler to expand at least three hexes away.</p>
-    <h3>Move across the world</h3><p>Select a unit and one of its six neighboring hexes highlighted for movement. Drag the world to pan. Zoom with the wheel or pinch. Select Go to for longer journeys or to move onto your own city or unit. Sailing opens coastal waters, Ocean navigation unlocks the open sea.</p>
-    <p>Automate workers and explorers to take their actions at turn end. Improvements supply nearby cities within two hexes. Building another improvement replaces the current one. Rest to regain health.</p>
-    <h3>Resources</h3><p>Each citizen automatically works one resource on the city hex or a neighboring hex. Fruit and deer provide food from the start. Learn Sailing to fish, or Masonry to work stone and gold. Open Local resources in a city to see its yields.</p>
-    <p>Hover over a resource or select its hex to see details in the side panel. Open Map style and choose Nature to browse animals and trees or change how often wildlife appears. Wild animals leave the hex when a unit arrives. They have no effect on harvests.</p>
-    <h3>Unit orders</h3><p>Choose Awaiting orders next to End turn to review idle units. New recruits appear first. Select a numbered stack to see every unit on its hex. Open Garrison in a city to review its defenders. Hover over a unit or city for details and quick orders. Zoom in to see a unit on watch or holding its ground. A badge shows its orders. Go to previews the path and travel time. The first turn uses remaining movement. A ≈ marks an estimate beyond sight. Sentry wakes if an enemy comes within two hexes. Fortify holds a fresh combat unit in place and raises its defense next turn. Recover rests until fully healed. Wait skips one turn. Use Wake to resume manual control.</p>
-    <p>Look in a city’s Units tab for land, naval, air and civilian roles. Train ships in a coastal city. Fleets return to friendly ports with Go to. Aircraft can contest occupied hexes but cannot capture cities. A single-use unit retires after one clash.</p>
-    <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
-    <h3>Living Frontiers</h3><p>In Solo, choose Living Frontiers to meet one AI at a river crossing. Settle at the harbor or walk inland for a shorter trip to the fair. Select an explorer and choose Seek neighbors. The explorer stops on contact. Open World to consider an agreement.</p>
-    <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
-    <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
-    <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
-    <p>Press M to focus the map. Move the cursor with Q W, A D and Z X. Shift and the arrows pan the view. Enter confirms the action shown in the inspector. Press G to preview a route or R to research.</p>
-    <p>Keyboard shortcuts include N for the next unit, U for units awaiting orders, F to found a city, G for Go to and E to end the turn. On touchscreens, tap once to preview a route and again to confirm.</p>`)
+  modal(tr('A race to Mars','La carrera a Marte'),fieldGuide(api.managed))
 }
 function labelMap(v:View) {
   document.title='OpenDynasty · '+mapName(v.mapSeed,!!v.frontier)
@@ -850,7 +837,7 @@ document.addEventListener('input',e=>{
     if(input.id==='music') score.setMusicVolume(level)
     else if(input.id==='ambience') score.setAmbienceVolume(level)
     else score.setEffectsVolume(level)
-    if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent='Mute all'}
+    if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent=tr('Mute all','Silenciar todo')}
     showPlaying()
   }
   if(input.id==='bots' || input.id==='difficulty') {
@@ -866,7 +853,7 @@ document.addEventListener('input',e=>{
     soundtrack=input.value
     writePref('soundtrack',soundtrack)
     score.setSoundtrack(soundtrack)
-    if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent='Mute all'}
+    if(!enabled) {sound(true);el('content').querySelector('[data-do="toggle"]')!.textContent=tr('Mute all','Silenciar todo')}
     showPlaying()
   }
 })
