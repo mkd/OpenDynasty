@@ -65,3 +65,53 @@ test('civil upgrades preserve origin, automation can be cancelled, and legacy or
   assert.deepEqual(alternatives(project(legacy.g,0),legacy.u),[])
   assert.throws(()=>applyCommand(legacy.g,0,{type:'upgrade',unit:legacy.u.id,choice:'legion'}),/new campaign/)
 })
+
+import { comparison, successor } from '../src/earth/upgrades.ts'
+import { roster, kinds } from '../src/earth/roster.ts'
+import { techs } from '../src/earth/content.ts'
+import { strength } from '../src/earth/rules.ts'
+
+test('two ages of same-role progress discount a voluntary refit and preserve the original choice',()=>{
+  const g=applyCommand(createGame(['egypt','japan'],0,undefined,'normal',false,'living'),0,{type:'found',unit:1})
+  const p=g.players[0],city=g.cities[0]
+  p.techs=['engineering']
+  p.era=2
+  const crew=addUnit(g,0,'worker',city.tile)
+  const v=project(g,0)
+  assert.equal(successor(v,city,'worker'),'engineer')
+  assert.equal(successor(v,city,'engineer'),undefined)
+  assert.match(comparison(v,crew,'engineer'),/Save 13 gold/)
+  assert.equal(upgradeQuote(crew,'engineer',p,g.cities).price,26)
+  p.gold=25
+  const command={type:'upgrade',unit:crew.id,choice:'engineer',price:0}
+  assert.throws(()=>applyCommand(g,0,command),/Need 1 more gold/)
+  p.gold=26
+  const paid=applyCommand(g,0,command)
+  assert.equal(paid.players[0].gold,0)
+  assert.equal(paid.units.find(u=>u.id===crew.id)?.kind,'engineer')
+  assert.equal(applyCommand(g,0,{type:'build',city:city.id,choice:'worker'}).cities[0].building,'worker')
+  p.techs.push('robotics')
+  assert.equal(successor(project(g,0),city,'worker'),'exosuit')
+  assert.equal(successor(v,{...city,owner:1},'worker'),undefined)
+})
+
+test('every suggested successor preserves role, mobility, sight and actual strength',()=>{
+  const g=applyCommand(createGame(['finland','egypt'],0,undefined,'normal',false,'living'),0,{type:'found',unit:1})
+  const c=g.cities[0],p=g.players[0]
+  p.era=5
+  p.techs=Object.keys(techs)
+  const v=project(g,0)
+  let pairs=0
+  for(const kind of kinds) {
+    const next=successor(v,c,kind)
+    if(!next) continue
+    const a=roster[kind],b=roster[next]
+    pairs++
+    assert.equal(b.skill,a.skill)
+    assert.equal(b.domain,a.domain)
+    assert.ok(b.moves>=a.moves && b.sight>=a.sight)
+    assert.ok(strength({kind:next},p)>=strength({kind},p))
+    assert.ok(b.cost>a.cost)
+  }
+  assert.ok(pairs>15)
+})
