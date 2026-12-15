@@ -30,10 +30,18 @@ export function frontierGuide(v:View,actions:Command[],selected:number|null) {
   if(!v.self.founded) {
     const settler=mine.find(u=>u.kind==='settler')
     if(!settler||selected!==settler.id||hidden.has('site')) return ''
-    const go=settler.tile===f.harbor&&readyForOrders(settler)
+    if(settler.tile===f.inland)
+      return prompt('site','At the inland site',
+        'Masonry unlocks stone. Found a city here to collect the toll on a signed River Fair route.'+
+        (settler.moves?'':' End the turn to recover movement.'),'')
+    if(settler.target===f.inland)
+      return prompt('site','Walking inland','End the turn to continue. The settler will stop at the inland site for your orders.','')
+    if(settler.tile!==f.harbor)
+      return prompt('site','Choose a site','The harbor has fish. Inland stone lies closer to the River Fair.',
+        `<button data-focus="${f.inland}">Locate inland site</button>`)
     return prompt('site','Harbor or inland?',
       'Fish after Sailing here. Inland, get stone after Masonry and reach the fair sooner. Moving costs time.',
-      go?action({type:'goto',unit:settler.id,tile:f.inland},'Walk inland'):`<button data-focus="${f.inland}">Locate inland site</button>`)
+      readyForOrders(settler)?action({type:'goto',unit:settler.id,tile:f.inland},'Walk inland'):'')
   }
   const worker=mine.find(u=>u.kind==='worker'&&readyForOrders(u))
   if(worker&&(selected===null||selected===worker.id)&&!hidden.has('worker')&&v.turn<=6)

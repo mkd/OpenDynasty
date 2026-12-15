@@ -59,3 +59,18 @@ test('three tips can be dismissed independently without changing orders',()=>wit
   resetTips()
   assert.match(details(2),/Delegate local work/)
 }))
+
+test('the inland tip follows actual movement and stops referring to fish after arrival',()=>withWorld(17,()=>{
+  resetTips()
+  let game=createGame(['finland'],1,17,'normal',true)
+  const tile=game.frontier!.inland
+  const panel=()=>council(project(game,0),{section:'land',unit:1,tile:game.units[0].tile,route:false},[])
+  game=applyCommand(game,0,{type:'goto',unit:1,tile})
+  assert.match(panel(),/Walking inland/)
+  game=applyCommand(game,0,{type:'end'})
+  game=applyCommand(game,0,{type:'end'})
+  assert.equal(game.units[0].tile,tile)
+  assert.match(panel(),/At the inland site/)
+  assert.match(panel(),/collect the toll/)
+  assert.doesNotMatch(panel(),/Fish after Sailing|Locate inland site/)
+}))
