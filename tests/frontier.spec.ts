@@ -104,7 +104,22 @@ for (const [width, height, dpr] of [[1920, 1080, 1], [1920, 1080, 2], [1366, 768
         reduced: matchMedia('(prefers-reduced-motion: reduce)').matches
       }))
       expect(surface.reduced).toBe(false)
-      expect(surface.pixels).toEqual(surface.size.map(n => n * dpr))
+      // Auto preserves device scale until it reaches its 4.5 MP ceiling.
+      const ceiling=Math.sqrt(4_500_000/(surface.size[0]*surface.size[1]))
+      expect(surface.pixels).toEqual(surface.size.map(n=>Math.round(n*Math.min(ceiling,dpr))))
+      if(ceiling<dpr) {
+        // The largest desktop case must also render at 2× on demand.
+        await button(page,'Game menu').click()
+        await button(page,'Language and accessibility').click()
+        const quality=page.getByRole('combobox',{name:'Graphics',exact:true})
+        await expect(quality).toHaveValue('auto')
+        await quality.selectOption('ultra')
+        await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>[el.width,el.height]))
+          .toEqual(surface.size.map(n=>n*dpr))
+        await quality.selectOption('auto')
+        await button(page,'Close').click()
+        await expect.poll(()=>canvas.evaluate((el:HTMLCanvasElement)=>[el.width,el.height])).toEqual(surface.pixels)
+      }
       await capture(page, 'harbor')
       const drag = await pan(page)
       await button(page, 'Select Settler').click()
