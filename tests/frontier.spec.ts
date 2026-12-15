@@ -91,6 +91,13 @@ for (const [width, height, dpr] of [[1920, 1080, 1], [1920, 1080, 2], [1366, 768
       await expect.poll(() => banks).toContain('/audio/foley.mp3')
       const tip = page.getByRole('region', { name: 'Frontier tip' })
       await expect(tip).toContainText('Harbor or inland?')
+      await expect(button(page,'Found city')).toBeInViewport({ ratio:.99 })
+      await expect(button(page,'Walk inland')).toBeInViewport({ ratio:.99 })
+      await button(page,'Game menu').click()
+      await button(page,'Music and sound settings').click()
+      await expect(page.locator('#ready-samples')).toContainText(/Orchestra.*Actions/,{timeout:15000})
+      for(const name of ['Shore','Battle','Trade']) await expect(button(page,name)).toBeEnabled()
+      await button(page,'Close').click()
       await expect(button(page, 'End turn')).toBeInViewport({ ratio: .99 })
       const surface = await canvas.evaluate((el: HTMLCanvasElement) => ({
         pixels: [el.width, el.height], size: [el.clientWidth, el.clientHeight],

@@ -165,8 +165,12 @@ function showPlaying() {
   if(!box) return
   const label=!enabled?'Audio muted':prefs.music?'Now playing · '+score.nowPlaying():'Music volume is zero'
   if(box.textContent!==label) box.textContent=label
+  const ready=score.readySamples()
+  const banks=el('ready-samples')
+  banks.hidden=!enabled||!ready.length
+  if(!banks.hidden) banks.textContent='Stereo samples loaded · '+ready.join(' · ')
   for(const button of dialog.querySelectorAll<HTMLButtonElement>('[data-preview]')) {
-    button.disabled=!enabled || !(button.dataset.preview==='nature'?prefs.ambience:prefs.effects)
+    button.disabled=!enabled || !(button.dataset.preview==='nature'||button.dataset.preview==='shore'?prefs.ambience:prefs.effects)
   }
 }
 function soundPanel() {
@@ -181,6 +185,10 @@ function soundPanel() {
     <div class="row sound-tests"><button data-preview="nature">${icon('wood')} Nature</button>
       <button data-preview="march">${icon('guard')} March</button>
       <button data-preview="recruit">${icon('tower')} Recruit</button></div>
+    <div class="row sound-tests"><button data-preview="shore">${icon('port')} Shore</button>
+      <button data-preview="battle">${icon('treaty')} Battle</button>
+      <button data-preview="trade">${icon('coin')} Trade</button></div>
+    <small id="ready-samples" hidden></small>
     <small>Select a hex to hear its surroundings. Towns and music change with the era. Sound settings are saved on this device.</small>`)
   showPlaying()
 }
@@ -684,7 +692,7 @@ document.addEventListener('click',e=>{
   const d=button.dataset
   if(e.detail>1 && (d.do==='end'||d.action!==undefined)) return
   void run(async()=>{
-    if(d.preview==='nature'||d.preview==='march'||d.preview==='recruit') return void score.preview(d.preview)
+    if(d.preview==='nature'||d.preview==='march'||d.preview==='recruit'||d.preview==='shore'||d.preview==='battle'||d.preview==='trade') return void score.preview(d.preview)
     if(d.pickUnit) return pickUnit(+d.pickUnit)
     if(d.do) return control(d.do)
     if(d.hideTip) {dismissTip(d.hideTip);return renderGame(false)}

@@ -85,7 +85,9 @@ test('optional samples load once and failed, malformed or disposed banks stay si
     assert.equal(!!bank.get(name),name==='tides')
   }
   assert.deepEqual(paths,['./audio/forest.mp3','./audio/shore.mp3','./audio/tides.mp3','./audio/foley.mp3'])
+  assert.deepEqual(bank.ready(),['Orchestra'])
   bank.dispose()
+  assert.deepEqual(bank.ready(),[])
   assert.equal(bank.get('tides'),undefined)
 })
 

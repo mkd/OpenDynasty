@@ -10,6 +10,8 @@ Select **Play all** to hear three original pieces in sequence, or pick a title t
 
 The optional [stereo library](#sample-sources) is served from the same host as the game. It uses no external service at playback time. The existing 48 kHz synthesizer remains available on every device. The recordings add 5.19 MB to the full distribution.
 
+Open **Game menu → Music and sound settings** to try Nature, March, Recruit, Shore, Battle and Trade. **Stereo samples loaded** lists each collection after the browser finishes decoding it. If you try a sound before its recording loads, try again after the name appears. Music, ambience and effects have separate volume controls.
+
 ## Living Frontiers playback
 
 With **Play all**, the frontier opens with *Tides of Time*. A specific soundtrack selection always wins. The full 96-bar piece keeps its live tempo changes, six era variations, flute and harp melody, string responses and brass. These are original arrangements played with an edited stereo sample bank. No complete orchestral performance was recorded for the game.

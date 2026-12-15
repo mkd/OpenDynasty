@@ -7,7 +7,7 @@ import { FieldPlayer, locationMix, type Mix } from './ambience.ts'
 import { movementSound, type MovementSound } from './movementfx.ts'
 import type { Unit, View } from './types.ts'
 
-export type Preview = 'nature' | 'march' | 'recruit'
+export type Preview = 'nature' | 'shore' | 'march' | 'recruit' | 'trade' | 'battle'
 export type Cue = 'move' | 'found' | 'research' | 'turn' | 'select' | 'build' | 'victory' |
   'battle' | 'defend' | 'capture' | 'join' | 'recruit' | 'trade'
 
@@ -189,16 +189,16 @@ class Ensemble {
     }
     const bus = this.ctx.createGain()
     this.lastPreview = {at: now, bus}
-    if (which === 'nature') {
+    if (which === 'nature' || which === 'shore') {
       bus.connect(this.field.volume)
-      this.field.play(bus, 'leaves', now + .01, .12, 1.13, -.42, .15, false, true)
-      this.field.play(bus, 'birds', now + .09, .146, 1, .32, .21)
+      this.field.play(bus, which==='shore'?'surf':'leaves', now + .01, .12, 1.13, -.42, .15, false, true)
+      this.field.play(bus, which==='shore'?'gulls':'birds', now + .09, .146, 1, .32, .21)
       bus.gain.setTargetAtTime(0, now + 1.75, .12)
     } else {
       bus.connect(this.effects)
       if (which === 'march')
         this.cue('move', era, 0, {name:'march', level:.49, speed:1, pan:.29}, bus)
-      else this.cue('recruit', era, 0, undefined, bus)
+      else this.cue(which, era, 0, undefined, bus)
     }
     return true
   }
@@ -364,6 +364,8 @@ export class Soundscape {
     this.schedule()
   }
 
+  readySamples() { return this.ensemble?.field.banks.ready() ?? [] }
+
   nowPlaying() {
     // The scheduler can finish queuing a measure before its final chord dies.
     const now = this.ensemble?.ctx.currentTime ?? 0
@@ -402,7 +404,7 @@ export class Soundscape {
   preview(which: Preview) {
     const band = this.ensemble
     if (!band || !this.enabled || document.hidden) return false
-    if (!(which === 'nature' ? this.ambienceVolume : this.effectsVolume)) return false
+    if (!(which === 'nature' || which === 'shore' ? this.ambienceVolume : this.effectsVolume)) return false
     return band.preview(which, this.era)
   }
 

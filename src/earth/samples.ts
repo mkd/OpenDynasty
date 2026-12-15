@@ -16,6 +16,10 @@ export class Samples {
   constructor(ctx:AudioContext) { this.ctx=ctx }
 
   get(name:Bank) { return this.decoded.get(name) }
+  ready() {
+    const labels={tides:'Orchestra',forest:'Forest',shore:'Shore',foley:'Actions'}
+    return (Object.keys(labels) as Bank[]).filter(key=>this.decoded.has(key)).map(key=>labels[key])
+  }
   async request(name:Bank) {
     if (this.lifetime.signal.aborted || this.loading.has(name) ||
         typeof this.ctx.decodeAudioData !== 'function') return
