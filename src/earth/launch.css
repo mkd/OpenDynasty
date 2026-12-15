@@ -173,3 +173,18 @@ html[data-scale] #settings .map-picker button {flex-basis:120px}
 @media (max-height:390px) and (orientation:landscape) {
   #gallery {display:none}
 }
+
+#settings .player-name {
+  display:flex; align-items:center; gap:8px; justify-content:space-between;
+  flex-wrap:wrap; color:var(--dim); font-size:14px
+}
+#settings .player-name input {
+  width:min(64%,310px); padding:7px 10px; min-width:0; max-width:100%;
+  color:var(--ink); letter-spacing:normal
+}
+#roster bdi,.civil bdi,[data-do=player-name] bdi {overflow-wrap:anywhere}
+#roster .line>span,.civil .between>small {min-width:0}
+#roster .line>b,.civil .between>b {flex-shrink:0}
+@media (max-width:760px) {
+  #settings .player-name input {width:52%; font-size:16px}
+}

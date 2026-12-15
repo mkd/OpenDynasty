@@ -65,13 +65,16 @@ export class Server {
   async list() {
     return this.user ? (await this.request<{rooms:RoomSummary[]}>('rooms')).rooms : []
   }
-  async create(civ:string,bots:number,mapSeed?:number,difficulty:Difficulty='normal',clockMinutes=0) {
+  async create(civ:string,bots:number,mapSeed?:number,difficulty:Difficulty='normal',clockMinutes=0,displayName='') {
     if(!this.user) await this.identify('guest')
-    return this.request<Room>('rooms',{civ,bots,mapSeed,difficulty,clockMinutes})
+    return this.request<Room>('rooms',{civ,bots,mapSeed,difficulty,clockMinutes,displayName})
   }
-  async join(civ:string,code:string) {
+  async join(civ:string,code:string,displayName='') {
     if(!this.user) await this.identify('guest')
-    return this.request<Room>('rooms/join',{civ,code})
+    return this.request<Room>('rooms/join',{civ,code,displayName})
+  }
+  renamePlayer({code,revision}:Room,displayName:string) {
+    return this.request<Room>('rooms/name',{code,revision,displayName})
   }
   async saves() {
     return this.user && !this.managed ? (await this.request<{saves:Checkpoint[]}>('checkpoints')).saves : []

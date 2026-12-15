@@ -6,6 +6,7 @@ import { displayDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
 import { civs } from './content.ts'
 import { pace, timerPicker } from './clock.ts'
+import { nameButton, playerField, rosterLabel } from './player-label.ts'
 import { escapeHtml } from './names.ts'
 import { icon } from './icons.ts'
 import { difficulties, MAX_PLAYERS, type Difficulty, type Room, type RoomSummary } from './types.ts'
@@ -13,7 +14,7 @@ import { difficulties, MAX_PLAYERS, type Difficulty, type Room, type RoomSummary
 export type Mode='solo'|'host'|'join'|'resume'
 export const byId=(id:string)=>document.getElementById(id)!
 export const glyph=(id:string)=>icon(({stone:'city',tile:'tower',step:'compass',adobe:'sun',timber:'port'} as const)[civs[id].style])
-export const displayName=(s:string)=>/^Ruler-[a-f0-9]{16}$/i.test(s)?tr('Ruler ','Gobernante ')+s.slice(-6).toUpperCase():/^Guest-[0-9a-f]{12}$/i.test(s)?tr('Guest ','Invitado ')+s.slice(-4).toUpperCase():s
+export { displayName } from './player-label.ts'
 const modes={solo:'Solo',host:'Host',join:'Join',resume:'My games'}
 
 export const mapName=(seed?:number,frontier=false)=>term(frontier?'Living Frontiers':seed?'New World':'Earth')
@@ -118,7 +119,7 @@ function botSetup(mode:Mode,bots:number,level:Difficulty,frontier:boolean) {
   </div>`
 }
 
-export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite:string,managed:boolean,taken:string[],seed?:number,level:Difficulty='normal',frontier=false,minutes=0) {
+export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite:string,managed:boolean,taken:string[],seed?:number,level:Difficulty='normal',frontier=false,minutes=0,draft='') {
   gallery()
   byId('setup-heading').innerHTML=`<nav class="modes">${(Object.keys(modes) as Mode[]).map(k=>
     `<button data-mode="${k}" aria-pressed="${mode===k}">${term(modes[k])}${k==='resume'&&rooms.length?' ('+rooms.length+')':''}</button>`).join('')}</nav>
@@ -143,6 +144,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
     'Choose an available civilization and enter your friend’s code or link.',
     'Elige una civilización disponible e introduce el código o enlace de invitación.'):''
   byId('settings').innerHTML=mode==='resume'?`<div class="row">${managed?'':'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>'}<button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button><button data-mode="solo" class="gold">${tr('New campaign','Nueva campaña')}</button></div>`:
+    playerField(draft)+
     (hint?`<p class="hint">${hint}</p>`:'')+
     (mode==='join'?`<label class="between">${tr('Invitation code','Código de invitación')}<input id="code" maxlength="384" value="${escapeHtml(invite)}" placeholder="${tr('Code or invite link','Código o enlace')}" autocapitalize="characters" autocomplete="off"></label>`:
       mapPicker(mode,frontier,seed)+botSetup(mode,frontier?1:bots,level,frontier))+
@@ -155,6 +157,7 @@ export function waiting(room:Room,user:string) {
   gallery()
   const current=room.players.find(p=>p.user===user)
   if(current) describe(current.civ,room.mapSeed)
+  const host=room.players.find(p=>p.user===room.host)!
   const isHost=user===room.host
   const n=room.players.length+room.bots
   byId('setup-heading').innerHTML='<div class="kicker">'+mapName(room.mapSeed,room.frontier)+tr(' · Multiplayer · ',' · Multijugador · ')+n+' / '+MAX_PLAYERS+tr(' seats',' plazas')+'</div><h2>'+tr('Gather your rivals','Reúne a tus rivales')+'</h2>'
@@ -164,10 +167,11 @@ export function waiting(room:Room,user:string) {
     <p>${room.clock?`<b>${pace(room.clock)}</b>${tr(' each turn. The host can pause the timer.',' por turno. El anfitrión puede pausar el tiempo.')}`:
       tr('No time limit. Everyone must end their turn.','Sin límite de tiempo. Todos deben terminar su turno.')}</p>
     <p>${tr('Friends need a different browser or device to join.','Cada amigo necesita otro navegador o dispositivo.')}</p>
-    ${room.players.map(p=>`<div class="between line"><span>${escapeHtml(displayName(p.user))}${p.user===user?' · '+term('You'):''}</span><b style="color:${civs[p.civ].color}">${term(civs[p.civ].name)}</b></div>`).join('')}
+    ${room.players.map(p=>`<div class="between line"><span>${rosterLabel(room.players,p)}${p.user===user?' · '+term('You'):''}</span><b style="color:${civs[p.civ].color}">${term(civs[p.civ].name)}</b></div>`).join('')}
     <small>${botLabel(room.bots,room.difficulty)} · ${count(MAX_PLAYERS-n,'open seat','open seats','plaza libre','plazas libres')}</small>`
   const ready=n>=2&&(!room.clock||room.players.length>=2)
   byId('settings').innerHTML=(isHost?`<button data-do="start" class="gold" ${!ready?'disabled':''}>${!ready?tr('Waiting for a rival','Esperando a un rival'):tr('Start world','Iniciar mundo')}</button>`:
-    '<p>'+tr('Waiting for ','Esperando a que ')+escapeHtml(displayName(room.host))+tr(' to begin…',' inicie la partida…')+'</p>')+
+    '<p>'+tr('Waiting for ','Esperando a que ')+rosterLabel(room.players,host)+tr(' to begin…',' inicie la partida…')+'</p>')+
+    nameButton(current)+
     '<div class="between"><button data-do="back">'+tr('Back to worlds','Volver a los mundos')+'</button><button data-do="leave">'+tr('Leave room','Salir de la sala')+'</button></div>'
 }

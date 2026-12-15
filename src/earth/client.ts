@@ -37,6 +37,8 @@ import { upgradeQuote } from './upgrades.ts'
 import { battleForecast } from './battle.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
+import { nameButton, nameForm } from './player-label.ts'
+import { playerName, playerNameError } from './player-name.ts'
 import { cityName, escapeHtml } from './names.ts'
 import { byId as el, botLabel, difficultyNames, levelHint, describe, displayName, filterNations, lobby, lobbyAge, mapName, waiting, type Mode } from './lobby.ts'
 import { openCity, refreshCity, closeCity } from './city.ts'
@@ -55,6 +57,9 @@ const score=new Soundscape()
 const spin=globe(el('planet') as HTMLCanvasElement)
 const dialog=el('modal') as HTMLDialogElement
 let id='egypt',mode:Mode='solo',bots=3,invite=''
+// An unfinished alias survives setup changes but is never stored for another account.
+let playerDraft=''
+const ownSeat=()=>room?.players.find(p=>p.user===api.user)
 let difficulty:Difficulty='normal'
 let taken:string[]=[]
 let inviteSeats=0
@@ -344,6 +349,7 @@ function menu() {
   modal('OpenDynasty',`
     <button data-do="display">${accessTitle()}</button>
     ${fullscreenAction()}
+    ${nameButton(ownSeat())}
     <button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button>
     <button data-do="gallery">${tr('Through the ages','A través del tiempo')}</button>
     ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
@@ -382,7 +388,7 @@ function renderLobby() {
   }
   else {
     if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
-    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier,clockMinutes)
+    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier,clockMinutes,playerDraft)
     if(mode==='resume'&&api.guest) el('settings').insertAdjacentHTML('afterbegin',guestNote(true))
     spin(id,mode==='join'?taken.length:0,frontier?frontierSites(true).frontier.harbor:undefined)
   }
@@ -441,7 +447,7 @@ function renderGame(reset=true) {
   const restore=reset?undefined:rememberPanel(details,actions)
   actions=[]
   el('resources').innerHTML=resources(v)
-  el('date').innerHTML=dateCard(v)
+  el('date').innerHTML=dateCard(v,ownSeat()?.displayName)
   const directory=el('open-empire'), label=tr('Empire','Imperio')
   directory.setAttribute('aria-label',label)
   directory.title=label+' (I)'
@@ -449,7 +455,7 @@ function renderGame(reset=true) {
   refreshEmpire(v)
   el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${term(label)}</button>`).join('')
   const priorStrip=el('details').querySelector('.unitlist')?.scrollLeft??0
-  const content=council(v,s,actions,map?.selectedWildlife(v,s.tile))
+  const content=council(v,s,actions,map?.selectedWildlife(v,s.tile),room?.players)
   // Preserve native typing, selection and IME composition on unrelated polls.
   if(reset || content!==lastDetails) details.innerHTML=content
   lastDetails=content
@@ -534,6 +540,7 @@ function receive(next:Room,cmd?:Command) {
   const before=room?.code===next.code?room.view:null
   const v=next.view
   room=next
+  playerDraft=''
   profile()
   if(!v) return renderLobby()
   displayWorld(v.mapSeed,v.players.length)
@@ -543,6 +550,7 @@ function receive(next:Room,cmd?:Command) {
   if(!map) {
     dialog.close()
     el('lobby').hidden=true
+    document.querySelector('#setup-player')?.closest('label')?.remove()
     el('game').hidden=false
     labelMap(v)
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
@@ -697,16 +705,25 @@ async function run(work:()=>void|Promise<void>) {
     message(error instanceof Failure ? term(error.message) : tr('Connection interrupted. Refresh to check the latest saved state.','Conexión interrumpida. Actualiza la página para ver el último estado guardado.'))
   } finally {busy=false}
 }
+function readPlayerName(field:HTMLInputElement) {
+  const value=playerName(field.value)
+  if(value===null) {
+    field.focus()
+    throw new Failure(playerNameError,400)
+  }
+  return value
+}
 async function create() {
+  const name=readPlayerName(el('setup-player') as HTMLInputElement)
   if(!muted) sound(true)
   if(mode==='join') {
     if(!/^[A-F0-9]{8}$/.test(invite)) throw new Failure('Enter the eight-character code or paste the invitation link.',400)
     if(rooms.some(entry=>entry.code===invite)) throw new Failure('You already have a seat here. Open My games to return. A second player needs their own browser or device.',409)
-    try {return enter(await api.join(id,invite))}
+    try {return enter(await api.join(id,invite,name))}
     finally {profile()}
   }
   const scenario=mode==='solo'&&frontier
-  const made=await api.create(id,scenario?1:bots,seed,difficulty,mode==='host'?clockMinutes:0)
+  const made=await api.create(id,scenario?1:bots,seed,difficulty,mode==='host'?clockMinutes:0,name)
   seed=undefined
   frontier=false
   if(mode==='solo') {
@@ -786,12 +803,21 @@ async function control(key:string) {
     case 'start':return enter(await api.start(room!))
     case 'close':return dialog.close()
     case 'menu':return menu()
+    case 'player-name':{
+      const seat=ownSeat()
+      if(!seat)return
+      modal(tr('Change player name','Cambiar nombre de jugador'),nameForm(seat))
+      const input=el('edit-player') as HTMLInputElement
+      input.focus()
+      input.select()
+      return
+    }
     case 'reset-tips':resetTips();dialog.close();s.section='land';return renderGame()
     case 'help':return help()
     case 'account':return account(!!api.guest)
     case 'register':return account(true)
     case 'login':return account()
-    case 'logout':await api.identify('logout');return home()
+    case 'logout':await api.identify('logout');playerDraft='';return home()
     case 'back':return home()
     case 'leave':
       if(!room || !confirm(tr('Leave this world permanently? A bot will take your seat. If you are the last human, the server will delete the world.',
@@ -845,6 +871,14 @@ async function control(key:string) {
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const form=e.target as HTMLFormElement
+  if(form.id==='change-player'&&room) {
+    return void run(async()=>{
+      const next=await api.renamePlayer(room!,readPlayerName(el('edit-player') as HTMLInputElement))
+      dialog.close()
+      receive(next)
+      message(tr('Player name updated.','Nombre de jugador actualizado.'))
+    })
+  }
   if(form.id==='found-city') {
     const button=form.querySelector('button')!
     if(!button.disabled) void run(()=>send(actions[Number(button.dataset.action)]))
@@ -861,6 +895,7 @@ document.addEventListener('submit',e=>{
   if(!register&&api.guest&&!confirm(tr('Signing in abandons any guest worlds. Continue?','Si inicias sesión, perderás tus mundos de invitado. ¿Continuar?'))) return
   void run(async()=>{
     await api.identify(register?'register':'login',Object.fromEntries(new FormData(form)))
+    playerDraft=''
     dialog.close()
     if(register&&room) receive(await api.read(room.code))
     else await home(mode==='join'&&!room&&!!invite)
@@ -872,6 +907,7 @@ document.addEventListener('input',e=>{
     clockMinutes=Number(input.value)
     el('timer-hint').textContent=timerHint(clockMinutes)
   }
+  if(input.id==='setup-player')playerDraft=input.value
   if(input.id==='find-nation') return filterNations(input.value)
   if(input.id==='code') {
     const previous=taken.join(','), priorSeed=invitationSeed, priorSeats=inviteSeats

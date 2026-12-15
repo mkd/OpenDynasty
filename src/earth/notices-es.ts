@@ -2,6 +2,7 @@
 // Server and rules text stays in English on the wire. Match the complete
 // authored notice, never a partial string that might be a player name.
 export const notices:Record<string,string>={
+  "Use up to 24 letters, numbers, spaces or simple punctuation.": "Usa hasta 24 letras, números, espacios o signos de puntuación sencillos.",
   "A contract or negotiation break is in force.": "Hay un contrato en vigor o una pausa en las negociaciones.",
   "A festival needs a religion, 40 faith and room to grow.": "Un festival requiere una religión, 40 de fe y espacio para crecer.",
   "A game needs 2 to 16 participants.": "Una partida requiere entre 2 y 16 participantes.",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { buyLabel } from './purchase.ts'
+import type { RoomSummary } from './types.ts'
 import { ageName } from './ages.ts'
 import { infrastructurePanel } from './infrastructure.ts'
 import { displayDate, turnLabel } from './calendar.ts'
@@ -60,10 +61,11 @@ export function resources(v:View) {
 export function localYield(y:Yield) {
   return (Object.keys(defs) as (keyof Yield)[]).map(id=>`<span class="rate ${id==='gold'?'treasury':id}" title="${term(names[id])}">${icon(defs[id])}${y[id]}</span>`).join('')
 }
-export function dateCard(v:View) {
+export function dateCard(v:View,displayName?:string) {
   const goal=researchTarget(v.self),p=v.self
   const civ=civs[p.civ],name=term(civ.name),era=ageName(p)
-  return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${name}">${name}</small></div>
+  const ruler=displayName?escapeHtml(displayName)+' · ':''
+  return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${ruler}${name}">${displayName?'<bdi>'+escapeHtml(displayName)+'</bdi> · ':''}${name}</small></div>
     <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+displayDate(v.turn)+'</small>':''}</div>
     <button class="plain research" data-tab="science"><span class="between">
     <span>${icon('lore')} ${goal?term(techs[goal].name):idleResearch(p.techs)}</span>
@@ -86,7 +88,7 @@ export function summary(v:View) {
     <p>${partners} ${tr('Spend gold to finish city production early. Establish a faith to hold festivals.',
       'Usa oro para acelerar la producción. Funda una religión para celebrar festivales.')}</p>`
 }
-export function council(v:View,s:Selection,actions:Command[],wildlife='') {
+export function council(v:View,s:Selection,actions:Command[],wildlife='',members:RoomSummary['players']=[]) {
   const p=v.self
   const mine=citiesOf(v)
   function act(c:Command,title:string,hint='',disabled='',gold=false) {
@@ -140,9 +142,10 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
         const d=(choice:'war'|'offer'|'accept'|'decline'|'cancel',label:string)=>
           act({type:'diplomacy',player:i,choice},label,'',choice==='offer'&&(v.trade?.allianceAfter??0)>v.turn?
             tr('Wait until turn ','Espera al turno ')+v.trade!.allianceAfter:'')
+        const alias=!other.bot&&members.find(m=>m.civ===other.civ)?.displayName
         const detail=i===v.me?'You':other.eliminated?'Fallen':!p.contacts.includes(i)?'No contact':rel
         return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${term(civs[other.civ].name)}</b>
-          <small>${other.bot?tr('AI','IA'):tr('Human','Humano')} · ${term(detail)}</small></div>
+          <small>${alias?'<bdi>'+escapeHtml(alias)+'</bdi>':other.bot?tr('AI','IA'):tr('Human','Humano')} · ${term(detail)}</small></div>
           ${bar(other.progress,100)}<small>${other.progress}% ${tr('toward Mars','hacia Marte')} · ${term(governments[other.government].name)}${other.religion? ' · '+term(other.religion):''}</small>
           ${i!==v.me&&p.contacts.includes(i)&&!other.eliminated ? '<div class="row">'+
             (rel.endsWith('offered')?d('accept','Accept')+d('decline','Decline'):rel==='peace'||rel==='war'?
