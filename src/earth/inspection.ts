@@ -92,7 +92,7 @@ export function inspect(view:View,id:number|null,refresh:()=>void,preview3D=fals
     sheet.querySelector('[data-inspect="march"]')!.textContent=term(walk?'Stand still':'March')
     const study=catalog[+select.value], entry=roster[study.kind]
     sheet.dataset.ground=study.ground
-    sheet.querySelector('.unit-summary')!.textContent=term(techs[entry.requires]?.name??'Available at start')+
+    sheet.querySelector('.unit-summary')!.innerHTML=term(techs[entry.requires]?.name??'Available at start')+
       ' · '+entry.cost+' '+term('production')+' · '+designDetails(study.kind,
         u&&+select.value===0?currentRatings(view,u):unitRatings(study.kind,view.self))
     paint(0)

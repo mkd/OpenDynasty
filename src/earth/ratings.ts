@@ -5,7 +5,6 @@ import { cityAttackBonus,fieldRatings,unitRatings } from './rules.ts'
 import type { Kind,Unit,View } from './types.ts'
 
 type Stats=ReturnType<typeof unitRatings>|(ReturnType<typeof fieldRatings>&{left:number,siege:number})
-export const ratingKey=()=>tr('Attack / Defense / Moves','Ataque / Defensa / Movimientos')
 export function triplet(stats:Stats) {
   return [stats.attack,stats.defense,numberText('left' in stats?stats.left:stats.moves)].join('/')
 }
@@ -31,8 +30,7 @@ export function capabilities(kind:Kind) {
   return tr('Sight ','Visión ')+model.sight+' · '+term(skills[model.skill])
 }
 export function designDetails(kind:Kind,stats?:Stats) {
-  const title=(stats?'':'Base · ')+ratingKey()
-  return title+' '+triplet(stats??unitRatings(kind))+' · '+capabilities(kind)
+  return ratingBadge(stats??unitRatings(kind),!stats)+' · '+capabilities(kind)
 }
 
 // Keep the full movement allowance for accessible labels and design comparisons.

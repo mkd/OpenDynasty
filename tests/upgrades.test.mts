@@ -25,7 +25,9 @@ test('upgrading a stationed unit charges the displayed amount once and clears or
   const html=council(v,{section:'land',unit:u.id,tile:u.tile,route:false},[])
   assert.match(html,/Cancels fortified/)
   assert.match(html,/Legion · 33 gold/)
-  assert.ok(html.includes('Attack / Defense / Moves 11/11/2 → 16/16/2'))
+  assert.ok(!html.includes('Attack / Defense / Moves'))
+  assert.ok(html.replace(/<[^>]*>/g,'').includes('11/11/2 → 16/16/2'))
+  assert.ok(html.includes('aria-label="Attack 16, defense 16, moves per turn 2"'))
   const order={type:'upgrade',unit:u.id,choice:'legion',price:0}
   const paid=applyCommand(g,0,order)
   assert.equal(paid.players[0].gold,p.gold-quote.price)

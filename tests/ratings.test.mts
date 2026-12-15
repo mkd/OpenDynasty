@@ -9,7 +9,7 @@ import { attackAt,fieldRatings,unitRatings } from '../src/earth/rules.ts'
 import { setLanguage } from '../src/earth/i18n.ts'
 import { hoverDetails } from '../src/earth/hover.ts'
 import { unitRow } from '../src/earth/unitlist.ts'
-import { currentRatings,ratingPanel,summaryLine,triplet } from '../src/earth/ratings.ts'
+import { currentRatings,designDetails,ratingPanel,summaryLine,triplet } from '../src/earth/ratings.ts'
 import { kinds,roster } from '../src/earth/roster.ts'
 
 test('all unit triplets preserve historical attack, defense and full movement',()=>{
@@ -88,4 +88,17 @@ test('unit cards show moves left once and keep the full allowance in accessible 
   assert.ok(hover().includes('Base · Ataque'))
   assert.ok(hover().includes('8/8/2'))
   assert.doesNotMatch(hover(),/8\/11|0,5|disponibles/)
+})
+
+test('research shows the full design, while the on-map model shows unspent movement',()=>{
+  const v=project(createGame(['egypt','finland'],0),0)
+  const explorer=v.units.find(x=>x.kind==='explorer')!
+  explorer.moves=0
+  const research=designDetails('explorer')
+  const inspection=designDetails('explorer',currentRatings(v,explorer))
+  assert.ok(research.includes('>0/3/3</strong>'))
+  assert.ok(research.includes('title="Base · Attack 0, defense 3, moves per turn 3"'))
+  assert.ok(inspection.includes('>0/3/0</strong>'))
+  assert.ok(inspection.includes('title="Attack 0, defense 3, 0 of 3 moves left"'))
+  assert.doesNotMatch(research+inspection,/Attack \/ Defense/)
 })
