@@ -73,6 +73,14 @@ Proxy the entire origin to `127.0.0.1:8080` over loopback. Terminate TLS at the 
 
 The process allows up to 30 combined login, guest creation and registration attempts per minute, with up to three concurrent password checks. The room code is a shared invitation. Anyone with the code and access to your server can take a free human seat before the game starts. There is no public matchmaking, automatic timeout or moderation service. Close guest entry and registration after inviting your group. Review access controls, disk usage and abuse handling before opening to the public.
 
+### Media delivery
+
+Both builds publish `media.json` next to the game. Schema 1 records the game version and each image or audio file’s relative path, MIME type, byte count, SHA-256, load priority, creator, source, credits and license. Use the same build for the client and manifest. The starting map sheets load ahead of optional portraits. The browser receives version hashes in the client bundle, so opening the game requires no separate manifest request.
+
+The servers expose single byte ranges and HEAD requests for media and the source ZIP. Only media URLs with a matching `?v=<sha256>` receive a year of immutable caching. Unversioned media must revalidate. Session and game data stay uncached. Keep `Range`, `If-Range` and the full query string intact through a proxy.
+
+The MP3 bank is optional. Build without `public/audio` to use synthesis alone. Audio generation is separate from the server build. The checked-in files require no external download, Python libraries or encoder at runtime. See [audio credits and rebuilding](audio.md#sample-sources).
+
 ### Backups and upgrades
 
 1. Stop the process cleanly. Copy the complete private data directory to a protected backup. Treat the copy as sensitive, including active sessions. Record the deployed Git revision.
@@ -88,6 +96,8 @@ The optional [Worker adapter](../server/edge.mjs) shares the game engine and bro
 The hosted edition saves accounts and worlds separately from self-hosted copies. It derives a public alias from the signed-in identity. Invitations cannot grant access to the private server. Room membership, projected views, order rules and turn boundaries work the same way. Each write checks the saved revision in a single database update.
 
 From the hosted game's source download, run `npm ci`, then `node deploy/worker.mjs` with the zip utility installed. This writes `dist-worker/server/index.js`. The online source archive contains the campaign, tests for the adapter and simulation, build files and unmodified backdrop. The separate historical gallery, native server and hosting account configuration are excluded.
+
+The Worker stores each MP3 and campaign image once inside its source archive and decodes only the requested byte range. On a constrained host, run `OD_WORKER_AUDIO=0 node deploy/worker.mjs` to exclude the MP3 bank from both the runtime and its source ZIP. The generator and credits remain available. Check the output size against your host’s limits before upload.
 
 ## Hosting under an existing site's path
 
