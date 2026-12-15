@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Original, editable terrain artwork (CC BY-SA 4.0). Chunks are presentation only.
+import type { qualities } from './preferences.ts'
 import { HEIGHT, WIDTH, hexAt, hexCenter, terrain } from './geography.ts'
 import { breakers, paintStrand } from './strand.ts'
 import { channels, river } from './channels.ts'
@@ -8,6 +9,17 @@ import { clearGrove, grove, sway, type Plant } from './woodland.ts'
 
 export { CHUNK, mapColor, index } from './relief.ts'
 export type Brush = CanvasRenderingContext2D
+type Quality=typeof qualities[number]
+
+// The scene and its static backing canvas each consume four bytes per pixel.
+// Reserve extra samples for Ultra on ordinary monitors and high-density phones.
+// Keep both canvases within 4K per layer, even on a large scaled desktop.
+export function screenScale(width:number,height:number,device:number,quality:Quality) {
+  const ratio=quality==='ultra'?Math.max(2,Math.min(device,3)):quality==='low'?1:Math.min(device,2)
+  const budget=quality==='auto'?4_500_000:quality==='low'?2_073_600:8_294_400
+  return Math.min(ratio,Math.sqrt(budget/(width*height)),8192/width,8192/height)
+}
+
 
 // Keep the usual 48-patch working set when possible. A large viewport can
 // borrow up to 16 more slots, for about 166 MiB of RGBA and depth rasters
@@ -18,11 +30,12 @@ export function mapDetail(width:number) {
 }
 // Choose a density for the whole viewport, using its maximum number of
 // visible patches across all fractional pan offsets. Panning never swaps tiers.
-export function rasterScale(w:number,h:number,width:number,height:number,dpr:number) {
+export function rasterScale(w:number,h:number,width:number,height:number,dpr:number,quality:Quality='auto') {
   const level=mapDetail(w)
   if(level==='strategic') return .25
+  if(quality==='low')return 1
   const cells=(Math.ceil(width/(CHUNK*w))+1)*(Math.ceil(height/(CHUNK*h))+1)
-  return level==='near'&&dpr>1&&cells*SIZE*SIZE*37<=rasterLimit?3:2
+  return (level==='near'||quality==='ultra')&&dpr>1&&cells*SIZE*SIZE*37<=rasterLimit?3:2
 }
 export const squash=.74
 export function minimumZoom(width:number,height:number) {
@@ -148,10 +161,11 @@ export class Landscape {
   private bytes=0
   private scale=2
   private key(x:number,y:number,scale=this.scale) {
-    return index(x,y)+WIDTH*HEIGHT*(scale===2?0:scale===3?1:2)
+    return index(x,y)+WIDTH*HEIGHT*(scale===2?0:scale===3?1:scale===1?3:2)
   }
   private cache=new Map<number,Patch>()
   private slots=normalSlots
+  private budget=rasterLimit
   private ocean=new Map<number,Patch>()
   private relief=new Relief()
   private waves?:CanvasPattern
@@ -181,8 +195,8 @@ export class Landscape {
   // Mark the whole viewport as recently used before the first cache miss.
   // Otherwise a pan to the west can evict an eastern patch still needed in
   // this frame. Shoreline checks and animations also need all patches later.
-  draw(c:Brush,left:number,top:number,w:number,h:number,width:number,height:number,dpr=1) {
-    this.scale=rasterScale(w,h,width,height,dpr)
+  draw(c:Brush,left:number,top:number,w:number,h:number,width:number,height:number,dpr=1,quality:Quality='auto') {
+    this.scale=rasterScale(w,h,width,height,dpr,quality)
     const cells=[]
     for(let row=CHUNK*Math.floor(top/CHUNK);row<top+height/h;row+=CHUNK) {
       for(let col=CHUNK*Math.floor(left/CHUNK);col<left+width/w;col+=CHUNK) {
@@ -191,6 +205,11 @@ export class Landscape {
         cells.push({col,row,x})
       }
     }
+    // Keep room for every visible patch. Small screens use the spare memory
+    // for a short pan, without retaining a desktop-sized history of closeups.
+    const screenLimit=quality==='low'?12:quality==='auto'&&width*height<800_000?44:Infinity
+    const visibleBytes=cells.length*SIZE*SIZE*(4*this.scale**2+1)
+    this.budget=Math.min(rasterLimit,Math.max(screenLimit*1024*1024,visibleBytes))
     this.slots=Math.max(normalSlots,cells.length)
     this.trim(this.slots)
     for(const {col,row,x} of cells) {
@@ -204,7 +223,7 @@ export class Landscape {
   }
 
   private trim(limit:number,needed=0) {
-    while(this.cache.size>limit || this.bytes+needed>rasterLimit) {
+    while(this.cache.size>limit || this.bytes+needed>this.budget) {
       const oldest=this.cache.keys().next().value!
       this.bytes-=byteSize(this.cache.get(oldest)!)
       this.cache.delete(oldest)
@@ -259,7 +278,7 @@ export class Landscape {
     if(!layer) {
       const canvas=document.createElement('canvas')
       // Rasterise the elevation field once. Trees and rocks are composited
-      // at 2×, or 3× on high-density screens at close zoom.
+      // at 1× on Low, 2× by default, or 3× for detailed views.
       const scale=offshore>=0?1:this.scale
       canvas.width=canvas.height=SIZE*scale
       const c=canvas.getContext('2d',{alpha:false})!

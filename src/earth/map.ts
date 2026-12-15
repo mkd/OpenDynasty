@@ -16,7 +16,7 @@ import { resourceAt } from './resources.ts'
 import { hexResource } from './resourceui.ts'
 import { drawShoal } from './shoals.ts'
 import { WIDTH, HEIGHT, terrain, hexAt, hexCenter as center, neighbors } from './geography.ts'
-import { Landscape, mapDetail, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
+import { Landscape, screenScale, mapDetail, mapColor, index, ellipse, minimumZoom, squash } from './paint.ts'
 import { cityArt, cityLabel, improvement } from './pieces.ts'
 import { prefs } from './preferences.ts'
 import { drawFormation } from './models.ts'
@@ -59,6 +59,7 @@ export class EarthMap {
   private reduced=matchMedia('(prefers-reduced-motion: reduce)')
   private pos={x:WIDTH/2,y:HEIGHT/2}
   private tileSize=0
+  private graphics=prefs.graphics
   private dpr=1
   private width=1
   private height=1
@@ -75,6 +76,8 @@ export class EarthMap {
   private view?:View
   private seen=new Set<number>()
   private visible=new Set<number>()
+  private towns=new Set<number>()
+  private troops=new Set<number>()
   private area?:ReturnType<typeof workingArea>
   private network?:ReturnType<typeof connections>
   private links:ReturnType<typeof exchangeLinks>=[]
@@ -160,6 +163,8 @@ export class EarthMap {
       this.links=exchangeLinks(view)
       this.seen=new Set(view.explored)
       this.visible=new Set(view.visible)
+      this.towns=new Set(view.cities.map(city=>city.tile))
+      this.troops=new Set(view.units.map(u=>u.tile))
       this.ownership.clear()
       for (const city of view.cities) {
         for(const i of neighbors(city.tile)) {
@@ -241,7 +246,11 @@ export class EarthMap {
     this.resetPointer()
     this.width=this.canvas.clientWidth
     this.height=this.canvas.clientHeight
-    this.dpr=Math.min(window.devicePixelRatio || 1,2)
+    if(this.graphics!==prefs.graphics) {
+      this.graphics=prefs.graphics
+      this.terrain.clear()
+    }
+    this.dpr=screenScale(this.width,this.height,window.devicePixelRatio||1,this.graphics)
     this.tileSize=this.constrain(this.tileSize || clamp(Math.min(this.width/(this.width<this.height?4.55:6.7),this.height/4.55),72,198))
     this.background.width=this.canvas.width=Math.round(this.width*this.dpr)
     this.background.height=this.canvas.height=Math.round(this.height*this.dpr)
@@ -258,7 +267,10 @@ export class EarthMap {
     this.pos.y+=(p.y-this.height/2)*(1/prev-1/this.tileSize)/squash
     this.invalidate()
   }
-  refresh() {this.invalidate()}
+  refresh() {
+    if(this.graphics!==prefs.graphics)this.resize()
+    else this.invalidate()
+  }
   private cityAt(p:Point) {
     return this.labels.find(l=>p.x>=l.x&&p.x<=l.x+l.width&&p.y>=l.y&&p.y<=l.y+l.height)
   }
@@ -374,7 +386,7 @@ export class EarthMap {
     else if(!strategic||this.motions.size||this.clashes.length) this.request()
     this.clashes=this.clashes.filter(hit=>t-hit.start<impactDuration&&this.visible.has(hit.tile))
     if(!this.dirty && document.querySelector('dialog[open]') && !this.motions.size) return
-    if(!this.dirty && !this.quiet && !strategic && t-this.last<(this.motions.size?15:65)) return
+    if(!this.dirty && !this.quiet && !strategic && t-this.last<(this.motions.size?15:this.graphics==='low'?110:65)) return
     this.last=t
     for (const [id,motion] of this.motions) if (t-motion.start>=duration) this.motions.delete(id)
     if(this.dirty) {
@@ -385,12 +397,13 @@ export class EarthMap {
     }
     const c=this.ctx, w=this.tileSize, h=w*squash
     c.resetTransform()
-    const cities=new Set(view.cities.map(city=>city.tile))
     c.drawImage(this.background,0,0)
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
     const left=this.pos.x-this.width/(2*w),top=this.pos.y-this.height/(2*h)
-    if(!this.quiet && !strategic)
+    const cities=this.towns
+    if(!this.quiet&&!strategic&&this.graphics!=='low') {
       this.terrain.animate(c,t,left,top,w,h,this.width,this.height,this.visible,cities,this.foreground)
+    }
     if(!this.quiet&&!strategic) traffic(c,this.rides,t)
     if(this.links.length) drawExchanges(c,this.links,tile=>this.screen(tile),w,h,this.quiet||strategic?0:t)
     for(const {tile,species,area} of this.swimmers) {
@@ -417,7 +430,7 @@ export class EarthMap {
       c.strokeStyle='#fffae5bf';c.lineWidth=1.4;c.stroke()
     }
     const selected=view.units.find(u=>u.id===this.unit)
-    const occupied=new Set(view.units.map(u=>u.tile))
+    const occupied=this.troops
     for(const id of this.legal) {
       const {x,y}=this.screen(id)
       hex(c,x,y,w*.968,h*.968)
@@ -508,7 +521,7 @@ export class EarthMap {
     c.setTransform(this.dpr,0,0,this.dpr,0,0)
 
     const strategic=mapDetail(w)==='strategic'
-    this.terrain.draw(c,left,top,w,h,this.width,this.height,this.dpr)
+    this.terrain.draw(c,left,top,w,h,this.width,this.height,this.dpr,this.graphics)
     // Supersample the hex silhouette before scaling for soft fog edges.
     const fx=Math.floor(left)-1,fy=Math.floor(top)-1
     this.fog.width=(Math.ceil(right)-fx+1)*fogScale;this.fog.height=(Math.ceil(bottom)-fy+1)*fogScale
