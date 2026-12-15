@@ -296,7 +296,7 @@ export async function openHall(api:Archive) {
         const title=victor?(won?victory():tr('Winner','Ganador')+' · '+term(civs[victor.civ].name))+' · '+(victor.route==='mars'?tr('Mars','Marte'):term('Earth')):tr('Finished','Terminada')
         const button=document.createElement('button')
         button.innerHTML=`<span>${won?icon('crown'):glyph(self)} ${term(civs[self].name)} · ${title}</span>
-          <small>${mapName(row.mapSeed,row.frontier)} · ${count(opponents,'opponent','opponents','rival','rivales')}${level}<br>${turnDate(turn)} · ${escapeHtml(row.code)}</small>`
+          <small>${mapName(row.mapSeed,row.frontier)} · ${count(opponents,'opponent','opponents','rival','rivales')}${level}<br>${turnDate(turn)}${row.title?' · '+escapeHtml(row.title):''}</small>`
         button.onclick=async()=>{
           if(panel.inert) return
           panel.inert=true

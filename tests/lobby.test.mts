@@ -32,6 +32,16 @@ test('the Spanish launch screen covers private rooms, search by city and bonus, 
     lobby('finland','resume',[room],0,'',false,[])
     assert.match(panels.settings.innerHTML,/Salón de la fama/)
     assert.match(panels.roster.innerHTML,/Sin bots/)
+    const visible=()=>panels.roster.innerHTML.replace(/<[^>]*>/g,'')
+    assert.doesNotMatch(visible(),/12345678/)
+    const named={...room,title:'León & "Luna"'}
+    lobby('finland','resume',[named,{...named,code:'87654321'}],0,'',false,[])
+    assert.match(visible(),/León &amp; &quot;Luna&quot; · 2/)
+    assert.doesNotMatch(visible(),/12345678|87654321/)
+    assert.match(panels.settings.innerHTML,/>Cargar</)
+    waiting({...named,view:null},'Amber')
+    assert.match(panels['setup-heading'].innerHTML,/León &amp; &quot;Luna&quot;/)
+    assert.match(panels.roster.innerHTML,/<strong>12345678<\/strong>/)
   } finally {
     if(old) Object.defineProperty(globalThis,'document',old)
     else Reflect.deleteProperty(globalThis,'document')

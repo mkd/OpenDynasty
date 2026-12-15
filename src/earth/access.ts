@@ -94,7 +94,7 @@ export function translateShell() {
   name('header [data-do=help]','How to play','Cómo jugar')
   name('#navigation [data-do=in]','Zoom in','Acercar')
   name('#navigation [data-do=out]','Zoom out','Alejar')
-  document.querySelector('#save')!.textContent=tr('Save game','Guardar partida')
+  document.querySelector('#save')!.textContent=tr('Save','Guardar')
   document.querySelector('#register')!.textContent=tr('Create account','Crear cuenta')
   document.querySelector('#navigation [data-do=center]')!.textContent=tr('Center','Centrar')
   document.querySelector('#mapstyle')!.lastChild!.textContent=tr(' Map style',' Estilo del mapa')

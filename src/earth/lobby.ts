@@ -2,7 +2,7 @@
 import './fullscreen.ts'
 import { ageLabel } from './ages.ts'
 import { mediaPath } from './media.ts'
-import { displayDate } from './calendar.ts'
+import { displayDate, turnDate } from './calendar.ts'
 import { term, tr, count } from './i18n.ts'
 import { civs } from './content.ts'
 import { pace, timerPicker } from './clock.ts'
@@ -130,8 +130,20 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
   const roster=byId('roster')
   roster.className=mode==='resume'?'stack':'grid'
   if(mode==='resume') {
-    roster.innerHTML=rooms.map(room=>`<button class="choice" data-resume="${room.code}"><b>${room.status==='lobby'?term('Waiting room'):displayDate(room.turn)} · ${room.code}</b>
-      <small>${mapName(room.mapSeed,room.frontier)} · ${room.players.map(p=>term(civs[p.civ].name)).join(', ')} · ${botLabel(room.bots,room.difficulty)} · ${room.clock?pace(room.clock)+' · ':''}${room.status==='active'?term('Turn')+' '+room.turn:room.status==='lobby'?term('Waiting room'):tr('Finished','Finalizada')}</small></button>`).join('')||
+    const repeats=new Map<string,number>()
+    roster.innerHTML=rooms.map(room=>{
+      const map=mapName(room.mapSeed,room.frontier)
+      const nations=room.players.map(p=>term(civs[p.civ].name)).join(', ')
+      const label=room.title??(term(civs[room.players[0].civ].name)+' · '+map)
+      const index=(repeats.get(label)??0)+1
+      repeats.set(label,index)
+      const state=room.status==='lobby'?term('Waiting room'):
+        (room.status==='finished'?tr('Finished','Finalizada')+' · ':'')+turnDate(room.turn)
+      return `<button class="choice" data-resume="${room.code}">
+        <b>${escapeHtml(label)}${index>1?' · '+index:''}</b>
+        <small>${state}${room.clock?' · '+pace(room.clock):''}</small>
+        <small>${room.title?map+' · ':''}${room.title||room.players.length>1?nations+' · ':''}${botLabel(room.bots,room.difficulty)}</small></button>`
+    }).join('')||
       '<p>'+tr('No saved worlds in this session. Sign in to resume on another device.',
         'No hay mundos guardados en esta sesión. Inicia sesión para continuar en otro dispositivo.')+'</p>'
   } else {
@@ -143,7 +155,7 @@ export function lobby(id:string,mode:Mode,rooms:RoomSummary[],bots:number,invite
     'Comparte el enlace de la sala. Caben 16 jugadores, incluidos los bots.'):mode==='join'?tr(
     'Choose an available civilization and enter your friend’s code or link.',
     'Elige una civilización disponible e introduce el código o enlace de invitación.'):''
-  byId('settings').innerHTML=mode==='resume'?`<div class="row">${managed?'':'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>'}<button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button><button data-mode="solo" class="gold">${tr('New campaign','Nueva campaña')}</button></div>`:
+  byId('settings').innerHTML=mode==='resume'?`<div class="row">${managed?'':'<button data-do="saves">'+tr('Load','Cargar')+'</button>'}<button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button><button data-mode="solo" class="gold">${tr('New campaign','Nueva campaña')}</button></div>`:
     playerField(draft)+
     (hint?`<p class="hint">${hint}</p>`:'')+
     (mode==='join'?`<label class="between">${tr('Invitation code','Código de invitación')}<input id="code" maxlength="384" value="${escapeHtml(invite)}" placeholder="${tr('Code or invite link','Código o enlace')}" autocapitalize="characters" autocomplete="off"></label>`:
@@ -160,7 +172,7 @@ export function waiting(room:Room,user:string) {
   const host=room.players.find(p=>p.user===room.host)!
   const isHost=user===room.host
   const n=room.players.length+room.bots
-  byId('setup-heading').innerHTML='<div class="kicker">'+mapName(room.mapSeed,room.frontier)+tr(' · Multiplayer · ',' · Multijugador · ')+n+' / '+MAX_PLAYERS+tr(' seats',' plazas')+'</div><h2>'+tr('Gather your rivals','Reúne a tus rivales')+'</h2>'
+  byId('setup-heading').innerHTML='<div class="kicker">'+mapName(room.mapSeed,room.frontier)+tr(' · Multiplayer · ',' · Multijugador · ')+n+' / '+MAX_PLAYERS+tr(' seats',' plazas')+'</div><h2>'+(room.title?escapeHtml(room.title):tr('Gather your rivals','Reúne a tus rivales'))+'</h2>'
   byId('roster').className='stack'
   byId('roster').innerHTML=`<div class="code"><div class="kicker">${tr('Invitation code','Código de invitación')}</div><strong>${room.code}</strong></div>
     <button class="share" data-do="copy">${tr('Copy invite link','Copiar invitación')}</button>

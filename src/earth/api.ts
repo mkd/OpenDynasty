@@ -80,6 +80,7 @@ export class Server {
     return this.user && !this.managed ? (await this.request<{saves:Checkpoint[]}>('checkpoints')).saves : []
   }
   save({code,revision}:Room,name:string) {return this.request('checkpoints',{code,revision,name})}
+  title({code,revision}:Room,title:string) {return this.request<Room>('rooms/title',{code,revision,title})}
   restore(id:number) {return this.request<Room>('checkpoints/restore',{id})}
   remove(id:number) {return this.request('checkpoints/delete',{id})}
   read(code:string) {return this.request<Room>('rooms/'+code)}

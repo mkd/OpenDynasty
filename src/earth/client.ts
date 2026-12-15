@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { gameTitle, saveNameError } from './game-title.ts'
 import { displayDate, turnDate } from './calendar.ts'
 import { openEmpire, closeEmpire, refreshEmpire } from './empire.ts'
 import { fieldGuide } from './help.ts'
@@ -199,10 +200,10 @@ function profile() {
   const guest=api.guest
   el('profile').textContent=api.managed?tr('Profile','Perfil'):(guest?undefined:api.user)??tr('Sign in','Iniciar sesión')
   el('profile').dataset.do=guest?'login':'account'
-  el('register').hidden=!api.registrationOpen||!!room?.view||!!(api.user&&!guest)
-  el('save').hidden=!canSave()
-  el('profile').hidden=!!room?.view
-  el('menu').hidden=!room?.view
+  el('register').hidden=!api.registrationOpen||!!room||!!(api.user&&!guest)
+  el('save').hidden=!room
+  el('profile').hidden=!!room
+  el('menu').hidden=!room
 }
 function guestNote(link=false) {
   if(!api.guest) return ''
@@ -244,28 +245,37 @@ function account(register=false) {
     </form>
     ${api.registrationOpen?`<button data-do="${register?'login':'register'}">${register?tr('Use an existing account','Usar una cuenta existente'):create}</button>`:''}`)
 }
-function canSave() {
-  return !api.managed&&room?.status==='active'&&room.players.length===1&&room.view?.me===0
+function canCheckpoint(game:Room) {
+  return !api.managed&&game.status==='active'&&game.players.length===1&&game.view?.me===0&&
+    game.view.players.slice(1).every(p=>p.bot)
 }
 function saveGame() {
-  if(!canSave()) return
-  const view=room!.view!
-  modal(tr('Save game','Guardar partida'),`<p>${tr('Every order is saved automatically. Keep a named copy of this turn to return to it later.',
-    'Cada orden se guarda automáticamente. Guarda una copia con nombre para volver a este turno más tarde.')}</p>
-    <form class="stack" id="checkpoint">
-    <label>${tr('Save name','Nombre de la partida')}<input name="name" maxlength="48" required value="${term(civs[view.self.civ].name)} · ${displayDate(view.turn)}"></label>
-    <button class="gold" type="submit">${tr('Save this turn','Guardar este turno')}</button></form>
-    ${guestNote(true)}
-    <button data-do="saves">${tr('Load a save','Cargar partida')}</button>`)
+  if(!room) return
+  const checkpoint=canCheckpoint(room)
+  const nation=room.players.find(seat=>seat.user===api.user)?.civ
+  const label=room.turn?displayDate(room.turn):mapName(room.mapSeed,room.frontier)
+  const name=room.title??(nation?term(civs[nation].name)+' · '+label:label)
+  const hint=checkpoint?
+    tr('Name this game and keep a copy of this turn.','Ponle nombre a la partida y guarda una copia de este turno.'):
+    tr('All moves saved automatically. Only you see this name in My games.','Cada acción se guarda automáticamente. Solo tú verás este nombre en Mis partidas.')
+  modal(tr('Save','Guardar'),`<form class="stack" id="checkpoint" data-code="${room.code}" data-revision="${room.revision}" data-copy="${checkpoint}">
+    <label>${tr('Save name','Nombre de la partida')}<input name="name" maxlength="48" autocomplete="off" required value="${escapeHtml(name)}" aria-describedby="save-tip"></label>
+    <small id="save-tip">${hint}</small>
+    <button class="gold" type="submit">${tr('Save','Guardar')}</button></form>
+    ${checkpoint?'<button data-do="saves">'+tr('Load','Cargar')+'</button>':''}
+    ${guestNote(true)}`)
+  const field=document.querySelector<HTMLInputElement>('#checkpoint input')!
+  field.focus()
+  field.select()
 }
 async function saves() {
   if(!api.user) return account()
   const entries=await api.saves()
-  modal(tr('Load a save','Cargar partida'),`<p>${tr('Restoring opens a new world. Your current game and the original save are kept.',
-    'La partida se cargará como un mundo nuevo. Conservarás la partida actual y la copia original.')}</p>
+  modal(tr('Load','Cargar'),`<p>${tr('Load a copy. Your current game stays saved.',
+    'Carga una copia. Tu partida actual se conserva.')}</p>
     ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${term(civs[x.civ].name)} · ${term(difficultyNames[x.difficulty??'normal'])} · ${turnDate(x.turn)}</small><small>${new Date(x.saved).toLocaleString(tr('en','es-ES'))}</small></button>
-    <button class="delete" data-delete="${x.id}" aria-label="${tr('Delete save','Eliminar partida')} ${x.id}">×</button></div>`).join('')||'<p>'+tr('No named saves yet. Choose Save game during a solo campaign to make one.',
-      'Todavía no hay copias. Pulsa Guardar partida durante una campaña individual para crear una.')+'</p>'}
+    <button class="delete" data-delete="${x.id}" aria-label="${tr('Delete save','Eliminar partida')} · ${escapeHtml(x.name)} · ${turnDate(x.turn)}">×</button></div>`).join('')||'<p>'+tr('No saves yet. Choose Save in a solo game.',
+      'Todavía no hay copias. Pulsa Guardar en una partida individual.')+'</p>'}
     ${guestNote(true)}`)
 }
 function shareLink() {
@@ -347,15 +357,15 @@ displayControls(()=>{
 })
 function menu() {
   modal('OpenDynasty',`
+    ${room?'<button class="gold" data-do="save">'+tr('Save','Guardar')+'</button>':''}
+    ${!api.managed&&api.user?'<button data-do="saves">'+tr('Load','Cargar')+'</button>':''}
     <button data-do="display">${accessTitle()}</button>
     ${fullscreenAction()}
     ${nameButton(ownSeat())}
     <button data-do="hall">${tr('Hall of Fame','Salón de la fama')}</button>
     <button data-do="gallery">${tr('Through the ages','A través del tiempo')}</button>
-    ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · '+tr('Saved on the server','Guardado en el servidor')+'</p><button data-do="back" class="gold">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.clock&&room.view?'<button data-do="timer">'+timerLabel()+' · <span data-time-left>'+remaining(room.clock,api.now())+'</span></button>':''}
-    ${canSave()?'<button data-do="save">'+tr('Save game','Guardar partida')+'</button>':''}
-    ${!api.managed&&api.user?'<button data-do="saves">'+tr('Load a save','Cargar partida')+'</button>':''}
+    ${room?'<p>'+(room.title?'<b class="game-title">'+escapeHtml(room.title)+'</b><br>':'')+mapName(room.mapSeed,room.frontier)+(room.mapSeed?tr(' · Seed ',' · Semilla ')+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · '+tr('Autosave on','Guardado automático')+'</p><button data-do="back">'+tr('Return to worlds','Volver a tus mundos')+'</button>':''}
     ${room?.view?`<button data-do="log">${tr('Chronicle','Crónica')}</button>
     <button data-do="motion" aria-pressed="${prefs.reduceMotion}">${tr('Reduce map motion','Reducir movimiento')} · ${prefs.reduceMotion?tr('On','Sí'):tr('Off','No')}</button>
     <button data-do="contrast" aria-pressed="${prefs.contrast}">${tr('High-contrast crests','Emblemas de alto contraste')} · ${prefs.contrast?tr('On','Sí'):tr('Off','No')}</button>
@@ -886,8 +896,21 @@ document.addEventListener('submit',e=>{
   }
   if(form.id==='checkpoint') {
     return void run(async()=>{
-      await api.save(room!,String(new FormData(form).get('name')))
-      dialog.close();message(tr('Saved this turn. Find it under My games → Load a save.','Turno guardado. Vuelve a él desde Mis partidas → Cargar partida.'))
+      if(!room||room.code!==form.dataset.code) return
+      const name=gameTitle(new FormData(form).get('name'))
+      if(!name) return message(term(saveNameError))
+      const checkpoint=form.dataset.copy==='true'
+      if(checkpoint) {
+        if(!canCheckpoint(room)||String(room.revision)!==form.dataset.revision)
+          return message(term('This world changed. Save again.'))
+        await api.save(room,name)
+        room.title=name
+      } else {
+        const updated=await api.title(room,name)
+        receive(updated)
+      }
+      dialog.close()
+      message(tr('Saved','Guardado')+' · '+name)
     })
   }
   if(form.id!=='auth') return

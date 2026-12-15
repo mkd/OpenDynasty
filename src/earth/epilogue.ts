@@ -35,11 +35,11 @@ export function campaignStats(v:View) {
 
 export function hallRecords(rooms:RoomSummary[],user:string|null) {
   if(!user) return []
-  return rooms.flatMap(({code,status,turn,players,bots,result,difficulty,frontier,mapSeed})=>{
+  return rooms.flatMap(({code,title,status,turn,players,bots,result,difficulty,frontier,mapSeed})=>{
     const seat=players.find(p=>p.user===user)
     if(status!=='finished'||!seat||!Object.hasOwn(civs,seat.civ)) return []
     const victor=result&&Object.hasOwn(civs,result.civ)?result:undefined
-    return [{code,turn,difficulty,frontier,mapSeed,bots,opponents:players.length+bots-1,
+    return [{code,title,turn,difficulty,frontier,mapSeed,bots,opponents:players.length+bots-1,
       self:seat.civ,victor,won:victor?.civ===seat.civ}]
   })
 }
