@@ -23,6 +23,9 @@ export function ageIndex(player:Scholar) {
   for(const id of player.techs) index=Math.max(index,techAge(id))
   return index
 }
+// This stable English key is saved by the authority. Never read a host
+// language preference while producing a deterministic campaign record.
+export const ageKey=(index:number)=>(ages[index]??ages[0])[0]
 export function ageLabel(index:number) {
   const [en,es]=ages[index]??ages[0]
   return tr(en,es)

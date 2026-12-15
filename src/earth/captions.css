@@ -24,3 +24,36 @@ dialog>.event-caption { margin:6px auto; max-width:95% }
   margin:6px 0 0 auto; padding:6px 10px; font-size:13px;
   min-height:36px; border:var(--line); display:block
 }
+
+/* Let the existing caption carry the ceremony. Keep the board playable and
+   honor the same dismissal, motion and persistence choices as other events. */
+.event-caption[data-cue=era] {
+  background:radial-gradient(circle at 24px 48%,#25595c,#0b2531 56%);
+  border:1px solid #ceac67aa;
+  border-block-color:#ffe6ac;
+  padding:12px 17px;
+  min-height:82px;
+}
+.event-caption[data-cue=era] strong {
+  text-transform:uppercase;
+  font-size:.82em;
+  letter-spacing:.13em;
+}
+.event-caption[data-cue=era] span {
+  font:normal 1.66em/1.12 var(--serif);
+  color:#fff1ce;
+}
+.event-caption .age-crest {
+  width:54px;
+  margin-right:12px;
+  float:left;
+}
+@media (max-width:760px),(max-height:520px) {
+  .event-caption[data-cue=era] {padding:8px;min-height:60px}
+  .event-caption[data-cue=era] span {font-size:1.35em}
+  .event-caption .age-crest {width:40px;margin-right:8px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .animate-caption .age-orbit {transform-origin:center;animation:age-sunrise 1.9s ease-out}
+  @keyframes age-sunrise {from {transform:rotate(-120deg);opacity:.2}}
+}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ageCrest } from './age-crest.ts'
 import { tr } from './i18n.ts'
 import { cueTitle, motifs, type Announcement, type Milestone } from './milestones.ts'
 import { prefs, readPref, writePref } from './preferences.ts'
@@ -38,13 +39,14 @@ export function showCaption(event:Announcement) {
   const caption=document.createElement('div')
   caption.className='event-caption'+(prefs.reduceMotion?'':' animate-caption')
   caption.dataset.cue=event.cue
+  if(event.age) caption.innerHTML=ageCrest(event.age)
   // The main report already has a polite live region. An active modal
   // takes over that role while it makes the board inert.
   if(dialog) caption.setAttribute('role','status')
   const title=document.createElement('strong')
   title.textContent=event.title
   caption.append(title)
-  if(event.detail && (dialog||!host.textContent?.includes(event.detail))) {
+  if(event.detail && (event.age||dialog||!host.textContent?.includes(event.detail))) {
     const body=document.createElement('span')
     body.textContent=event.detail
     caption.append(body)

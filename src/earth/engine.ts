@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ageIndex, ageKey, techAge } from './ages.ts'
 import { botCharter } from './charter.ts'
 import { settleExchanges, botCommerce } from './commerce.ts'
 import { report } from './messages.ts'
@@ -53,8 +54,10 @@ function harvest(g:Game,me:number) {
   const target=researchTarget(p)
   if(target&&p.science>=cost(target)) {
     p.science-=cost(target)
+    const entered=p.living&&techAge(target)>ageIndex(p)
     p.techs.push(target)
-    if(g.modern&&techs[target].era>p.era) news(g,me,report('era',{era:eras[techs[target].era]}))
+    if(entered) news(g,me,report('age',{era:ageKey(techAge(target)),tech:techs[target].name}))
+    else if(!p.living&&g.modern&&techs[target].era>p.era) news(g,me,report('era',{era:eras[techs[target].era]}))
     p.era=Math.max(p.era,techs[target].era)
     news(g,me,report('discover',{tech:techs[target].name,effect:techs[target].effect}),undefined,'discovery')
     if(target===p.goal) p.goal='mars'

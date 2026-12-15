@@ -4,6 +4,7 @@
 export const messages = {
   finalRace:['{civ} has completed all three orbital projects. The Mars colony can now decide the race.','{civ} ha completado los tres proyectos orbitales. La colonia de Marte puede decidir la partida.'],
   victory:['{civ} wins. {reason}','Victoria de {civ}. {reason}'],
+  age:['{era} begins with the discovery of {tech}.','{era} · La investigación de {tech} inaugura una nueva etapa.'],
   era:['Entered the {era} era.','Comienza la era {era}.'],
   patron:['{city} became the permanent seat of learning. +3 science and +1 faith.','{city} es la sede del saber. +3 de ciencia y +1 de fe.'],
   tradition:['Established the tradition of {name}.','Se estableció la tradición de {name}.'],

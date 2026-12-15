@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ageName } from './ages.ts'
 import { infrastructurePanel } from './infrastructure.ts'
 import { displayDate, turnLabel } from './calendar.ts'
 import { prefs } from './preferences.ts'
@@ -6,7 +7,7 @@ import { count, term, tr } from './i18n.ts'
 import { civicPanel,reformHint } from './charter-panel.ts'
 import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
-import { civs, eras, governments, idleResearch, nextTech, production, projects, religions, techs } from './content.ts'
+import { civs, governments, idleResearch, nextTech, production, projects, religions, techs } from './content.ts'
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
@@ -59,7 +60,7 @@ export function localYield(y:Yield) {
 }
 export function dateCard(v:View) {
   const goal=researchTarget(v.self),p=v.self
-  const civ=civs[p.civ],era=term(eras[p.era])
+  const civ=civs[p.civ],era=ageName(p)
   return `<div class="between"><h2>${turnLabel(v.turn)}</h2><small style="color:${civ.color}" title="${civ.name}">${civ.name}</small></div>
     <div class="between"><b title="${era}">${era}</b>${prefs.calendar?'<small>'+displayDate(v.turn)+'</small>':''}</div>
     <button class="plain research" data-tab="science"><span class="between">

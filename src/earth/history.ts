@@ -10,7 +10,7 @@ export function remember(g:Game,seat:number,e:News) {
   if(!g.modern) return
   const p=g.players[seat]
   if(!['found','contact','capture','trade','diplomacy','loss'].includes(e.kind??'')&&
-     !['government','religion','victory','finalRace','era','tradition','patron','program'].includes(e.key??'')) return
+     !['government','religion','victory','finalRace','era','age','tradition','patron','program'].includes(e.key??'')) return
   const entry:Memory={...e}
   if(e.tile!==undefined) {
     // Founding and ownership transfers are always seen by the participants.

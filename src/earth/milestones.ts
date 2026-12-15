@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { eras } from './content.ts'
+import { ageIndex, ageLabel, publicAge } from './ages.ts'
 import { combatCue } from './duty.ts'
 import { newsText, tr } from './i18n.ts'
 import type { EventKind, News, View } from './types.ts'
@@ -39,7 +39,7 @@ const priority=['victory','loss','defend','capture','battle','era','trade','dipl
   'arrival','found','research','recruit'] as const
 type Result=typeof priority[number]
 type Response='tension'|'resolution'
-export type Announcement={cue:Result,title:string,detail:string,response?:Response}
+export type Announcement={age?:number,cue:Result,title:string,detail:string,response?:Response}
 const eventCue:Partial<Record<EventKind,Result>>={
   loss:'loss',defend:'defend',capture:'capture',battle:'battle',trade:'trade',
   diplomacy:'diplomacy',contact:'diplomacy',build:'complete',arrival:'arrival',
@@ -87,11 +87,9 @@ export function milestoneBatch(before:View|null|undefined,v:View,fresh:News[]):A
     add('loss',tr('Unit or settlement lost','Unidad o asentamiento perdido'))
   const fight=combatCue(before.self,v.self)
   if(fight && !labels.has(fight) && !labels.has('loss')) add(fight,'')
-  if(v.self.era>before.self.era) {
-    const spanish=['Primeros asentamientos','Mundo antiguo','Era del conocimiento',
-      'Era industrial','Era de la información','Era interplanetaria']
-    add('era',tr(eras[v.self.era],spanish[v.self.era]))
-  }
+  const stage=(view:View)=>view.self.techs?ageIndex(view.self):publicAge(view.self.era)
+  const age=stage(v)
+  if(age>stage(before)) add('era',ageLabel(age))
   const groups=priority.filter(cue=>labels.has(cue))
   if(!groups.length) return
   const cue=groups[0]
@@ -105,5 +103,5 @@ export function milestoneBatch(before:View|null|undefined,v:View,fresh:News[]):A
     if(v.relations.some((r,i)=>r==='war' && before.relations[i]!=='war')) response='tension'
     else if(v.relations.some((r,i)=>r==='peace' && before.relations[i]==='war')) response='resolution'
   }
-  return {cue,title,detail,response}
+  return {cue,title,detail,response,...(cue==='era'?{age}:{})}
 }
