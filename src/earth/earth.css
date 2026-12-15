@@ -336,3 +336,13 @@ dialog.inspection{width:min(590px,96vw);overflow:auto}
 #sound[aria-pressed=false]::after{content:'';position:absolute;inset:50% 12%;border-top:1.6px solid currentColor;transform:rotate(-45deg);box-shadow:0 1px #0e222a}
 #sound{position:relative}
 @media(max-width:420px){.sound-tests{gap:5px}.sound-tests button{font-size:13px}}
+
+/* The optional site picker stays on one row, leaving room for the roster. */
+.map-picker [data-map="frontier"]{flex:1.28}
+.frontier-guide.highlight{gap:7px;padding:10px 12px}
+.frontier-guide .plain{padding:1px 6px;font-size:19px;line-height:1.25}
+.frontier-guide>button{padding:7px 10px}
+@media(max-width:440px),(max-height:540px) and (orientation:landscape){
+  .map-picker:has([data-map="frontier"]) button:not([data-map="shuffle"]) .icon{display:none}
+  .map-picker [data-map="shuffle"]{flex-basis:34px}
+}

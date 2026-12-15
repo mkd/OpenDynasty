@@ -3,6 +3,7 @@ import { civs, eras, governments, idleResearch, nextTech, production, projects, 
 import { terrain, riverTiles, tilePosition } from './geography.ts'
 import { icon } from './icons.ts'
 import { CITY_NAME_LIMIT, escapeHtml, nextCityName } from './names.ts'
+import { frontierGuide } from './frontier-guide.ts'
 import { growthLabel } from './pieces.ts'
 import { resourceAt, resources as deposits } from './resources.ts'
 import { district, hexResource } from './resourceui.ts'
@@ -149,7 +150,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
         u.stance==='recover'?'Wakes at full health.':u.asleep?'Resting until recalled.':
-        u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
+        u.seeking?'Looking for neighbors near the River Fair.':u.auto?'Acting at turn end.':'Heading to '+tilePosition(u.target!) +'.'
       return base+act({type:'wake',unit:u.id},u.stance?'Wake':'Take control',hint,'',true)+hexResource(v,tile)
     }
     let main=''
@@ -168,6 +169,8 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       const reason=!u.moves?'Movement spent':improveError(tile,choice,v.cities,v.me,p,v.improvements)
       return act({type:'improve',unit:u.id,choice},'Build '+choice,reason?'':improvementHint(v,tile,choice),reason)
     }).join('')
+    if(v.frontier&&meta.skill==='scout'&&!p.contacts.length)
+      main+=act({type:'seek',unit:u.id},'Seek neighbors','Travel to the River Fair and stop on first contact.')
     if(canAutomate(u.kind)) main+=act({type:'auto',unit:u.id},meta.skill==='improve'?'Automate improvements':'Auto-explore','Act at the end of each turn.')
     const job=mission(u,p,v.units,v.cities)
     if(job) main+=act({type:'mission',unit:u.id},job.label,job.help,job.error)
@@ -194,7 +197,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
   const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} units here <span>Choose unit ${icon('next')}</span></button>`:''
-  return menu+stack+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
+  return menu+stack+frontierGuide(v,actions)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')
 }

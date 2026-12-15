@@ -13,6 +13,8 @@ import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
 import { civs, techs, year } from './content.ts'
 import { citiesOf, council, dateCard, resources, sections, summary, unitsOf, type Section, type Selection } from './council.ts'
+import { frontierSites } from './frontier.ts'
+import { dismissTip, resetTips } from './frontier-guide.ts'
 import { globe } from './globe.ts'
 import { icon } from './icons.ts'
 import { cityName, escapeHtml } from './names.ts'
@@ -37,6 +39,7 @@ let taken:string[]=[]
 let inviteSeats=0
 const storedTrack=readPref('soundtrack')
 let soundtrack:Soundtrack=isSoundtrack(storedTrack)?storedTrack:'auto'
+let frontier=false
 let seed:number|undefined, invitationSeed:number|undefined
 const previewSeed=()=>room?room.mapSeed:mode==='join'?invitationSeed:mode==='resume'?undefined:seed
 function randomMap() {
@@ -134,7 +137,7 @@ async function saves() {
   if(!api.user) return account()
   const entries=await api.saves()
   modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
-    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
+    ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
     <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
     ${api.guest?'<button data-do="register">Create account to keep my games</button>':''}`)
 }
@@ -192,6 +195,7 @@ function help() {
     <h3>Unit orders</h3><p>Choose Awaiting orders next to End turn to review idle units. New recruits appear first. Select a numbered stack to see every unit on its hex. Open Garrison in a city to review its defenders. Hover over a unit or city for details and quick orders. Zoom in to see a unit on watch or holding its ground. A badge shows its orders. Go to previews the path and travel time. The first turn uses remaining movement. A ≈ marks an estimate beyond sight. Sentry wakes if an enemy comes within two hexes. Fortify holds a fresh combat unit in place and raises its defense next turn. Recover rests until fully healed. Wait skips one turn. Use Wake to resume manual control.</p>
     <p>Look in a city’s Units tab for land, naval, air and civilian roles. Train ships in a coastal city. Fleets return to friendly ports with Go to. Aircraft can contest occupied hexes but cannot capture cities. A single-use unit retires after one clash.</p>
     <h3>Research and rule</h3><p>Pick a distant research goal and your scholars will learn the prerequisites. Agriculture is the opening default. Scholars then pursue Mars unless you select another goal. Society lets you establish a religion and change government. City panels let you spend gold and faith.</p>
+    <h3>Living Frontiers</h3><p>In Solo, choose Living Frontiers to meet one AI at a river crossing. Settle at the harbor or walk inland for a shorter trip to the fair. Select an explorer and choose Seek neighbors. The explorer stops on contact. Open World to consider an agreement.</p>
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
     <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
     <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
@@ -199,7 +203,7 @@ function help() {
 }
 function menu() {
   modal('OpenDynasty',`
-    ${room?'<p>'+mapName(room.mapSeed)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
+    ${room?'<p>'+mapName(room.mapSeed,room.frontier)+(room.mapSeed?' · Seed '+room.mapSeed:'')+' · '+botLabel(room.bots,room.difficulty)+' · <b>'+room.code+'</b> · Saved on the server</p><button data-do="back" class="gold">Return to worlds</button>':''}
     ${canSave()?'<button data-do="save">Save game</button>':''}
     ${!api.managed&&api.user?'<button data-do="saves">Load a save</button>':''}
     ${room?.view?`<button data-do="log">Chronicle</button>
@@ -207,6 +211,7 @@ function menu() {
     <button data-do="contrast" aria-pressed="${prefs.contrast}">High-contrast crests · ${prefs.contrast?'On':'Off'}</button>
     <button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
     <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
+    ${room?.view?.frontier?'<button data-do="reset-tips">Show frontier tips</button>':''}
     <button data-do="help">How to play</button>
     <button data-do="mix">Music and sound settings</button>
     ${room?'<button data-do="leave">Leave this world permanently</button>':''}
@@ -219,8 +224,8 @@ function renderLobby() {
   el('game').hidden=true
   el('resources').innerHTML=''
   const preview=previewSeed()
-  document.title='OpenDynasty · '+mapName(preview)
-  const seats=room?room.players.length+room.bots:mode==='join'?Math.max(inviteSeats,taken.length+1):bots+1
+  document.title='OpenDynasty · '+mapName(preview,frontier)
+  const seats=room?room.players.length+room.bots:mode==='join'?Math.max(inviteSeats,taken.length+1):frontier?2:bots+1
   displayWorld(preview,seats)
   if(room) {
     waiting(room,api.user!)
@@ -229,8 +234,8 @@ function renderLobby() {
   }
   else {
     if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
-    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty)
-    spin(id,mode==='join'?taken.length:0)
+    lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier)
+    spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined)
   }
 }
 function clearWorld() {
@@ -254,7 +259,7 @@ async function home(keepInvite=false) {
   score.setLocation()
   score.setEra(0)
   rooms=[]
-  mode='solo';bots=3
+  mode='solo';bots=3;frontier=false
   renderLobby()
   rooms=await api.list()
   mode=keepInvite?'join':rooms.length?'resume':'solo'
@@ -367,13 +372,13 @@ function receive(next:Room,cmd?:Command) {
   profile()
   if(!v) return renderLobby()
   displayWorld(v.mapSeed,v.players.length)
-  document.title='OpenDynasty · '+mapName(v.mapSeed)
+  document.title='OpenDynasty · '+mapName(v.mapSeed,!!v.frontier)
   const changed=before?.turn!==v.turn
   if(!map) {
     dialog.close()
     el('lobby').hidden=true
     el('game').hidden=false
-    el('earth').setAttribute('aria-label',mapName(v.mapSeed)+' map, drag to pan, click a highlighted hex to move')
+    el('earth').setAttribute('aria-label',mapName(v.mapSeed,!!v.frontier)+' map, drag to pan, click a highlighted hex to move')
     map=new EarthMap(el('earth') as HTMLCanvasElement,el('mini') as HTMLCanvasElement,
       (tile,label)=>void run(()=>onTile(tile,label)),el('survey'),action=>void run(()=>quickOrder(action)))
   }
@@ -506,10 +511,12 @@ async function create() {
     try {return enter(await api.join(id,invite))}
     finally {profile()}
   }
-  const made=await api.create(id,bots,seed,difficulty)
+  const scenario=mode==='solo'&&frontier
+  const made=await api.create(id,scenario?1:bots,seed,difficulty)
   seed=undefined
+  frontier=false
   if(mode==='solo') {
-    try {return enter(await api.start(made))}
+    try {return enter(await api.start(made,scenario))}
     catch(error) {enter(made);throw error}
   }
   enter(made)
@@ -543,6 +550,7 @@ async function control(key:string) {
     case 'start':return enter(await api.start(room!))
     case 'close':return dialog.close()
     case 'menu':return menu()
+    case 'reset-tips':resetTips();dialog.close();s.section='land';return renderGame()
     case 'help':return help()
     case 'account':return account(!!api.guest)
     case 'register':return account(true)
@@ -664,7 +672,9 @@ document.addEventListener('click',e=>{
     if(d.preview==='nature'||d.preview==='march'||d.preview==='recruit') return void score.preview(d.preview)
     if(d.pickUnit) return pickUnit(+d.pickUnit)
     if(d.do) return control(d.do)
+    if(d.hideTip) {dismissTip(d.hideTip);return renderGame(false)}
     if(d.mode) {
+      if(frontier) {frontier=false;seed=undefined}
       mode=d.mode as Mode
       if(mode==='host') bots=0
       if(mode==='solo') bots=3
@@ -684,10 +694,11 @@ document.addEventListener('click',e=>{
     }
     if(d.resume) {if(!muted) sound(true);return enter(await api.read(d.resume))}
     if(d.map && !room && (mode==='host'||mode==='solo')) {
-      if(d.map==='earth' && !seed || d.map==='new' && seed) return
+      if(d.map==='earth'&&!seed || d.map==='new'&&seed&&!frontier || d.map==='frontier'&&frontier) return
       const position=el('roster').scrollTop
       const term=(el('find-nation') as HTMLInputElement).value
-      seed=d.map==='earth'?undefined:randomMap()
+      if(d.map!=='shuffle') frontier=mode==='solo'&&d.map==='frontier'
+      seed=d.map==='earth'?undefined:d.map==='frontier'?17:randomMap()
       renderLobby()
       if(term) {
         (el('find-nation') as HTMLInputElement).value=term
@@ -701,7 +712,7 @@ document.addEventListener('click',e=>{
     if(d.civ) {
       id=d.civ
       document.querySelectorAll<HTMLElement>('[data-civ]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.civ===id)))
-      describe(id,previewSeed(),mode==='join');spin(id,mode==='join'?taken.length:0);score.play('select')
+      describe(id,previewSeed(),mode==='join',frontier);spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined);score.play('select')
       return
     }
     if(d.action!==undefined) return send(actions[+d.action])

@@ -38,11 +38,11 @@ export function globe(canvas:HTMLCanvasElement) {
   }
   let lon=0,lat=0,frame=0,first=true
   let previous:typeof world|undefined
-  return (name:string,seat=0)=>{
-    const center=coordinates(origin(name,seat))
+  return (name:string,seat=0,harbor?:number)=>{
+    const center=coordinates(harbor??origin(name,seat))
     const changed=previous!==world
     previous=world
-    canvas.setAttribute('aria-label',(world.seed?'New World':'Earth')+' centered on your starting location')
+    canvas.setAttribute('aria-label',(harbor!==undefined?'Living Frontiers':world.seed?'New World':'Earth')+' centered on your starting location')
     const x=center.lon*radians,y=center.lat*radians
     if(!changed&&!first&&Math.abs(lon-x)<1e-6&&Math.abs(lat-y)<1e-6&&!frame) return
     const fromX=lon,fromY=lat,dx=Math.atan2(Math.sin(x-lon),Math.cos(x-lon))

@@ -2,7 +2,9 @@
 
 Choose **New World** in Solo or Host, then use **Generate another map** to try another seed. A host selects the map for everyone in a room. Earth keeps its historical starting regions. On a generated map, seats determine homelands and each civilization retains its architecture, city names and economic bonus.
 
-## Playing the opening
+For the optional solo game, see [Living Frontiers](frontier.md). It uses the same land and deposits with a different starting district.
+
+## Playing the classic opening
 
 Every settler starts on riverside grassland. Settling there gives the first citizen fruit and makes stone available after Masonry. Look for cattle, horses, iron and fish within four hexes of the starting site. Placement depends on the terrain, and some deposits may lie across an inlet. A second city may be necessary to work them. Look for an inland pass, a bay or another river crossing. Ports can launch ships after Sailing, and every inland start has access to a major ocean within four hexes.
 
