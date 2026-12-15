@@ -96,9 +96,9 @@ The era changes in *Tides* illustrate how the arrangements work.
 
 ## Listening to the map
 
-**Follow map** listens around the center of the camera. Pan from a shore to a settlement, then zoom in. Nearby workshop sounds, voices and wildlife come forward. Choose a visible coastal hex, open **Music and sound** and choose **Pin selected hex**. The sound stays at that hex even if you pan inland or select a different unit. Choose **Follow map** to release it. A pin goes silent under fog and clears when leaving the world.
+**Follow map** listens at the pointed hex. Touch a hex or move the keyboard cursor to listen there. During a drag or after the mouse leaves the map, the listener uses the camera center. **Pin selected hex** holds one visible location across camera moves. Choose **Follow map** to release it. Fog silences the listener. Pins clear on leaving the world.
 
-The [environment mixer](../src/earth/ambience.ts) blends the two nearest distinct visible habitats within two rings of the camera, using the wrapped horizontal distance. It scales detail by zoom and city population. Unseen cities contribute nothing. A fast drag uses only the last position on each audio tick. Gain adjustments use a 260 ms time constant, so a change of focus has a soft onset and tail. The camera calls `listener.setCamera(x,y,size)` on a dirty frame. `setLocation(view,tile)` updates the visible area, selection and era. `setLocation()` clears them.
+The [environment mixer](../src/earth/ambience.ts) samples the current position every 120 ms. Pointers and pins use one hex. The camera can blend two nearby visible habitats across the date line. It excludes marine neighbors on land and freshwater. The same [water classification](../src/earth/habitats.ts) that locates ocean animals keeps the shore recording off inland lakes. At wide zoom, background levels fall and individual calls stop.
 
 | Setting | What to listen for |
 | --- | --- |
@@ -109,9 +109,11 @@ The [environment mixer](../src/earth/ambience.ts) blends the two nearest distinc
 | Industrial cities | Rhythmic machinery, louder at factories, and passing traffic |
 | Information and interplanetary cities | Traffic moving across the stereo field and occasional distant aircraft |
 
-Sound follows the camera or the pinned hex. Visible activities pan toward their source and recede with distance. This includes movement and city visits. A report without a visible location can still be heard in the center. Try comparing a farm with a mine, or a town with a shrine against a city preparing for launch. A press can be heard around a library after printing, a train around an industrial factory, and the mission relay while your own city builds space projects.
+Visible activities pan toward their source and recede with distance. This includes movement and city visits. A report without a visible location can still be heard in the center. Try comparing a farm with a mine, or a town with a shrine against a city preparing for launch. A press can be heard around a library after printing, a train around an industrial factory, and the mission relay while your own city builds space projects.
 
-Each layer fades independently as the listener moves. The [sound generator](../src/earth/fieldrecordings.ts) builds 24 kHz samples on demand. Overlapping wind, crowd and water textures sustain the scene. The stereo forest and shore replace the procedural leaves and surf after loading, overlapping by two seconds. Birds and wildlife remain independent. The scheduler leaves gaps between individual calls and passing vehicles. The mixer uses the same audio clock as the score and keeps running with the music fader at zero.
+One continuous background plays at a time, with overlapping samples for smooth loops. Local calls compete for one additional spot. A new landscape gets at least 3.5 seconds before the first call. The next call waits at least five seconds after the last finishes, with more space while music plays. A change of habitat fades the previous layer with a 60 ms time constant. Passing over another landscape for less than 210 ms skips its onset. Game events temporarily reduce ambience.
+
+Ambient sounds default to 40%. Existing slider settings take precedence. The [sound generator](../src/earth/fieldrecordings.ts) supplies 24 kHz samples until the stereo forest or shore recording loads. The music fader can be at zero while the mixer continues to run.
 
 ## Units and movement
 

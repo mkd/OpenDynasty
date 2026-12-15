@@ -123,3 +123,10 @@ Date a completed colony on its winning harvest. Wait for the session and saved w
 - Describe the optional multiplayer deadline as **Time per turn** and let hosts pause it. Preserve the existing grace periods.
 - Use the battle rules for **Attack / Defense / Moves**, show remaining moves separately and expose only base values for rivals. Keep ship requirements, prices and production timing unchanged. Explain blocked ships in the city and offer legal sailing directions in port.
 - See the [player guide](release-1.1.1.md) for examples and upgrade notes.
+
+## 2026-12-15 · OD-019 · Map scale and sound (1.1.2)
+
+- Display remaining movement for owned field units. Keep full movement for design comparisons and rival base ratings. Preserve accessible labels and tooltips.
+- Scale the rendered art and badges separately. Keep the whole hex selectable. See [map scale](../src/earth/map-scale.ts) and its [tests](../tests/map-scale.test.mts).
+- Listen at the pointer or camera unless the player pins a location. Use one background and space out incidental sounds. See [listening to the map](audio.md#listening-to-the-map).
+- Leave turn resolution, unit balance and saved worlds unchanged.

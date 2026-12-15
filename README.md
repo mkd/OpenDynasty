@@ -2,7 +2,9 @@
 
 An open-source, turn-based civilization strategy game for the browser. Choose a civilization, found your first city on Earth or a generated world in **10,000 BC**, and race other empires to establish a permanent colony on Mars. One server runs the rules, computer players and saved worlds for solo and multiplayer games.
 
-## 1.1.1 · The Living World
+## 1.1.2 · The Living World
+
+[Map scale and sound](docs/release-1.1.2.md) makes people smaller than settlements, condenses unit ratings and quiets the map. Hover over a hex to hear its surroundings. Move off the map to listen at the camera center.
 
 [See what changed in 1.1.1](docs/release-1.1.1.md). Choose a player name, name a saved game, compare units and launch a Trireme.
 
@@ -78,7 +80,7 @@ Type a name before founding a city, or accept the suggested name and use **Renam
 
 **Buy** buys the remaining work for three gold per point. The city shows how much you have, any shortfall and the earliest delivery date. A funded order completes at the next harvest, or when there are enough citizens to train the unit. Changing orders before delivery refunds the gold and carries earned production over. Space projects use earned production only. Research shows the empire’s progress toward the next discovery.
 
-The alternate-history campaign has 28 technologies across six eras, five governments, four founding beliefs and [90 unit types](docs/units.md). Ratings show **Attack / Defense / Moves**. The **Units** tab in a city lets you search by unit or discovery and filter by role or availability. Coastal cities can launch ships after Sailing when adjacent water is navigable. Land units embark automatically. City architecture follows the original founder across five provisional styles.
+The alternate-history campaign has 28 technologies across six eras, five governments, four founding beliefs and [90 unit types](docs/units.md). A rating like **3/3/0** means 3 attack, 3 defense and no moves left. Designs and opponents show their full movement allowance. The **Units** tab in a city lets you search by unit or discovery and filter by role or availability. Coastal cities can launch ships after Sailing when adjacent water is navigable. Land units embark automatically. City architecture follows the original founder across five provisional styles.
 
 Small badges on the map and in the unit list show current orders. **Sentry** wakes when an enemy comes within two hexes. Eligible units with full movement can **Fortify** for extra defense from the next turn. **Wait** skips one turn. **Recover** rests a wounded unit until it heals. **Wake** returns a unit to manual control. Battles, defenses and captures have separate cues.
 

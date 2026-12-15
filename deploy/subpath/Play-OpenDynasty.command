@@ -30,7 +30,7 @@ same_build() {
   curl -q --noproxy '*' -fsS --max-time 2 "$url" 2>/dev/null | cmp -s - dist/index.html
 }
 if same_build; then open_preview; exit 0; fi
-echo "OpenDynasty 1.1.1 · The Living World · Solo → Living Frontiers"
+echo "OpenDynasty 1.1.2 · The Living World · Solo → Living Frontiers"
 echo "Keep this window open while you play. Press Control-C to stop."
 "$runtime" server/index.mjs &
 pid=$!
