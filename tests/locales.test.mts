@@ -11,6 +11,7 @@ import { createGame, applyCommand, project } from '../src/earth/engine.ts'
 import { waitForAbsent } from '../server/turns.mjs'
 import { announce } from '../src/earth/trade.ts'
 import { civicPanel } from '../src/earth/charter-panel.ts'
+import { exchangePanel } from '../src/earth/exchange-panel.ts'
 import { hoverDetails } from '../src/earth/hover.ts'
 import { orderList, report as unitReport } from '../src/earth/unitlist.ts'
 
@@ -177,4 +178,16 @@ test('public rival projects localize the civilization without interpreting the o
   const old=complete(false).players[1].news.find(n=>n.key==='complete')!
   assert.deepEqual(old.params,{place:'Rome',item:'Orbital shipyard'})
   assert.equal(newsText(old),newsText(mine))
+})
+
+test('exchange offers translate the partner and leave the identical city name in place',t=>{
+  const game=applyCommand(createGame(['finland','rome'],0,17,'normal',false,'living'),0,{type:'found',unit:1,name:'Rome'})
+  game.players[0].contacts=[1]
+  const view=project(game,0)
+  setLanguage('es')
+  t.after(()=>setLanguage('en'))
+  const panel=exchangePanel(view,(_,name)=>name)
+  assert.match(panel,/Proponer a Roma/)
+  assert.match(panel,/<b>Rome<\/b>/)
+  assert.match(panel,/Mercancías/)
 })

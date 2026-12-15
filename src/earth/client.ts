@@ -229,7 +229,7 @@ function saveGame() {
   modal(tr('Save game','Guardar partida'),`<p>${tr('Every order is saved automatically. Keep a named copy of this turn to return to it later.',
     'Cada orden se guarda automáticamente. Guarda una copia con nombre para volver a este turno más tarde.')}</p>
     <form class="stack" id="checkpoint">
-    <label>${tr('Save name','Nombre de la partida')}<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${displayDate(view.turn)}"></label>
+    <label>${tr('Save name','Nombre de la partida')}<input name="name" maxlength="48" required value="${term(civs[view.self.civ].name)} · ${displayDate(view.turn)}"></label>
     <button class="gold" type="submit">${tr('Save this turn','Guardar este turno')}</button></form>
     ${guestNote(true)}
     <button data-do="saves">${tr('Load a save','Cargar partida')}</button>`)
