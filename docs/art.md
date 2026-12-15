@@ -126,3 +126,58 @@ For a new variant, edit the ordered fill and path pairs in the master. If drawin
 The 24 landscapes and one Mars scene in `public/panoramas` are original OpenAI image generations for OpenDynasty on 15 December 2026. Credit OpenDynasty contributors under CC BY-SA 4.0 where applicable. These raster studies have no separate layers. Their WebP exports use cwebp quality 94, method 5 and sharp YUV at original dimensions. Inland and landing artwork is 1672 × 941. Coast and highland panoramas are 2172 × 724. The 1920 × 1080 layout combines these assets with live typesetting, stats, controls and vector artwork.
 
 The campaign selects one of eight paintings per landscape from local geography and learned technology. The painting represents an age and setting. It does not reconstruct the exact roads or individual buildings in a saved city. Current output, buildings, projects, population, ownership and production are taken from the player's view. The optional gallery also lets players inspect art from later ages without revealing campaign information. The two hosts verify all 25 assets at build time. Browsers request individual files when displayed and can reuse immutable, versioned responses.
+
+## Earth map in 1.1
+
+The original, editable art by OpenDynasty contributors in [skyline.ts](../src/earth/skyline.ts), [atmosphere.ts](../src/earth/atmosphere.ts), [rural.ts](../src/earth/rural.ts) and [corridors.ts](../src/earth/corridors.ts) uses CC BY-SA 4.0. Code uses AGPL-3.0-only. Canvas draws these layers directly at play resolution. The study also reuses the project’s existing atlas crops and ward masters.
+
+| Local discovery milestone | Buildings and activity to look for |
+| --- | --- |
+| First settlements | Tents around a fire and a house from the founding culture |
+| Ancient world | A permanent center, lanes and stone, tile, adobe, timber or stepped houses |
+| Medieval age | A regional belfry or stepped tower |
+| Renaissance | A copper dome, ribs and a gilt lantern |
+| Industrial age | A monitor roof, twin smokestacks, farm silos and terraced quarries |
+| Modern age | Stepped office towers, a rooftop mast and quarry trucks |
+| Information age | Glass facades, communications equipment and solar arrays beside crops |
+| Interplanetary age | A biosphere, gantry, launch vehicle and beacon |
+
+The latest known [discovery](../src/earth/ages.ts) determines the owner’s architecture. Rival cities use the six public eras. Captures retain the founder’s style. The visible rocket represents an age landmark. Check the project and victory screens for actual mission status.
+
+The map draws freight services on the connected part of a factory’s district. A lit market and a landing strip mark qualifying local power and science services. Shoreline checks can suppress a runway on a cramped island. Exchange arcs need both endpoints in the player’s view. They indicate agreements and do not prescribe movement.
+
+Day and night is optional. Its three-minute clock belongs to each viewer. A strategic view suspends ambient animation. Reduced motion keeps a static lighting phase, smoke and cascades. Traffic and drifting shadows stop. With daylight fixed, smoke, moving clouds and highland water still respond to motion settings. Projected water must support five continuous channel samples for a cascade.
+
+### Graphics and loading
+
+| Setting | Main canvas limit | Ground detail | Weather and cache |
+| --- | --- | --- | --- |
+| Low | 1× and 2.07 megapixels | Single-density forests and terrain | No moving water sheen or cloud shadows. A 12 MiB terrain history expands as needed for visible tiles. |
+| Auto | 2× and 4.5 megapixels | 2×, with 3× close-ups on dense screens when the viewport fits | High-density screens reuse the wind and swell layer between frames. Small viewports target 44 MiB of terrain history. |
+| Ultra | 2–3× before the 8.29 megapixel limit | 3× regional and close terrain where the viewport fits | Full-resolution wind and swell. Best suited to hardware acceleration. |
+
+All modes retain the overview tier, shoreline projection, visibility checks and the shared terrain ceiling of about 166 MiB. The ceiling counts patch pixels and depth arrays. It excludes screen canvases, temporary layers, textures, decoded images, paths and driver allocations. The map initially requests six WebP sheets totaling 5,007,906 bytes. The six other unit pages add 3,605,508 bytes as needed. Portraits elsewhere in the interface can request those same pages separately.
+
+### Reproducing the developed harbor study
+
+[map-benchmark.mjs](../tests/map-benchmark.mjs) stages a 12-resident Turku at seed 17 with modern industry, roads, an airport and interplanetary architecture. It edits an in-memory projected view and never writes a game save. The optional fourth argument saves a PNG of the actual map at night to a new file. Timing starts after the six opening sheets decode. Run from the repository root using Node 24 and the optional Canvas adapter in a temporary directory.
+
+```sh
+adapter=$(mktemp -d)
+npm install --prefix "$adapter" --no-save @napi-rs/canvas@0.1.100
+NODE_PATH="$adapter/node_modules" node tests/map-benchmark.mjs desktop auto 2 "$adapter/harbor.png"
+NODE_PATH="$adapter/node_modules" node tests/map-benchmark.mjs phone low 2
+```
+
+One run with Node 24.22.3 and device pixel ratio 2, using the default camera at 390 × 844 and 1485 × 1012 CSS pixels. Cold and warm times include a central pixel readback. A warm draw invalidates the static background without moving the camera. Each warm draw reused every relief patch. Idle is the median of 15 animated night draws, 200 simulated milliseconds apart.
+
+| View | Setting | Screen raster | Terrain MiB | Cold ms | Warm ms | Idle ms |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| Phone | Low | 390 × 844 | 5.95 | 423 | 15 | 4 |
+| Phone | Auto | 780 × 1688 | 20.60 | 465 | 57 | 33 |
+| Phone | Ultra | 780 × 1688 | 45.01 | 568 | 100 | 72 |
+| Desktop | Low | 1485 × 1012 | 3.05 | 333 | 49 | 17 |
+| Desktop | Auto | 2570 × 1751 | 22.58 | 542 | 169 | 104 |
+| Desktop | Ultra | 2970 × 2024 | 22.58 | 652 | 285 | 240 |
+
+These software-canvas timings show the cost of the settings in a repeatable scene. Actual browsers and phones still need hardware testing. Cold terrain generation remains a visible pause, and Ultra can be expensive in software rendering.
