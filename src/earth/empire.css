@@ -75,7 +75,7 @@ html[data-scale] .empire .ed-list :is(td,th) {white-space:normal}
 html[data-scale] .empire .ed-tabs {flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
 html[data-scale] .empire .ed-tabs button {flex-shrink:0}
 html[data-scale] .empire .ed-list thead {position:static}
-html[data-scale] .empire .ed-list tr {grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+html[data-scale] .empire .ed-list tr {grid-template-columns:repeat(auto-fit,minmax(min(calc(125px * var(--read-scale)),100%),1fr))}
 html[data-scale] .empire .ed-list>button {flex-wrap:wrap}
 html[data-scale] .empire .ed-list {min-height:8rem}
 html[data-scale] .empire {overflow:auto}
