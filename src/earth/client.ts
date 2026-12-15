@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { openEmpire, closeEmpire, refreshEmpire } from './empire.ts'
 import { term, tr, count, newsText } from './i18n.ts'
 import {version} from '../../package.json'
 import './hover.css'
@@ -350,6 +351,7 @@ function renderLobby() {
   }
 }
 function clearWorld() {
+  closeEmpire()
   cursor.stop()
   clearCaption()
   score.setLocation()
@@ -403,6 +405,11 @@ function renderGame(reset=true) {
   actions=[]
   el('resources').innerHTML=resources(v)
   el('date').innerHTML=dateCard(v)
+  const directory=el('open-empire'), label=tr('Empire','Imperio')
+  directory.setAttribute('aria-label',label)
+  directory.title=label+' (I)'
+  directory.innerHTML=icon('search')+'<span>'+label+'</span>'
+  refreshEmpire(v)
   el('tabs').innerHTML=Object.entries(sections).map(([k,label])=>`<button data-tab="${k}" aria-pressed="${s.section===k}">${term(label)}</button>`).join('')
   const priorStrip=el('details').querySelector('.unitlist')?.scrollLeft??0
   const content=council(v,s,actions,map?.selectedWildlife(v,s.tile))
@@ -759,9 +766,15 @@ async function control(key:string) {
       return
     }
     case 'economy':return modal('Empire income',summary(v!))
-    case 'log':return modal('Chronicle',v!.self.news.slice().reverse().map(e=>
-      `<div class="line"><small>${year(e.turn)} · Turn ${e.turn}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(e.text)}</p>
-      ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">Locate</button>'}</div>`).join(''))
+    case 'empire':
+    case 'timeline':
+      if(!v)return
+      dialog.close();cursor.stop()
+      return openEmpire(v,(tile,id)=>{tray.reveal();select(tile,id??null,true);renderGame()},
+        cmd=>void run(()=>send(cmd)),key==='timeline')
+    case 'log':return modal(tr('Chronicle','Crónica'),'<button data-do="timeline">'+tr('Campaign timeline','Cronología de la campaña')+'</button>'+v!.self.news.slice().reverse().map(e=>
+      `<div class="line"><small>${year(e.turn)} · ${term('Turn')} ${e.turn}${e.kind&&e.kind!=='report'?' · '+escapeHtml(e.kind):''}</small><p>${escapeHtml(newsText(e))}</p>
+      ${e.tile===undefined?'':'<button data-focus="'+e.tile+'">'+tr('Locate','Localizar')+'</button>'}</div>`).join(''))
   }
 }
 document.addEventListener('submit',e=>{
@@ -911,7 +924,7 @@ document.addEventListener('keydown',e=>{
   if(key==='escape'&&s.route) {s.route=false;renderGame();return}
   if(key==='f'&&s.unit&&room.view.units.some(u=>u.id===s.unit&&roster[u.kind].skill==='found'))
     return void run(()=>send({type:'found',unit:s.unit!}))
-  const choice=({e:'end',n:'next',u:'orders',g:'route',escape:'menu','?':'help','+':'in','-':'out'} as Record<string,string>)[key]
+  const choice=({i:'empire',e:'end',n:'next',u:'orders',g:'route',escape:'menu','?':'help','+':'in','-':'out'} as Record<string,string>)[key]
   if(choice) void run(()=>control(choice))
 })
 window.setInterval(updateClock,1000)

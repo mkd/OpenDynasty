@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { applyCommand, createGame, project } from '../src/earth/engine.ts'
+import { coord, tilePosition } from '../src/earth/geography.ts'
+import { addUnit } from '../src/earth/state.ts'
+import { fields, settlements, places, forces } from '../src/earth/directory.ts'
+
+test('find the next completion, a stalled build and a city in a ten-city empire',()=>{
+  let g=createGame(['egypt','japan'],0,undefined,'normal',false,true)
+  for(let n=0;n<10;n++){
+    const unit=addUnit(g,0,'settler',coord(-97,40)+n*3)
+    g=applyCommand(g,0,{type:'found',unit:unit.id})
+  }
+  g.cities[5].building='settler'
+  g.cities[4].building='worker'
+  g.cities[4].production=100
+  g.cities[4].name='Málaga Vieja'
+  const v=project(g,0)
+  assert.equal(settlements(v,'completion',false,'')[0].name,'Málaga Vieja')
+  assert.equal(settlements(v,'problem',true,'')[0].id,g.cities[5].id)
+  assert.equal(places(v,'MALAGA')[0].tile,g.cities[4].tile)
+  for(const key of fields)assert.equal(settlements(v,key,false,'').length,10)
+  assert.equal(settlements(v,'name',true,'vieja malaga').length,1)
+  assert.deepEqual(settlements(v,'completion',false,''),settlements(project(g,0),'completion',false,''))
+})
+test('locate sentries and travelers without publishing rival destinations or unseen positions',()=>{
+  const g=createGame(['egypt','japan'],0,undefined,'normal',false,true)
+  const [watch,route]=g.units.filter(u=>u.owner===0)
+  watch.stance='sentry'
+  route.target=coord(-97,40)
+  const v=project(g,0)
+  assert.deepEqual(forces(v,'','sentry').map(u=>u.id),[watch.id])
+  assert.equal(forces(v,tilePosition(route.target),'travel')[0].id,route.id)
+  const enemy=g.units.find(u=>u.owner===1)!
+  v.units.push({...enemy,target:route.target})
+  assert.equal(forces(v,'','foreign').length,0)
+  v.units.at(-1)!.tile=watch.tile
+  assert.equal(forces(v,'','foreign')[0].destination,'')
+  assert.equal(forces(v,tilePosition(route.target),'foreign').length,0)
+})
