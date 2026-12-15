@@ -2,7 +2,7 @@
 import { traditions,benefits,assemblyScience,type Tradition } from './charter.ts'
 import { cityIncome } from './rules.ts'
 import { escapeHtml } from './names.ts'
-import { tr } from './i18n.ts'
+import { tr,term } from './i18n.ts'
 import type { Button } from './exchange-panel.ts'
 import type { View,Yield } from './types.ts'
 
@@ -32,7 +32,7 @@ export function civicPanel(v:View,act:Button) {
     forge:tr('Production · stronger near hills or mountains','Producción · mejora en colinas o montañas')}
   const cards=(Object.keys(traditions) as Tradition[]).filter(key=>!h||h.choice===key).map(choice=>{
     const profits=cities.map(c=>escapeHtml(c.name)+' +'+benefits(c.tile,choice).amount).join(' · ')
-    return act({type:'tradition',choice},h?tr('Rename tradition','Renombrar tradición'):traditions[choice],desc[choice]+'<br>'+profits)
+    return act({type:'tradition',choice},h?tr('Rename tradition','Renombrar tradición'):term(traditions[choice]),desc[choice]+'<br>'+profits)
   }).join('')
   const tradition='<div class="highlight"><details data-section="heritage"><summary>'+label+' · '+(h?escapeHtml(h.name):tr('Choose once','Elección permanente'))+'</summary><div class="trade-panel">'+
     '<label>'+tr('Custom name (optional)','Nombre propio (opcional)')+'<input id="heritage-name" maxlength="32" value="'+escapeHtml(h?.name??'')+'"></label>'+cards+'</div></details></div>'

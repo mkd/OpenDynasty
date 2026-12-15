@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Authored game vocabulary, never player-supplied names.
 export const es:Record<string,string>={
+  Growth:'Crecimiento',Learning:'Aprendizaje',Industry:'Industria',
+  'Tide readers':'Lectores de mareas','Hill guilds':'Gremios de las colinas','Terrace keepers':'Guardianes de terrazas',
+  'New settlement':'Nuevo asentamiento','University town':'Ciudad universitaria',
+  'Industrial center':'Centro industrial','Orbital program':'Programa orbital',
   "Settler": "Colono",
   "Worker": "Trabajador",
   "Explorer": "Explorador",

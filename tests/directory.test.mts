@@ -39,3 +39,14 @@ test('locate sentries and travelers without publishing rival destinations or uns
   assert.equal(forces(v,'','foreign')[0].destination,'')
   assert.equal(forces(v,tilePosition(route.target),'foreign').length,0)
 })
+
+test('Spanish status and role search leave a custom place name intact',async()=>{
+  const {setLanguage}=await import('../src/earth/i18n.ts')
+  const g=createGame(['finland'],1,17,'normal',true,true)
+  const v=project(applyCommand(g,0,{type:'found',unit:1,name:'Learning'}),0)
+  try {
+    setLanguage('es')
+    assert.equal(settlements(v,'name',false,'aprendizaje')[0].name,'Learning')
+    assert.equal(forces(v,'exploración','all')[0].kind,'explorer')
+  } finally {setLanguage('en')}
+})

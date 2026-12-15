@@ -3,7 +3,7 @@ import { active,capacity,cargo,duration,exchanges,investment,returns,seats } fro
 import { civs } from './content.ts'
 import { escapeHtml } from './names.ts'
 import { atWar } from './rules.ts'
-import { count,tr } from './i18n.ts'
+import { count,term,tr } from './i18n.ts'
 import type { Command,View } from './types.ts'
 
 export type Button=(command:Command,label:string,hint?:string,disabled?:string,gold?:boolean)=>string
@@ -26,7 +26,7 @@ export function exchangePanel(v:View,act:Button) {
     lines.push('<small>'+tr('The wheel and Global transport each add a slot. Either partner can end an exchange immediately. War or loss of either endpoint ends both payments.','La rueda y el transporte global añaden una ruta cada uno. Cualquiera puede cancelar el acuerdo. La guerra o la pérdida de una ciudad pone fin a los pagos.')+'</small>')
     for(const r of routes) {
       const sender=r.from===me, partner=sender?r.to:r.from, y=returns(r,me), other=returns(r,partner)
-      lines.push('<section class="civil"><b>'+civs[v.players[partner].civ].name+' · '+cargo[r.cargo].name+'</b><small>'+
+      lines.push('<section class="civil"><b>'+civs[v.players[partner].civ].name+' · '+term(cargo[r.cargo].name)+'</b><small>'+
         escapeHtml(r.origin)+' ↔ '+(r.destination?escapeHtml(r.destination):tr('Offer','Oferta'))+' · '+
         count(r.until-v.turn,'turn left','turns left','turno restante','turnos restantes')+'</small><small>'+
         tr('You','Tú')+' +'+y.gold+' · '+tr('Partner','Socio')+' +'+other.gold+' '+tr('gold after upkeep','de oro neto')+

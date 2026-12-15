@@ -72,6 +72,8 @@ export function translateShell() {
     if(node.hasAttribute('title')) node.title=tr(en,es)
   }
   name('.brand','OpenDynasty menu','Menú de OpenDynasty')
+  const overview=document.querySelector('#overview')!
+  overview.textContent=overview.getAttribute('aria-expanded')==='true'?tr('Hide world map','Ocultar mapa mundial'):tr('World map','Mapa mundial')
   name('#sound','Music and sounds','Música y sonidos')
   name('#menu','Game menu','Menú del juego')
   name('#resources','Empire income','Ingresos del imperio')

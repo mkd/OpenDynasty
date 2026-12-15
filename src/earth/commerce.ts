@@ -131,4 +131,3 @@ export function commerceBonus(g:Game,me:number,base:number) {
 }
 export type Partnership=ReturnType<typeof commerceBonus>
 export function exchanges(v:View) {return v.exchanges??[]}
-

@@ -4,7 +4,7 @@ import { civs,production } from './content.ts'
 import { currentBuild,buildError } from './rules.ts'
 import { capacity,forecast,growthTime } from './forecast.ts'
 import { readyForOrders } from './duty.ts'
-import { roster,usesCitizen } from './roster.ts'
+import { roster,usesCitizen,type Skill } from './roster.ts'
 import { status } from './status.ts'
 import { tilePosition } from './geography.ts'
 import { alternatives } from './upgrades.ts'
@@ -38,6 +38,14 @@ export function settlements(v:View,by:Sort,desc:boolean,q:string) {
       return (desc?-order:order)||a.id-b.id
     })
 }
+const roles:Record<Skill,[string,string]>={
+  found:['Settlement','Fundación'],improve:['Public works','Obras'],scout:['Exploration','Exploración'],
+  trade:['Trade','Comercio'],migrate:['Migration','Migración'],study:['Field research','Investigación de campo'],
+  envoy:['Diplomacy','Diplomacia'],restore:['Repair','Reparación'],guard:['Guard','Guardia'],
+  siege:['Siege','Asedio'],strike:['Strike','Ataque'],patrol:['Escort','Escolta'],
+  rally:['Support','Apoyo'],terrain:['Defense','Defensa'],mobile:['Mobile','Móvil'],
+  battle:['Combat','Combate'],survey:['Observation','Observación']
+}
 export type Filter='all'|'ready'|'travel'|'sentry'|'upgrade'|'wounded'|'foreign'
 export function forces(v:View,q:string,filter:Filter) {
   const visible=new Set(v.visible)
@@ -55,7 +63,7 @@ export function forces(v:View,q:string,filter:Filter) {
     const destination=own&&u.target!==null?tilePosition(u.target):''
     const order=own?term(status(u).label):tr('In sight','A la vista')
     return {id:u.id,tile:u.tile,own,name:term(meta.name),kind:u.kind,order,
-      role:term(meta.skill),owner:civs[v.players[u.owner].civ].name,hp:u.hp,destination}
+      role:tr(...roles[meta.skill]),owner:civs[v.players[u.owner].civ].name,hp:u.hp,destination}
   }).filter(r=>search([r.name,r.role,r.order,r.owner,tilePosition(r.tile),r.destination].join(' '),q))
 }
 export function places(v:View,q:string) {

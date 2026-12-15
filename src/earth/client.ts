@@ -596,11 +596,11 @@ async function send(cmd:Command) {
   }
   if(cmd.type==='tradition') {
     const name=document.querySelector<HTMLInputElement>('#heritage-name')?.value.trim()
-    if(!room.view.self.heritage&&!confirm('This tradition will last for the whole campaign. Continue?')) return
+    if(!room.view.self.heritage&&!confirm(tr('This tradition will last for the whole campaign. Continue?','Esta tradición durará toda la campaña. ¿Continuar?'))) return
     if(name) cmd={...cmd,name}
   }
-  if(cmd.type==='religion'&&!confirm('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.')) return
-  if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm('Declare war on '+civs[room.view.players[cmd.player].civ].name+'?')) return
+  if(cmd.type==='religion'&&!confirm(tr('Found '+cmd.choice+'? Your faith will last for the rest of the campaign.','¿Fundar '+term(cmd.choice)+'? Tu fe durará toda la campaña.'))) return
+  if(cmd.type==='diplomacy'&&cmd.choice==='war'&&!confirm(tr('Declare war on ','¿Declarar la guerra a ')+civs[room.view.players[cmd.player].civ].name+'?')) return
   return submitOrder(cmd)
 }
 function quickOrder(action:HoverAction) {
@@ -741,7 +741,7 @@ async function control(key:string) {
       const button=el('overview')
       const expand=button.getAttribute('aria-expanded')!=='true'
       button.setAttribute('aria-expanded',String(expand))
-      button.textContent=expand?'Hide world map':'World map'
+      button.textContent=expand?tr('Hide world map','Ocultar mapa mundial'):tr('World map','Mapa mundial')
       return
     }
     case 'keys':dialog.close();cursor.start();return

@@ -78,7 +78,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
     if(!options[plan])plan=0
     const rows=planPreview(v,ids(),options[plan].items)
     batch.innerHTML='<div class="ed-tools"><select aria-label="'+tr('Production plan','Plan de producción')+'">'+
-      options.map((o,i)=>'<option value="'+i+'" '+(i===plan?'selected':'')+'>'+esc(term(o.name))+'</option>').join('')+
+      options.map((o,i)=>'<option value="'+i+'" '+(i===plan?'selected':'')+'>'+esc(i<options.length-(v.self.plans?.length??0)?term(o.name):o.name)+'</option>').join('')+
       '</select><button data-apply class="gold" '+(rows.some(r=>r.items.length)?'':'disabled')+'>'+
       tr('Replace orders','Reemplazar órdenes')+' · '+picked.size+'</button><button data-clear>'+tr('Clear','Limpiar')+'</button></div>'+
       '<div class="ed-review">'+rows.map(r=>'<div><b>'+esc(r.city.name)+'</b> · '+
@@ -111,7 +111,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
       const events=(v.self.history??v.self.news).filter(e=>search(newsText(e)+' '+turnDate(e.turn),q))
       n=events.length
       html=events.map((e:Memory)=>'<article>'+miniature(e)+'<div><small>'+turnDate(e.turn)+
-        (e.ground?' · '+esc(term(e.ground)):'')+(e.landmark==='harbor'?tr(' · Harbor',' · Puerto'):e.landmark==='inland'?tr(' · Inland',' · Interior'):'')+
+        (e.ground?' · '+esc(term(e.ground[0].toUpperCase()+e.ground.slice(1))):'')+(e.landmark==='harbor'?tr(' · Harbor',' · Puerto'):e.landmark==='inland'?tr(' · Inland',' · Interior'):'')+
         '</small><div>'+esc(newsText(e))+'</div></div></article>').join('')
     }
     total.textContent=String(n)
