@@ -29,18 +29,32 @@ export function connections(view:View):Transit {
     if(services.has(id)) exports.set(id,(exports.get(id)??0)+1)
   }
 
+  // Two roads can be neighbors inside a factory's claim without either
+  // reaching the city. Only the connected component carries freight.
+  const rail=new Set<number>()
+  for(const city of local) {
+    if(!services.get(city.id)?.production)continue
+    rail.add(city.tile)
+    const pending=[city.tile]
+    while(pending.length) for(const tile of neighbors(pending.pop()!)) {
+      if(rail.has(tile)||view.claims?.[tile]!==city.id||view.improvements[tile]!=='road')continue
+      rail.add(tile)
+      pending.push(tile)
+    }
+  }
   const towns=new Set(view.cities.map(c=>c.tile))
   const paving=view.self.techs.includes('transport')
   for(const [id,kind] of Object.entries(view.improvements)) {
     if(kind!=='road')continue
-    const from=+id,own=view.claims?.[from],freight=!!(own&&services.get(own)?.production)
+    const from=+id,own=view.claims?.[from]
     let connected=false
     for(const to of neighbors(from)) {
       if(view.improvements[to]!=='road'&&!towns.has(to)) continue
       connected=true
       // An edge with two road tiles only needs one set of sleepers.
       if(view.improvements[to]==='road' && to<from)continue
-      const surface=freight&&own===view.claims?.[to]?'rail':own&&paving?'paved':'dirt'
+      const freight=rail.has(from)&&rail.has(to)&&own===view.claims?.[to]
+      const surface=freight?'rail':own&&paving?'paved':'dirt'
       const d=delta(from,to)
       // Keep the town end clear for the skyline and label.
       if(towns.has(from)) {

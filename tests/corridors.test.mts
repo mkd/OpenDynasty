@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { applyCommand, createGame, project } from '../src/earth/engine.ts'
 import { bridgeSpan, connections, exchangeLinks } from '../src/earth/corridors.ts'
-import { WIDTH } from '../src/earth/grid.ts'
+import { WIDTH, neighbors } from '../src/earth/grid.ts'
 
 function example() {
   const view=project(applyCommand(createGame(['finland'],1),0,{type:'found',unit:1}),0)
@@ -59,4 +59,18 @@ test('bridges span actual projected water within the length of an edge',()=>{
   const span=bridgeSpan(2,d,{hasWater:(_tile,x)=>x>=.6&&x<.95},.8)!
   assert.ok(span.start<.6)
   assert.equal(span.finish,.8)
+})
+
+test('two adjoining roads isolated from the factory retain their paved surface',()=>{
+  const v=example(),city=v.cities[0]
+  const west=city.tile-2
+  const side=neighbors(west).find(t=>!neighbors(city.tile).includes(t)&&t<WIDTH)!
+  v.improvements[west]=v.improvements[side]='road'
+  v.claims![west]=v.claims![side]=city.id
+  const network=connections(v)
+  const pair=network.roads.find(link=>link.from===side&&link.to===west)
+  assert.equal(pair?.surface,'paved')
+  v.improvements[city.tile-1]='road'
+  v.claims![city.tile-1]=city.id
+  assert.equal(connections(v).roads.find(link=>link.from===side&&link.to===west)?.surface,'rail')
 })
