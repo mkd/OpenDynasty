@@ -104,6 +104,8 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       if(p.projects.includes(key)) return 'Complete'
       const active=mine.find(c=>c.building===key)
       if(active) return 'In progress · '+active.name
+      const queued=mine.find(c=>c.queue?.includes(key))
+      if(queued) return 'Queued · '+queued.name
       if(!mine.length) return 'Found a city first'
       return buildError(mine[0],key,p,mine)||'Available'
     }

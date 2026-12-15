@@ -16,7 +16,10 @@ export type Unit = {
   stance?:'fortifying'|'fortified'|'sentry'|'recover',
   task?:'farm'|'mine'|'road'|'clash'|'repair'|'wait', origin?:number
 }
+export type Mandate='growth'|'learning'|'industry'
+export type Plan={name:string,items:string[]}
 export type City = {
+  mandate?:Mandate, queue?:string[],
   id:number, owner:number, founder:number, tile:number, name:string, population:number,
   food:number, production:number, purchased?:number, building:string, buildings:string[], founded:number
 }
@@ -33,6 +36,7 @@ export type Leader = {
 }
 export type Empire = Leader & {
   modern?:true, cooling?:Record<number,number>,
+  plans?:Plan[],
   gold:number, faith:number, goal:string, techs:string[], science:number,
   projects:string[], news:News[], founded:number, explored:number[], contacts:number[],
   policyTurn:number, battles?:number, defenses?:number, captures?:number, losses?:number
@@ -64,6 +68,12 @@ export type Command = CommerceCommand
  | {type:'rename',city:number,name:string}
  | {type:'sleep'|'wake'|'auto',unit:number}
  | {type:'improve',unit:number,choice:Improvement}
+ | {type:'mandate',city:number,choice:Mandate}
+ | {type:'queue',city:number,choice:string}
+ | {type:'dequeue',city:number,index:number}
+ | {type:'savePlan',city:number,name:string}
+ | {type:'forgetPlan',name:string}
+ | {type:'applyPlan',cities:number[],items:string[]}
  | {type:'build',city:number,choice:string}
  | {type:'rush'|'festival',city:number}
  | {type:'research'|'government'|'religion',choice:string}

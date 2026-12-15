@@ -5,6 +5,7 @@ import { roster, usesCitizen } from './roster.ts'
 import { civs, production, techs } from './content.ts'
 import { withWorld } from './geography.ts'
 import { recipeError, supportedRecipe } from './frontier.ts'
+import { nextOrder } from './plans.ts'
 import { order, wakeWatch } from './orders.ts'
 import { cost, currentBuild, growth, inheritanceScore, movement, progress } from './rules.ts'
 import { automatic, runBot } from './rival.ts'
@@ -43,7 +44,7 @@ function harvest(g:Game,me:number) {
       for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,civs[p.civ].name+' completed '+item.name+'.',undefined,'build')
     } else c.buildings.push(key)
     news(g,me,c.name+' completed '+item.name+'.',c.tile,recruitId?'recruit':'build',recruitId)
-    c.building='governor'
+    nextOrder(g,c)
   }
   const target=researchTarget(p)
   if(target&&p.science>=cost(target)) {

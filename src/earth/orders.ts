@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { commerceOrder } from './commerce.ts'
+import { planOrder, setBuild } from './plans.ts'
 import { tradeOrder } from './trade.ts'
 import { mission, onWatch } from './duty.ts'
 import { roster, canAutomate } from './roster.ts'
@@ -71,6 +72,8 @@ function enter(g:Game,u:Unit,tile:number) {
     city.owner=me
     city.building='governor'
     city.production=0
+    delete city.mandate
+    delete city.queue
     delete city.purchased
     u.moves=0
     for(const id of [me,old]) news(g,id,civs[p.civ].name+' took '+city.name+'.',tile,id===me?'capture':'loss')
@@ -236,20 +239,14 @@ export function order(g:Game,me:number,c:Command) {
       }
       return
     }
+    case 'mandate': case 'queue': case 'dequeue': case 'savePlan': case 'forgetPlan': case 'applyPlan':
+      return planOrder(g,me,c)
     case 'build': {
       const city=g.cities.find(x=>x.id===c.city&&x.owner===me)
       check(city && typeof c.choice==='string','Choose a city and a production order.')
       const error=buildError(city,c.choice,p,g.cities)
       check(!error,error)
-      if(city.purchased && c.choice!==city.building) {
-        const refund=city.purchased*productionPrice
-        city.production-=city.purchased
-        delete city.purchased
-        p.gold+=refund
-        news(g,me,city.name+' refunded '+refund+' gold.',city.tile)
-      }
-      city.building=c.choice
-      return
+      return setBuild(g,city,c.choice)
     }
     case 'exchange': return commerceOrder(g,me,c)
     case 'trade': return tradeOrder(g,me,c)

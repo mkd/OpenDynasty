@@ -50,15 +50,22 @@ export function buildError(city:City,id:string,p:Empire,cities:City[]) {
     if(!neighbors(city.tile).some(t=>passable(t,p,id))) return 'Needs a harbor on navigable water'
   }
   if(city.buildings.includes(id)||p.projects.includes(id)) return 'Complete'
-  if(item.category==='project' && cities.some(c=>c.owner===city.owner && c.id!==city.id && c.building===id)) return 'Under construction elsewhere'
+  if(item.category==='project' && cities.some(c=>c.owner===city.owner && c.id!==city.id && (c.building===id||p.modern&&c.queue?.includes(id)))) return 'Under construction elsewhere'
   if(id==='colony') {
     const missing=projects.filter(key=>key!=='colony'&&!p.projects.includes(key))
     if(missing.length) return 'Finish '+new Intl.ListFormat('en').format(missing.map(key=>production[key].name))+' first'
   }
   return ''
 }
+const priorities={
+  growth:['granary','shrine','market','library','university','factory','institute','walls'],
+  learning:['library','university','institute','granary','factory','market','shrine','walls'],
+  industry:['factory','market','walls','granary','library','university','institute','shrine']
+}
 export function governor(city:City,p:Empire) {
-  return ['library','granary','university','factory','institute','market','shrine','walls'].find(id=>!buildError(city,id,p,[])) ?? 'research'
+  const order=p.modern?priorities[city.mandate??'learning']:
+    ['library','granary','university','factory','institute','market','shrine','walls']
+  return order.find(id=>!buildError(city,id,p,[])) ?? 'research'
 }
 export function currentBuild(city:City,p:Empire) {
   return city.building==='governor'?governor(city,p):city.building

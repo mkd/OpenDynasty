@@ -160,7 +160,11 @@ function playerView(g:Game,me:number):View {
   }))
   const units=g.units.filter(u=>sight.has(u.tile)).map(u=>u.owner===me?u:{
     id:u.id,owner:u.owner,kind:u.kind,tile:u.tile,hp:u.hp,moves:u.moves,target:null,auto:false,asleep:false})
-  const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>c.owner===me?c:{...c,building:'',buildings:[],food:0,production:0,purchased:undefined})
+  const cities=g.cities.filter(c=>sight.has(c.tile)).map(c=>{
+    if(c.owner===me) return c
+    const {id,owner,founder,tile,name,population,founded}=c
+    return {id,owner,founder,tile,name,population,founded,building:'',buildings:[],food:0,production:0,purchased:undefined}
+  })
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
     ...(g.modern?{modern:true,exchanges:portfolio(g,me)}:{}),
