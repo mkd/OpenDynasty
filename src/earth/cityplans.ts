@@ -26,9 +26,9 @@ export function governorPanel(v:View,c:City) {
   if(!v.modern) return ''
   const active=c.mandate??'learning'
   const why={
-    growth:tr('Food first. Prefers a granary, then a shrine or market.','Primero los alimentos. Prefiere un granero, luego un santuario o mercado.'),
-    learning:tr('Libraries, universities and institutes first. Favors food for a larger research base.','Prioriza bibliotecas, universidades e institutos. Favorece alimentos para crecer.'),
-    industry:tr('Works production deposits first. Prefers a factory, market or walls.','Prioriza recursos industriales. Prefiere una fábrica, mercado o murallas.')
+    growth:tr('Food first. Granary → Shrine → Market.','Prioriza los alimentos. Granero → Santuario → Mercado.'),
+    learning:tr('Food for growth. Library → University → Research institute.','Alimentos para crecer. Biblioteca → Universidad → Instituto de investigación.'),
+    industry:tr('Production first. Factory → Market → Walls.','Prioriza la producción. Fábrica → Mercado → Murallas.')
   }
   const es={growth:'Crecimiento',learning:'Ciencia',industry:'Industria'}
   return `<section class="cs-governor">
@@ -43,7 +43,7 @@ export function governorPanel(v:View,c:City) {
 }
 
 export function queueHeading(v:View,c:City,queueing:boolean) {
-  if(!v.modern) return '<h3>Choose production</h3>'
+  if(!v.modern) return '<h3>'+tr('Choose production','Elegir producción')+'</h3>'
   const items=c.queue??[]
   const continuous=currentBuild(c,v.self)==='research'
   return `<div class="cs-now">
@@ -53,7 +53,7 @@ export function queueHeading(v:View,c:City,queueing:boolean) {
       </button></div>
     ${items.length?`<div class="cs-queue">${items.map((id,i)=>`<button data-city-ui="remove:${i}"
        aria-label="${tr('Remove','Quitar')} ${name(id)} ${i+1}"${disabled(locked(v))}>${i+1}. ${name(id)} ×</button>`).join('')}</div>`:''}
-    ${continuous?'<small>'+tr('Choose a finite order to start a queue.','Elige un trabajo finito para iniciar la cola.')+'</small>':''}
+    ${continuous?'<small>'+tr('Switch from Research to start a queue.','Cambia Investigación por otra orden para iniciar la cola.')+'</small>':''}
   </div>`
 }
 export function selectedPlan(v:View,c:City,s:Planner) {
@@ -85,14 +85,14 @@ export function planner(v:View,c:City,s:Planner,expanded:boolean) {
       <div class="cs-plan-review" aria-live="polite"${rows.length>2?' tabindex="0"':''}>${rows.map(({city,items,skips})=>`
         <div><bdi>${escapeHtml(city.name)}</bdi>
         <small>${items.length?work(items):tr('No change','Sin cambios')}</small>
-        ${skips.map(skip=>`<small class="reason">${tr('Skip','Omitir')} ${name(skip.item)} · ${escapeHtml(skip.reason)}</small>`).join('')}
+        ${skips.map(skip=>`<small class="reason">${tr('Skip','Omitir')} ${name(skip.item)} · ${escapeHtml(term(skip.reason))}</small>`).join('')}
         ${items.length&&city.purchased&&city.building!==items[0]?`<small>${tr('Gold refunded','Oro devuelto')} · ${city.purchased*productionPrice}</small>`:''}
         </div>`).join('')}</div>
-      <small>${tr('Replaces current work and queue only where an item is available. Earned production carries over.','Solo sustituye el trabajo y la cola si se puede completar algún pedido. Conservas la producción acumulada.')}</small>
+      <small>${tr('Replaces orders and queues in eligible cities. Keeps earned production.','Sustituye órdenes y colas donde se pueda construir. Conservas la producción acumulada.')}</small>
       <button class="gold" data-city-ui="apply-plan"${disabled(readonly||!available)}>${tr('Apply plan','Aplicar plan')} · ${available}/${ids.length}</button>
       ${custom.includes(selected)?`<button data-city-ui="forget-plan"${disabled(readonly)}>${tr('Remove saved plan','Eliminar plan guardado')}</button>`:''}
-      <b>${tr('Save this production line','Guardar esta secuencia')}</b>
-      <small>${current==='research'?tr('Choose a finite order first.','Primero elige un trabajo finito.'):work([current,...c.queue??[]])}</small>
+      <b>${tr('Save as a plan','Guardar como plan')}</b>
+      <small>${current==='research'?tr('Switch from Research first.','Cambia Investigación por otra orden.'):work([current,...c.queue??[]])}</small>
       <div class="cs-plan-save">
         <input id="cs-plan-name" aria-label="${tr('Plan name','Nombre del plan')}" placeholder="${tr('Plan name','Nombre del plan')}" maxlength="30"
           value="${escapeHtml(s.planName??'')}"${disabled(readonly||current==='research'||custom.length>=8)}>

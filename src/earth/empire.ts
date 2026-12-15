@@ -147,7 +147,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
           <small>${numberText(c.earned)} / ${numberText(c.cost)}</small>`:'')+
         '</td><td data-label="'+labels[4]+'">'+esc(c.priority)+'</td><td data-label="'+labels[5]+'">'+turns(c.completion)+
         '</td><td data-label="'+labels[6]+'">'+esc(c.problem||'—')+'</td></tr>').join('')+
-        '</tbody></table>'+(can?'<p>'+tr('Select cities to preview a shared production plan. Times are in turns.','Marca ciudades para ver un plan de producción común. Los plazos se indican en turnos.')+'</p>':'')
+        '</tbody></table>'+(can?'<p>'+tr('Select cities to preview a plan. Times in turns.','Elige ciudades para ver el plan. Plazos en turnos.')+'</p>':'')
     }else if(page==='units'){
       const rows=forces(v,q,filter)
       n=rows.length
@@ -174,7 +174,7 @@ export function openEmpire(v:View,jump:(tile:number,id?:number)=>void,order:(cmd
         '</small><div>'+esc(newsText(e))+'</div></div></article>').join('')
     }
     total.textContent=String(n)
-    list.innerHTML=n?html:'<p>'+(!q&&page==='cities'&&cityFilter==='all'?tr('Found your first city to manage production.','Funda tu primera ciudad para gestionar la producción.'):
+    list.innerHTML=n?html:'<p>'+(!q&&page==='cities'&&cityFilter==='all'?tr('Found a city to start production.','Funda una ciudad para producir.'):
        !q&&page==='timeline'&&chapter==='all'?tr('Your first settlement will appear here.','Aquí aparecerá tu primera ciudad.'):tr('No matches','Sin resultados'))+'</p>'
     edit()
   }

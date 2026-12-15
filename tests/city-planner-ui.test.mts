@@ -57,7 +57,7 @@ test('earlier models leave the short list but stay searchable and active orders 
   g.players[0].techs=['engineering']
   const view=project(g,0)
   const list=(tab:'all'|'unit')=>catalogue(view,c,tab,forecast(view,c),false)
-  assert.match(list('all'),/Earlier models remain available under Units/)
+  assert.match(list('all'),/Find older models in Units/)
   assert.match(list('all'),/choose:engineer/)
   assert.doesNotMatch(list('all'),/choose:worker/)
   assert.match(list('unit'),/choose:worker[^>]*>[\s\S]*?Newer model · Engineers/)

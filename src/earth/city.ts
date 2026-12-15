@@ -86,10 +86,10 @@ function garrison(v:View,c:City,expanded:boolean) {
 function population(v:View,c:City) {
   const capped=c.population>=capacity(v)
   const n=growthTime(c,v.yields[c.id])
-  const problem=capped?(c.population===12?tr('Discover Genetics to grow beyond 12.','Descubre Genética para superar los 12 habitantes.'):tr('Maximum population reached.','Población máxima alcanzada.'))
-    :c.food>=growth(c)?tr('Food stores are full.','Los graneros están llenos.')
-    :!v.self.religion?tr('Establish a religion to hold a festival.','Funda una religión para celebrar fiestas.')
-    :v.self.faith<40?tr('Save 40 faith to fill the food stores.','Reúne 40 de fe para llenar los graneros.'):''
+  const problem=capped?(c.population===12?tr('Genetics unlocks growth past 12.','Genética permite superar los 12 habitantes.'):tr('Population limit reached.','Población máxima.'))
+    :c.food>=growth(c)?tr('Food stores full.','Graneros llenos.')
+    :!v.self.religion?tr('Festivals need a religion.','Las fiestas requieren una religión.')
+    :v.self.faith<40?tr('Requires 40 faith.','Requiere 40 de fe.'):''
   return `<div class="cs-panel cs-population">
     <div class="cs-line"><h3>${tr('Population ','Población ')}${c.population}</h3>
       <span class="cs-time">${capped?tr('At capacity','Al máximo'):duration(n,v.turn)}</span></div>
@@ -97,7 +97,7 @@ function population(v:View,c:City) {
     ${meter('food',c.food,growth(c))}
     <div class="cs-line cs-control">
       <button data-city-ui="festival"${disabled(!!problem||!unlocked(v))}>Festival · 40 ${icon('sun')}<span class="cs-unit"> ${term('faith')}</span></button>
-      <span><b>${v.self.faith} ${tr('faith','de fe')}</b><small>${capped?'':problem||tr('Fill the food stores for next turn.','Llena los graneros para el próximo turno.')}</small></span>
+      <span><b>${v.self.faith} ${tr('faith','de fe')}</b><small>${capped?'':problem||tr('Grow next turn.','Crece el próximo turno.')}</small></span>
     </div>
   </div>`
 }
@@ -172,9 +172,9 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
   return `<div class="cs-catalogue">
     <div class="cs-intro">
       ${queueHeading(v,c,queueing)}
-      <small>${queueing?tr('Select a building, unit or project to add after the current order.','Elige un edificio, una unidad o un proyecto para añadir a la cola.'):
-        c.purchased?tr('Changing orders refunds ','Si cambias de orden, recuperarás ')+c.purchased*productionPrice+tr(' gold. Earned production carries over.',' de oro. La producción se conserva.'):filter==='all'?tr('Stored production carries over. Open Units to see future recruits.','La producción se conserva. Abre Unidades para ver futuros reclutas.'):tr('Stored production carries over when you switch.','La producción se conserva al cambiar.')}</small>
-      ${archived?'<small>'+tr('Earlier models remain available under Units.','Los modelos anteriores siguen disponibles en Unidades.')+'</small>':''}
+      <small>${queueing?tr('Choose what to build next.','Elige la próxima construcción.'):
+        c.purchased?tr('Switch to recover ','Al cambiar recuperas ')+c.purchased*productionPrice+tr(' gold. Keep earned production.',' de oro y conservas la producción acumulada.'):filter==='all'?tr('Keep stored production. See future recruits in Units.','Conservas la producción. Mira futuros reclutas en Unidades.'):tr('You keep stored production.','Conservas la producción acumulada.')}</small>
+      ${archived?'<small>'+tr('Find older models in Units.','Busca modelos anteriores en Unidades.')+'</small>':''}
       <div class="cs-modes"${queueing?' hidden':''}>
         ${choice('governor','Governor','Auto · '+display(governor(c,v.self)),'crown')}
         ${choice('research','Research','Convert ½ to science','lore')}
@@ -189,7 +189,7 @@ export function catalogue(v:View,c:City,filter:Filter,eta:Record<string,number>,
       <select aria-label="${tr('Unit group','Grupo de unidades')}"><option value="">${tr('All roles','Todas las funciones')}</option>
        <option value="ready">${tr('Available now','Disponibles')}</option><option value="land">${tr('Land','Tierra')}</option>
        <option value="sea">Naval</option><option value="air">${tr('Air','Aire')}</option><option value="civil">${tr('Civilian','Civil')}</option></select></div>`:''}
-    <div class="cs-orders">${rows}<small class="cs-empty" hidden>${tr('No matching units. Try another name or group.','Sin resultados. Prueba otro nombre o grupo.')}</small></div>
+    <div class="cs-orders">${rows}<small class="cs-empty" hidden>${tr('No matches. Try another name or group.','Sin resultados. Prueba otro nombre o grupo.')}</small></div>
   </div>`
 }
 
@@ -287,7 +287,7 @@ function render(reset=false) {
       <button type="submit" class="gold">${tr('Save name','Guardar nombre')}</button>
       <button type="button" data-city-ui="cancel">${tr('Cancel','Cancelar')}</button>
     </form>
-    ${!unlocked(v)?`<div class="cs-readonly">${tr('City orders are closed for this turn.','Ya no se admiten órdenes en este turno.')}</div>`:''}
+    ${!unlocked(v)?`<div class="cs-readonly">${tr('Orders closed this turn.','Órdenes cerradas este turno.')}</div>`:''}
     ${construction(v,c,eta)}
     <div class="cs-body">
       <div class="cs-ledger">
@@ -398,7 +398,7 @@ function interact(event:MouseEvent) {
     if(action==='save-plan') {
       const field=sheet.querySelector<HTMLInputElement>('#cs-plan-name')!
       if(!field.value.trim()) {
-        field.setCustomValidity(tr('Name the plan first.','Escribe un nombre para el plan.'))
+        field.setCustomValidity(tr('Name your plan.','Pon nombre al plan.'))
         field.reportValidity()
         return
       }
