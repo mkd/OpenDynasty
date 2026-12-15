@@ -136,3 +136,9 @@ accounts or saves.
 The map shows an order as sending, confirmed or awaiting a retry. If a reply is lost, reopen that world in the same tab and choose Retry. The browser keeps the original command, revision and random identifier in tab storage when available. It cannot queue another order for that world before the first is reconciled. A retry sends the same order, even after a refresh. It can apply an order that never reached the server if the world is still at the original revision.
 
 Each private seat retains its eight most recent server receipts with the committed revision. Both hosts save a receipt atomically with the order. Repeating an identifier with changed content is rejected. An exact replay returns the current view and original acknowledgement. An older request outside this window still fails the revision check. If the tab was closed, review the world before placing a fresh order. Both hosts keep receipts outside player views and named saves.
+
+### Guest session recovery
+
+Self-hosted servers return the current guest’s expiration time from SQLite. My games, the game menu and named saves show the remaining access and local expiration date. Register a **new** account while the original guest session is valid. Existing seats and named saves follow that registration and work on another device. Signing in with a different account does not transfer a guest’s worlds. If registration is closed, no upgrade is offered.
+
+A cleared or expired guest cookie cannot be replaced with a room code. The browser remembers an expiration timestamp to explain lost access on return. It is not a recovery credential. The managed host relies on its identity gateway instead of local accounts and guests.

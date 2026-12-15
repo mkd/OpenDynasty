@@ -16,6 +16,9 @@ type Pending = {code:string,revision:number,requestId:string,command:Command}
 export class Server {
   user:string|null=null
   managed=false
+  guestExpiresAt?:number
+  guestEnded=false
+  registrationOpen=true
   private offset=0
   now() {return Date.now()+this.offset}
   get guest() { return this.user?.startsWith('Guest-') && this.user.length===18 }
@@ -36,9 +39,19 @@ export class Server {
     return data
   }
   async identify(action:'session'|'guest'|'login'|'register'|'logout',account?:object) {
-    const data=await this.request<{user:string|null,managed?:boolean}>(action,action==='session'?undefined:account??{})
+    const data=await this.request<{user:string|null,managed?:boolean,guestExpiresAt?:number,registrationOpen?:boolean}>(action,action==='session'?undefined:account??{})
     this.user=data.user
     this.managed=!!data.managed
+    this.guestExpiresAt=data.guestExpiresAt
+    if(action==='session'||action==='guest') this.registrationOpen=!this.managed&&data.registrationOpen!==false
+    this.guestEnded=false
+    // Save only a timestamp, never a username, cookie or world identifier.
+    try {
+      const key='opendynasty:guest-expiry:'+location.pathname
+      this.guestEnded=action==='session'&&!data.user&&!data.managed&&!!localStorage.getItem(key)
+      if(this.guestExpiresAt) localStorage.setItem(key,String(this.guestExpiresAt))
+      else localStorage.removeItem(key)
+    } catch { /* private browsing can disable local storage */ }
   }
   async list() {
     return this.user ? (await this.request<{rooms:RoomSummary[]}>('rooms')).rooms : []

@@ -74,7 +74,13 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
     const user = store.identify(token)
     const account = req.headers['x-opendynasty-user']
     if (account !== undefined && account !== user)
-      throw new RequestError(409, 'Your signed-in account changed. Refresh before continuing.')
+      throw new RequestError(409, !user && /^Guest-[a-f0-9]{12}$/.test(account)
+        ? 'Guest access ended. Reload to start a new guest or sign in. An expired guest cannot recover a seat.'
+        : 'Your signed-in account changed. Refresh before continuing.')
+    const session = (name, value) => {
+      const guestExpiresAt = name && store.guestExpiry(value)
+      return { user:name, ...(guestExpiresAt ? {guestExpiresAt} : {}), ...(!signup ? {registrationOpen:false} : {}) }
+    }
 
     if (/^\/api\/(rooms|checkpoints)(\/|$)/.test(path)) {
       if (!user) throw new RequestError(401, 'Please sign in or start a guest session.')
@@ -88,13 +94,14 @@ export function createHost({ dist, database, restore, origin, cookiePath = '/', 
 
     switch (req.method + ' ' + path) {
       case 'GET /api/session':
-        return { user }
+        return session(user,token)
       case 'POST /api/guest': {
-        if (user) return { user }
+        if (user) return session(user,token)
         if (!guest) throw new RequestError(403, 'Guest sessions are closed on this server.')
         const name = store.guest()
-        setCookie(res, store.issue(name, token))
-        return { user: name }
+        const guestToken = store.issue(name, token)
+        setCookie(res, guestToken)
+        return session(name,guestToken)
       }
       case 'POST /api/register':
       case 'POST /api/login': {

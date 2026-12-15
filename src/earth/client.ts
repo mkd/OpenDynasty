@@ -164,25 +164,35 @@ function profile() {
   const guest=api.guest
   el('profile').textContent=api.managed?'Profile':guest?'Sign in':api.user??'Sign in'
   el('profile').dataset.do=guest?'login':'account'
-  el('register').hidden=api.managed||!!room?.view||!!(api.user&&!guest)
+  el('register').hidden=!api.registrationOpen||!!room?.view||!!(api.user&&!guest)
   el('save').hidden=!canSave()
   el('profile').hidden=!!room?.view
   el('menu').hidden=!room?.view
 }
+function guestNote(link=false) {
+  if(!api.guest) return ''
+  const expires=api.guestExpiresAt
+  const hours=expires?Math.ceil((expires-api.now())/3600000):undefined
+  if(hours!==undefined&&hours<=0) return '<small>Guest access expired. Reload to continue. Expired guest seats cannot be recovered.</small>'
+  const time=hours===undefined?'14 days from creation':(hours>=48?Math.ceil(hours/24)+' days':hours+' h')+' left · '+new Date(expires!).toLocaleString()
+  const keep=api.registrationOpen?'Register here before expiry to keep your seats and saves on other devices.':'Registration is closed. Guest seats and saves cannot be recovered after expiry.'
+  return '<small>Guest · '+time+'. '+keep+'</small>'+(link&&api.registrationOpen?'<button data-do="register">Keep my games · Register</button>':'')
+}
 function account(register=false) {
+  if(!api.registrationOpen) register=false
   if(api.managed) return modal('Your profile','<p>Worlds on this server are saved to your signed-in account after every order. Your display name here is <b>'+displayName(api.user!)+'</b>.</p><p>Room codes work only for players with access to this server.</p>')
   if(api.user && !api.guest) {
     return modal('Your account','<p>Signed in as <b>'+api.user+'</b>. Worlds are saved on this server after every order.</p><button data-do="logout">Sign out</button>')
   }
   modal(register?'Create account':'Sign in',`
-    ${api.guest?'<p>Guest sessions last 14 days. Register to keep your current games and saves. Signing in to an existing account ends guest access.</p>':''}
+    ${guestNote()}${api.guest?'<p>Signing in to an existing account ends guest access without transferring any worlds.</p>':''}
     <form id="auth" class="stack" method="post" data-register="${register}">
       <label>Username<input name="user" autocomplete="username" minlength="3" maxlength="24" required pattern="[A-Za-z0-9_\\-]{3,24}"></label>
       <label>Password<input name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="12" maxlength="128" required></label>
       ${register?'<small>Use 3–24 letters, numbers, underscores or dashes, and at least 12 characters for your password.</small>':''}
       <button class="gold" type="submit">${register?'Register':'Sign in'}</button>
     </form>
-    <button data-do="${register?'login':'register'}">${register?'Use an existing account':'Create account'}</button>`)
+    ${api.registrationOpen?`<button data-do="${register?'login':'register'}">${register?'Use an existing account':'Create account'}</button>`:''}`)
 }
 function canSave() {
   return !api.managed&&room?.status==='active'&&room.players.length===1&&room.view?.me===0
@@ -194,7 +204,7 @@ function saveGame() {
     <form class="stack" id="checkpoint">
     <label>Save name<input name="name" maxlength="48" required value="${civs[view.self.civ].name} · ${year(view.turn)}"></label>
     <button class="gold" type="submit">Save this turn</button></form>
-    ${api.guest?'<small>Guest access expires after 14 days. Create an account on this device to keep your worlds and saves.</small><button data-do="register">Create account</button>':''}
+    ${guestNote(true)}
     <button data-do="saves">Load a save</button>`)
 }
 async function saves() {
@@ -203,7 +213,7 @@ async function saves() {
   modal('Load a save',`<p>Restoring opens a new world. Your current game and the original save are kept.</p>
     ${entries.map(x=>`<div class="saved-row"><button class="choice" data-restore="${x.id}"><b>${escapeHtml(x.name)}</b><small>${mapName(x.mapSeed,x.frontier)} · ${civs[x.civ].name} · ${difficultyNames[x.difficulty??'normal']} · Turn ${x.turn} · ${year(x.turn)}</small><small>${new Date(x.saved).toLocaleString()}</small></button>
     <button class="delete" data-delete="${x.id}" aria-label="Delete save ${x.id}">×</button></div>`).join('')||'<p>No named saves yet. Choose Save game during a solo campaign to make one.</p>'}
-    ${api.guest?'<button data-do="register">Create account to keep my games</button>':''}`)
+    ${guestNote(true)}`)
 }
 function shareLink() {
   const url=new URL(location.pathname,location.origin)
@@ -297,7 +307,8 @@ function menu() {
     <button data-do="contrast" aria-pressed="${prefs.contrast}">High-contrast crests · ${prefs.contrast?'On':'Off'}</button>
     <button data-do="keys">Map keys · M</button>
     <button data-do="inspect">Unit formations · 3D view</button><button data-do="grid">${prefs.grid?'Hide':'Show'} hex grid</button>`:''}
-    <button data-do="account">${api.managed?'Profile':api.guest?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
+    ${guestNote()}
+    <button data-do="account">${api.managed?'Profile':api.guest&&api.registrationOpen?'Keep my worlds · Register':api.user?'Account · '+api.user:'Sign in'}</button>
     ${room?.view?.frontier?'<button data-do="reset-tips">Show frontier tips</button>':''}
     <button data-do="help">How to play</button>
     <button data-do="mix">Music and sound settings</button>
@@ -322,6 +333,7 @@ function renderLobby() {
   else {
     if(mode==='join'&&taken.includes(id)) id=Object.keys(civs).find(key=>!taken.includes(key))!
     lobby(id,mode,rooms,bots,invite,api.managed,mode==='join'?taken:[],preview,difficulty,frontier,clockMinutes)
+    if(mode==='resume'&&api.guest) el('settings').insertAdjacentHTML('afterbegin',guestNote(true))
     spin(id,mode==='join'?taken.length:0,frontier?frontierSites().frontier.harbor:undefined)
   }
 }
@@ -934,4 +946,7 @@ void run(async()=>{
   if(rooms.some(entry=>entry.code===code)) return enter(await api.read(code))
   if(rooms.length) mode='resume'
   renderLobby()
+  if(api.guestEnded || (!api.user && /^[0-9A-F]{8}$/.test(code))) {
+    modal('World access','<p>Sign in to recover worlds saved to your account. An expired or cleared guest session cannot be recovered with a room code.</p><button data-do="login">Sign in</button><button data-do="close">Start fresh</button>')
+  }
 })

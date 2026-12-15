@@ -36,7 +36,7 @@ export function openStore(filename) {
     ) STRICT;
   `)
 
-  const guestSession = db.prepare(`SELECT user FROM sessions JOIN guests USING (user)
+  const guestSession = db.prepare(`SELECT user, expires FROM sessions JOIN guests USING (user)
     WHERE digest = ? AND expires > ?`)
   // Registering while playing as a guest upgrades the same row. The foreign
   // keys in rooms and seats follow the new username in this transaction.
@@ -121,6 +121,9 @@ export function openStore(filename) {
   return {
     db, signIn, guest,
     close: () => db.close(),
+    guestExpiry(token) {
+      return guestSession.get(digest(token), Date.now())?.expires
+    },
     identify(token) {
       return db.prepare('SELECT user FROM sessions WHERE digest = ? AND expires > ?')
         .get(digest(token), Date.now())?.user ?? null
