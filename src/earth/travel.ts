@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { tr, count } from './i18n.ts'
 // Travel information is drawn above the pieces. Only the text at the
 // destination is a DOM element, so it remains accessible and sharp.
 import { previewRoute, type Route } from './route.ts'
@@ -9,8 +10,8 @@ type Plan={view:View,unit:Unit,to:number,route:Route|null}
 const clamp=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value))
 
 export function travelTime(route:Route|null) {
-  if(!route) return 'No route'
-  return (route.estimated?'≈ ':'')+route.turns+(route.turns===1?' turn':' turns')
+  if(!route) return tr('No route','Sin ruta')
+  return (route.estimated?'≈ ':'')+count(route.turns,'turn','turns','turno','turnos')
 }
 
 export class Travel {
@@ -19,7 +20,7 @@ export class Travel {
 
   constructor(canvas:HTMLCanvasElement) {
     this.badge.className='travel-time'
-    this.badge.setAttribute('aria-label','Route preview')
+    this.badge.setAttribute('aria-label',tr('Route preview','Vista previa de ruta'))
     this.badge.hidden=true
     canvas.after(this.badge)
   }
@@ -39,7 +40,7 @@ export class Travel {
     screen:(tile:number)=>Point,w:number,width:number,height:number) {
     if(!unit || target===null || target<0 || target===unit.tile) return this.clear()
     const route=this.plan(view,unit,target), end=screen(target)
-    const label=travelTime(route)+(touch && route?' · Tap again':'')
+    const label=travelTime(route)+(touch && route?tr(' · Tap again',' · Toca otra vez'):'')
     const offscreen=end.x<0||end.x>width||end.y<0||end.y>height
     const box=this.badge
     if(!offscreen) {

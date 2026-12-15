@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { tr } from './i18n.ts'
 import { isUnit, kinds, roster } from './roster.ts'
 import { buildError, movement, productionPrice, strength } from './rules.ts'
 import type { City, Empire, Kind, Unit, View } from './types.ts'
@@ -33,6 +34,6 @@ export function alternatives(v:View,u:Unit) {
 export function comparison(v:View,u:Unit,to:Kind) {
   const before=roster[u.kind],after=roster[to]
   const change=(x:number,y:number)=>x===y?String(x):x+' → '+y
-  const power=after.combat?'Strength '+change(strength(u,v.self),strength({...u,kind:to},v.self))+' · ':''
-  return power+'Moves '+change(movement(u.kind,v.self),movement(to,v.self))+' · Sight '+change(before.sight,after.sight)
+  const power=after.combat?tr('Strength ','Fuerza ')+change(strength(u,v.self),strength({...u,kind:to},v.self))+' · ':''
+  return power+tr('Moves ','Movimientos ')+change(movement(u.kind,v.self),movement(to,v.self))+tr(' · Sight ',' · Visión ')+change(before.sight,after.sight)
 }

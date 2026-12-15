@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { count, term, tr } from './i18n.ts'
 import { civicPanel,reformHint } from './charter-panel.ts'
 import { programPanel } from './program.ts'
 import { exchangePanel } from "./exchange-panel.ts"
@@ -28,15 +29,15 @@ const defs={food:'grain',production:'wood',science:'lore',gold:'coin',faith:'sun
 const names={food:'Food',production:'Production',science:'Science',gold:'Gold',faith:'Faith'}
 const heading=(label:string,title:string)=>`<div class="kicker">${label}</div><h2>${title}</h2>`
 const bar=(now:number,max:number)=>`<div class="rail"><i style="width:${Math.min(100,100*now/max)}%"></i></div>`
-const tileName=(i:number)=>terrain[i][0].toUpperCase()+terrain[i].slice(1)+(riverTiles.has(i)?' · River':'')
+const tileName=(i:number)=>term(terrain[i][0].toUpperCase()+terrain[i].slice(1))+(riverTiles.has(i)?tr(' · River',' · Río'):'')
 const rise=(value:number)=>value>0?'+'+value:String(value)
 function improvementHint(v:View,tile:number,choice:Improvement) {
   const previous=v.improvements[tile], lines:string[]=[]
-  if(previous) lines.push('<span class="reason">Replaces the '+escapeHtml(previous)+'.</span>')
+  if(previous) lines.push('<span class="reason">'+tr('Replaces the ','Sustituye la mejora de ')+escapeHtml(term(previous))+'.</span>')
   for(const {city,before,after} of improvementForecast(v,tile,choice)) {
     const changes=(Object.keys(defs) as (keyof Yield)[]).filter(key=>before[key]!==after[key])
-      .map(key=>rise(after[key]-before[key])+' '+key)
-    const result=changes.length?changes.join(', ')+' per turn':'No change at this population'
+      .map(key=>rise(after[key]-before[key])+' '+term(key))
+    const result=changes.length?changes.join(', ')+tr(' per turn',' por turno'):tr('No change at this population','Sin cambio con esta población')
     lines.push('<bdi>'+escapeHtml(city.name)+'</bdi> · '+result)
   }
   if(choice==='road') lines.push('Travel between road hexes costs half a move.')
@@ -45,13 +46,13 @@ function improvementHint(v:View,tile:number,choice:Improvement) {
 export function resources(v:View) {
   return (Object.keys(defs) as (keyof Yield)[]).map(id=>{
     const value=id==='gold'||id==='faith'?v.self[id]:null
-    return `<button data-do="economy" class="plain res ${id==='gold'?'treasury':id}" title="${names[id]}"
-      aria-label="${names[id]} ${value===null?'':value+', '}${rise(v.income[id])} per turn">${icon(defs[id])}
-      <span><small>${names[id]}</small>${value??''}<em>${rise(v.income[id])}</em></span></button>`
+    return `<button data-do="economy" class="plain res ${id==='gold'?'treasury':id}" title="${term(names[id])}"
+      aria-label="${term(names[id])} ${value===null?'':value+', '}${rise(v.income[id])} ${tr('per turn','por turno')}">${icon(defs[id])}
+      <span><small>${term(names[id])}</small>${value??''}<em>${rise(v.income[id])}</em></span></button>`
   }).join('')
 }
 export function localYield(y:Yield) {
-  return (Object.keys(defs) as (keyof Yield)[]).map(id=>`<span class="rate ${id==='gold'?'treasury':id}" title="${names[id]}">${icon(defs[id])}${y[id]}</span>`).join('')
+  return (Object.keys(defs) as (keyof Yield)[]).map(id=>`<span class="rate ${id==='gold'?'treasury':id}" title="${term(names[id])}">${icon(defs[id])}${y[id]}</span>`).join('')
 }
 export function dateCard(v:View) {
   const goal=researchTarget(v.self),p=v.self
@@ -77,29 +78,29 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   function act(c:Command,title:string,hint='',disabled='',gold=false) {
     const i=actions.push(c)-1
     return `<button data-action="${i}" ${c.type==='seek'?'data-seek ':''}class="choice ${gold?'gold':''}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>
-      <b>${title}</b>${hint?'<small>'+hint+'</small>':''}${disabled?'<small class="reason">'+disabled+'</small>':''}</button>`
+      <b>${term(title)}</b>${hint?'<small>'+term(hint)+'</small>':''}${disabled?'<small class="reason">'+term(disabled)+'</small>':''}</button>`
   }
   function lab() {
     const now=researchTarget(p)
     const chain:string[]=[]
     for(let id=now;id;id=nextTech(p.goal,[...p.techs,...chain],p.program)) chain.push(id)
     const eta=v.income.science?Math.max(1,Math.ceil(((now?cost(now):0)-p.science)/v.income.science)):0
-    const plan=chain.length>1?`<details><summary>${chain.length} steps to ${techs[p.goal].name}</summary>
-      <ol>${chain.map(t=>'<li>'+techs[t].name+'</li>').join('')}</ol></details>`:''
-    return heading(p.techs.length+' of '+Object.keys(techs).length+' discovered','Research goal')+
-      (now?`<p>Working toward <b>${techs[p.goal].name}</b>. Your scholars learn prerequisites automatically.</p>
-      <div class="highlight"><div><b>${techs[now].name}</b> · ${eta?eta+(eta===1?' turn':' turns'):'Found a city'}</div><small>${techs[now].effect}</small>${plan}</div>`:'<p>'+idleResearch(p.techs)+'. Build your space projects to reach Mars.</p>')+
-      '<button class="gold" data-tab="science">Open research tree</button>'+
-      (p.techs.length?'<h3>Discovered</h3><p>'+p.techs.map(id=>techs[id].name).join(' · ')+'</p>':'')
+    const plan=chain.length>1?`<details><summary>${chain.length} ${tr('steps to','pasos para')} ${term(techs[p.goal].name)}</summary>
+      <ol>${chain.map(t=>'<li>'+term(techs[t].name)+'</li>').join('')}</ol></details>`:''
+    return heading(p.techs.length+tr(' of ',' de ')+Object.keys(techs).length+tr(' discovered',' descubiertos'),tr('Research goal','Objetivo de investigación'))+
+      (now?`<p>${tr('Working toward','Objetivo')} <b>${term(techs[p.goal].name)}</b>. ${tr('Your scholars learn prerequisites automatically.','Tus investigadores estudian los requisitos automáticamente.')}</p>
+      <div class="highlight"><div><b>${term(techs[now].name)}</b> · ${eta?count(eta,'turn','turns','turno','turnos'):tr('Found a city','Funda una ciudad')}</div><small>${term(techs[now].effect)}</small>${plan}</div>`:'<p>'+idleResearch(p.techs)+'. Build your space projects to reach Mars.</p>')+
+      '<button class="gold" data-tab="science">'+tr('Open research tree','Abrir árbol de investigación')+'</button>'+
+      (p.techs.length?'<h3>'+term('Discovered')+'</h3><p>'+p.techs.map(id=>term(techs[id].name)).join(' · ')+'</p>':'')
   }
   function domestic() {
-    return heading('Politics & belief',governments[p.government].name)+civicPanel(v,act)+programPanel(v,act)+
-      '<p>'+governments[p.government].effect+'. Reforms stand for eight turns.</p>'+
-      Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,f.effect+reformHint(v,id),p.government===id?'In force':
-        f.requires&&!p.techs.includes(f.requires)?'Requires '+techs[f.requires].name:p.policyTurn>v.turn?'Next reform on turn '+p.policyTurn:'')).join('')+
-      '<h3>Religion · '+p.faith+' faith</h3>'+
+    return heading(tr('Politics & belief','Política y creencias'),term(governments[p.government].name))+civicPanel(v,act)+programPanel(v,act)+
+      '<p>'+term(governments[p.government].effect)+tr('. Reforms stand for eight turns.','. Las reformas duran ocho turnos.')+'</p>'+
+      Object.entries(governments).map(([id,f])=>act({type:'government',choice:id},f.name,term(f.effect)+reformHint(v,id),p.government===id?'In force':
+        f.requires&&!p.techs.includes(f.requires)?term('Requires')+' '+term(techs[f.requires].name):p.policyTurn>v.turn?'Next reform on turn '+p.policyTurn:'')).join('')+
+      '<h3>'+tr('Religion · ','Religión · ')+p.faith+tr(' faith',' de fe')+'</h3>'+
       (p.religion?`<div class="highlight"><b>${p.religion}</b><small>${religions[p.religion]}</small></div><p>Spend 40 faith in a city to hold a festival.</p>`:
-        '<p>Choose your civilization’s enduring belief for 25 faith. A shrine adds 3 faith per turn.</p>'+
+        '<p>'+tr('Choose your civilization’s enduring belief for 25 faith. A shrine adds 3 faith per turn.','Elige la religión de tu civilización por 25 de fe. Un santuario aporta 3 de fe por turno.')+'</p>'+
         Object.entries(religions).map(([id,effect])=>act({type:'religion',choice:id},id,effect,
           !p.techs.includes('lore')?'Requires Oral traditions':p.faith<25?'Requires 25 faith':'')).join(''))
   }
@@ -113,13 +114,13 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       if(!mine.length) return 'Found a city first'
       return buildError(mine[0],key,p,mine)||'Available'
     }
-    return tradePanel(v,act)+exchangePanel(v,act)+heading('Planetary race','Road to Mars')+
-      '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
-      projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${escapeHtml(projectStatus(key))}</small></div>`).join('')+
+    return tradePanel(v,act)+exchangePanel(v,act)+heading(tr('Planetary race','Carrera espacial'),tr('Road to Mars','Rumbo a Marte'))+
+      '<p>'+tr('Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.','Descubre la ingeniería planetaria y completa cuatro proyectos en tus ciudades. Gana la primera colonia permanente.')+'</p>'+
+      projects.map(key=>`<div class="between line"><span>${term(production[key].name)}</span><small>${escapeHtml(term(projectStatus(key)))}</small></div>`).join('')+
       (v.milestones?'<div class="highlight"><b>Public milestones</b>'+v.milestones.map((list,i)=>
         '<small>'+civs[v.players[i].civ].name+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>production[id].name).join(' · '):'')+
         (list.length===3?' · <strong>Final launch window</strong>':'')+'</small>').join('')+'</div>':'')+
-      '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
+      '<h3>'+tr('Diplomacy','Diplomacia')+'</h3><p>'+tr('Make contact by exploring. Allies share knowledge and earn gold.','Explora para conocer a tus vecinos. Los aliados comparten conocimientos y ganan oro.')+'</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]
         const d=(choice:'war'|'offer'|'accept'|'decline'|'cancel',label:string)=>
@@ -127,8 +128,8 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
             'Wait until turn '+v.trade!.allianceAfter:'')
         const detail=i===v.me?'You':other.eliminated?'Fallen':!p.contacts.includes(i)?'No contact':rel
         return `<section class="civil"><div class="between"><b style="color:${civs[other.civ].color}">${civs[other.civ].name}</b>
-          <small>${other.bot?'AI':'Human'} · ${detail}</small></div>
-          ${bar(other.progress,100)}<small>${other.progress}% toward Mars · ${governments[other.government].name}${other.religion?' · '+other.religion:''}</small>
+          <small>${other.bot?tr('AI','IA'):tr('Human','Humano')} · ${term(detail)}</small></div>
+          ${bar(other.progress,100)}<small>${other.progress}% ${tr('toward Mars','hacia Marte')} · ${term(governments[other.government].name)}${other.religion?' · '+other.religion:''}</small>
           ${i!==v.me&&p.contacts.includes(i)&&!other.eliminated ? '<div class="row">'+
             (rel.endsWith('offered')?d('accept','Accept')+d('decline','Decline'):rel==='peace'||rel==='war'?
               d('offer',rel==='war'?'Offer peace':'Offer alliance'):d('cancel',rel==='allied'?'End alliance':'Cancel offer'))+
@@ -140,11 +141,11 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const eta=forecast(v,c)[target]
     const price=rushCost(c,target)
     const cap=p.techs.includes('biology')?20:12
-    return heading('City · '+c.population+' population',escapeHtml(c.name))+
+    return heading(tr('City · ','Ciudad · ')+c.population+tr(' population',' habitantes'),escapeHtml(c.name))+
       '<div>'+localYield(y)+'</div><small>Growth '+(c.population>=cap?'at capacity':c.food+' / '+growth(c))+' · Founded '+year(c.founded)+'</small>'+
-      `<div class="highlight"><div class="between"><b>${b?.name??'Research'}</b><small>${c.building==='governor'?'Governor':'Your order'}</small></div>
-      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+eta+(eta===1?' turn':' turns')+(price===null?'':price?' · '+price+' gold to fund':' · Funded')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
-      `<button data-city="${c.id}" class="gold">Manage city</button>`+district(v,c)
+      `<div class="highlight"><div class="between"><b>${term(b?.name??'Research')}</b><small>${c.building==='governor'?term('Governor'):tr('Your order','Tu orden')}</small></div>
+      ${b?bar(c.production,b.cost)+'<small>'+c.production+' / '+b.cost+' · '+count(eta,'turn','turns','turno','turnos')+(price===null?'':price?' · '+price+' gold to fund':' · Funded')+'</small>':'<small>Half of production becomes science.</small>'}</div>`+
+      `<button data-city="${c.id}" class="gold">${tr('Manage city','Gestionar ciudad')}</button>`+district(v,c)
   }
   function unit(u:Unit) {
     const tile=u.tile
@@ -152,14 +153,14 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     const deposit=meta.skill==='found' && resourceAt(tile)
     const home=mine.find(c=>c.tile===tile)
     const defense=localDefense(u,v.units)+(home?cityDefense(home,p):0)
-    const combat=meta.combat||defense?' · Strength '+strength(u,p)+(defense?' (+'+defense+' defending)':''):''
+    const combat=meta.combat||defense?' · '+tr('Strength','Fuerza')+' '+strength(u,p)+(defense?' (+'+defense+tr(' defending)',' al defender)'):''):''
     const options=alternatives(v,u)
-    const compare=options.length?`<details class="unit-upgrades"><summary>Compare upgrades · ${options.filter(x=>!x.problem).length} ready</summary>
-      <small>Keep health and identity. Uses all movement.${options[0].cancelled?' Cancels '+options[0].cancelled+'.':''}</small>
+    const compare=options.length?`<details class="unit-upgrades"><summary>${term('Compare upgrades')} · ${options.filter(x=>!x.problem).length} ${tr('ready','disponibles')}</summary>
+      <small>${term('Keep health and identity. Uses all movement.')}${options[0].cancelled?' Cancels '+options[0].cancelled+'.':''}</small>
       ${options.map(({kind,price,problem})=>act({type:'upgrade',unit:u.id,choice:kind},
-        roster[kind].name+' · '+price+' gold',comparison(v,u,kind)+'<br>'+skills[roster[kind].skill],problem)).join('')}</details>`:''
-    const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+deposits[deposit].name:''} · ${tilePosition(tile)}</div><div class="between"><h2>${meta.name}</h2><button class="inspect" data-do="inspect">3D view</button></div>`+
-      `<div class="order-state">${duty.glyph}<b>${duty.label}</b><span>Movement ${u.moves} / ${movement(u.kind,p)} · Health ${u.hp}${combat}</span></div>`+compare
+        term(roster[kind].name)+' · '+price+tr(' gold',' de oro'),comparison(v,u,kind)+'<br>'+skills[roster[kind].skill],problem)).join('')}</details>`:''
+    const base=`<div class="kicker">${tileName(tile)}${deposit?' · '+term(deposits[deposit].name):''} · ${tilePosition(tile)}</div><div class="between"><h2>${term(meta.name)}</h2><button class="inspect" data-do="inspect">${tr('3D view','Vista 3D')}</button></div>`+
+      `<div class="order-state">${duty.glyph}<b>${term(duty.label)}</b><span>${tr('Movement','Movimiento')} ${u.moves} / ${movement(u.kind,p)} · ${tr('Health','Salud')} ${u.hp}${combat}</span></div>`+compare
     if(u.stance||u.asleep||u.auto||u.target!==null) {
       const hint=u.stance==='sentry'?'Wakes within two hexes of an enemy.':
         u.stance==='fortifying'?'Defense increases next turn.':u.stance==='fortified'?'Holding position with increased defense.':
@@ -174,7 +175,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
       main=act({type:'found',unit:u.id},'Found city','',!u.moves?'Movement spent':problem,true)
       if(!problem&&u.moves&&!p.ready&&!p.eliminated&&v.winner===null) {
         main=`<form id="found-city">
-          <label>City name<input id="found-name" data-unit="${u.id}" dir="auto" maxlength="${CITY_NAME_LIMIT}"
+          <label>${tr('City name','Nombre de la ciudad')}<input id="found-name" data-unit="${u.id}" dir="auto" maxlength="${CITY_NAME_LIMIT}"
             placeholder="${escapeHtml(nextCityName(p,mine))}" autocomplete="off" spellcheck="false"></label>
           ${main}</form>`
       }
@@ -191,11 +192,11 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     if(job) main+=act({type:'mission',unit:u.id},job.label,job.help,job.error)
     if(meta.combat) main+=`<small>${skills[meta.skill]}</small>`
     function dutyButton(type:'sentry'|'fortify'|'sleep'|'wait'|'recover',label:string,hint:string,disabled=false) {
-      return `<button title="${hint}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${label}</button>`
+      return `<button title="${hint}" data-action="${actions.push({type,unit:u.id})-1}" ${disabled||p.ready||p.eliminated||v.winner!==null?'disabled':''}>${term(label)}</button>`
     }
     const threat=onWatch(u,v.units,v.relations)
-    return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?'Point to preview a route. Select a hex to travel.':u.moves?'Select a highlighted hex to move.':'This unit has finished moving.'}</p>
-      <div class="unit-orders"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${s.route?'Cancel route':'Go to…'}</button>
+    return base+(meta.skill==='found'?'':hexResource(v,tile))+main+`<p>${s.route?tr('Point to preview a route. Select a hex to travel.','Señala un destino y selecciona su hexágono para viajar.'):u.moves?tr('Select a highlighted hex to move.','Elige un hexágono resaltado para moverte.'):tr('This unit has finished moving.','Esta unidad ya no puede moverse.')}</p>
+      <div class="unit-orders"><button data-do="route" ${p.ready||p.eliminated||v.winner!==null?'disabled':''} aria-pressed="${s.route}">${term(s.route?'Cancel route':'Go to…')}</button>
       ${dutyButton('sentry','Sentry',threat?'Hostile unit nearby':'Wake when an enemy is within two hexes',threat)}
       ${canFortify(u)?dutyButton('fortify','Fortify','Start with full movement. Gain 35% base defense next turn.',u.moves!==movement(u.kind,p)):''}
       ${dutyButton('wait','Wait','Skip this turn',u.moves<=0)}
@@ -207,11 +208,11 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
   if(s.section==='world') return foreign()
   const u=unitsOf(v).find(x=>x.id===s.unit), c=mine.find(x=>x.tile===s.tile)
   const other=[...v.units,...v.cities].find(x=>x.owner!==v.me&&x.tile===s.tile)
-  const menu=`<div class="unitlist" aria-label="All units">${unitsOf(v).map(x=>`<button class="${readyForOrders(x)?'available':'assigned'}" title="${roster[x.kind].name} · ${status(x).label}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="Select ${roster[x.kind].name}">
+  const menu=`<div class="unitlist" aria-label="${tr('All units','Todas las unidades')}">${unitsOf(v).map(x=>`<button class="${readyForOrders(x)?'available':'assigned'}" title="${term(roster[x.kind].name)} · ${term(status(x).label)}" data-unit="${x.id}" aria-pressed="${s.unit===x.id}" aria-label="${tr('Select','Seleccionar')} ${term(roster[x.kind].name)}">
     ${portrait(x.kind)}<small>${status(x).glyph}</small></button>`).join('')}</div>`+
     (mine.length?`<div class="citylist">${mine.map(x=>`<button data-city="${x.id}" aria-label="${escapeHtml(x.name)}" aria-pressed="${c===x&&!u}"><bdi>${escapeHtml(x.name)}</bdi> · ${x.population} <span>${growthLabel(x,v)}</span></button>`).join('')}</div>`:'')
   const group=unitsOf(v).filter(x=>x.tile===s.tile)
-  const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} units here <span>Choose unit ${icon('next')}</span></button>`:''
+  const stack=group.length>1?`<button class="show-stack" data-do="stack">${icon('layers')} ${group.length} ${tr('units here','unidades aquí')} <span>${tr('Choose unit','Elegir unidad')} ${icon('next')}</span></button>`:''
   return menu+stack+frontierGuide(v,actions,s.unit)+tradePanel(v,act,s.tile)+(u?unit(u):c?city(c):heading(tilePosition(s.tile),tileName(s.tile))+hexResource(v,s.tile)+wildlife+
     (other?'<h3>'+civs[v.players[other.owner].civ].name+'</h3><p>'+('name' in other?escapeHtml(other.name):roster[other.kind].name)+'</p>':'')+
     '<p>'+(v.visible.includes(s.tile)?(v.improvements[s.tile]??'Open terrain'):'Outside your current sight.')+'</p>')

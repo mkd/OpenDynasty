@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { term, tr, numberText, count } from './i18n.ts'
 import { eras, governments, nextTech, prerequisites, type Program, production, techs, year, YEARS_PER_TURN } from './content.ts'
 import { resources, resourceEffect, type ResourceId } from './resources.ts'
 import { icon } from './icons.ts'
@@ -8,10 +9,10 @@ import type { View } from './types.ts'
 import './research.css'
 
 const ids=Object.keys(techs)
-const number=(n:number)=>n.toLocaleString('en-US')
+const number=numberText
 const time=(turns:number)=>Number.isFinite(turns)
-  ? number(turns)+(turns===1?' turn':' turns')+' · '+number(turns*YEARS_PER_TURN)+' years'
-  : 'Awaiting science'
+  ? count(turns,'turn','turns','turno','turnos')+' · '+count(turns*YEARS_PER_TURN,'year','years','año','años')
+  : tr('Awaiting science','Sin ciencia')
 
 // Use the same prerequisite order, saved science and one-discovery-per-harvest
 // limit as the engine. Future population, buildings and policies are unknown.
@@ -103,14 +104,14 @@ function path(from:string,to:string,program?:Program) {
 function chart(program?:Program) {
   const bands=eras.map((name,i)=>{
     const columnsInEra=columns.filter(column=>column.some(id=>id&&techs[id].era===i))
-    return '<div style="width:'+columnsInEra.length*columnStep+'px"><span>'+name+'</span></div>'
+    return '<div style="width:'+columnsInEra.length*columnStep+'px"><span>'+term(name)+'</span></div>'
   }).join('')
   const links=ids.flatMap(to=>prerequisites(to,program).map(from=>
     '<g data-from="'+from+'" data-to="'+to+'">'+path(from,to,program)+'</g>')).join('')
   const nodes=ids.map(id=>{
     const {x,y}=positions[id]
     return `<button class="rt-node" data-tech="${id}" style="left:${x}px;top:${y}px;width:${width}px;height:${height}px">
-      ${glyph(id)}<span>${techs[id].name}</span><small></small></button>`
+      ${glyph(id)}<span>${term(techs[id].name)}</span><small></small></button>`
   }).join('')
   return `<div class="rt-eras">${bands}</div>
     <svg aria-hidden="true" width="${canvasWidth}" height="${canvasHeight}">${links}</svg>${nodes}`
@@ -119,29 +120,29 @@ function chart(program?:Program) {
 function details(view:View,id:string,steps:ReturnType<typeof forecast>) {
   const t=techs[id],last=steps.at(-1),known=view.self.techs
   const link=(key:string,extra='')=>`<button data-jump="${key}">
-    ${known.includes(key)?icon('check'):glyph(key)}<span>${techs[key].name}</span>${extra}</button>`
+    ${known.includes(key)?icon('check'):glyph(key)}<span>${term(techs[key].name)}</span>${extra}</button>`
   const group=(title:string,keys:string[])=>keys.length?
-    '<h4>'+title+'</h4>'+keys.map(k=>link(k)).join(''):''
+    '<h4>'+term(title)+'</h4>'+keys.map(k=>link(k)).join(''):''
   const unlocks=[
     ...Object.values(production).filter(p=>p.requires===id).map(p=>[p.name,p.detail]),
     ...Object.values(governments).filter(g=>g.requires===id).map(g=>[g.name,g.effect]),
     ...(Object.keys(resources) as ResourceId[]).filter(key=>resources[key].requires===id)
       .map(key=>[resources[key].name+' in city districts',resourceEffect(key)])
-  ].map(([name,detail])=>'<p><b>'+name+'</b> · '+detail+'</p>').join('')
+  ].map(([name,detail])=>'<p><b>'+term(name)+'</b> · '+term(detail)+'</p>').join('')
   const timing=last&&Number.isFinite(last.total)?
     `<strong>${time(last.total)}</strong>
-    <small>Estimated by ${year(view.turn+last.total)} at +${number(view.income.science)} science per turn.</small>`
+    <small>${tr('Estimated by ','Fecha estimada ')}${year(view.turn+last.total)}${tr(' at +',' con +')}${number(view.income.science)}${tr(' science per turn.',' de ciencia por turno.')}</small>`
     : '<small>Establish a city to start earning science.</small>'
   return `<div class="rt-name">${glyph(id)}<div>
-    <span class="kicker">${eras[t.era]}</span><h3>${t.name}</h3></div></div>
+    <span class="kicker">${term(eras[t.era])}</span><h3>${term(t.name)}</h3></div></div>
     <div class="rt-estimate">
       <small>${number(cost(id))} science${last?(steps.length>1?' · '+steps.length+' steps in total':''):' · Discovered'}</small>
       ${last?timing:''}
     </div>
     ${view.modern&&id==='flight'&&!view.self.techs.includes(id)?'<p>Change the prerequisites in Society → Flight program.</p>':''}
-    <h4>Unlocks</h4><p>${t.effect}</p>${unlocks}
+    <h4>${tr('Unlocks','Desbloquea')}</h4><p>${term(t.effect)}</p>${unlocks}
     ${group('Requires',prerequisites(id,view.self.program))}${group('Leads to',successors(id,view.self.program))}
-    ${steps.length>1?`<h4>Research order</h4>
+    ${steps.length>1?`<h4>${tr('Research order','Orden de investigación')}</h4>
     <small>Scholars learn each step automatically. Times assume today's science output.</small>
     <ol>${steps.map(s=>'<li>'+link(s.id,'<small>'+time(s.turns)+'</small>')+'</li>').join('')}</ol>`:''}`
 }
@@ -157,24 +158,24 @@ export function openResearch(view:View,choose:(id:string)=>void) {
   const dialog=document.createElement('dialog')
   dialog.className='research-tree'
   dialog.setAttribute('aria-labelledby','rt-title')
-  const options=eras.map((era,i)=>'<optgroup label="'+era+'">'+ids.filter(id=>techs[id].era===i)
-    .map(id=>'<option value="'+id+'">'+techs[id].name+'</option>').join('')+'</optgroup>').join('')
+  const options=eras.map((era,i)=>'<optgroup label="'+term(era)+'">'+ids.filter(id=>techs[id].era===i)
+    .map(id=>'<option value="'+id+'">'+term(techs[id].name)+'</option>').join('')+'</optgroup>').join('')
   dialog.innerHTML=`
     <div class="rt-header">
-      <div><h2 id="rt-title">Research tree</h2><small></small></div>
+      <div><h2 id="rt-title">${tr('Research tree','Árbol de investigación')}</h2><small></small></div>
       <button class="rt-current" data-cmd="current"></button>
-      <button class="plain" data-cmd="close" aria-label="Close research tree" autofocus>×</button>
+      <button class="plain" data-cmd="close" aria-label="${tr('Close research tree','Cerrar árbol de investigación')}" autofocus>×</button>
     </div>
     <div class="rt-main">
       <div class="rt-tools">
-        <select aria-label="Jump to discovery">${options}</select>
-        <span class="rt-hint">Drag to explore</span>
-        <button data-cmd="out" aria-label="Zoom out">−</button>
-        <button data-cmd="reset" title="Reset zoom" aria-label="Reset zoom"></button>
-        <button data-cmd="in" aria-label="Zoom in">+</button>
-        <button data-cmd="fit" title="Fit all discoveries">Fit</button>
+        <select aria-label="${tr('Jump to discovery','Ir al descubrimiento')}">${options}</select>
+        <span class="rt-hint">${tr('Drag to explore','Arrastra para explorar')}</span>
+        <button data-cmd="out" aria-label="${tr('Zoom out','Alejar')}">−</button>
+        <button data-cmd="reset" title="${tr('Reset zoom','Restablecer zoom')}" aria-label="${tr('Reset zoom','Restablecer zoom')}"></button>
+        <button data-cmd="in" aria-label="${tr('Zoom in','Acercar')}">+</button>
+        <button data-cmd="fit" title="${tr('Fit all discoveries','Ver todos los descubrimientos')}">${tr('Fit','Ajustar')}</button>
       </div>
-      <div class="rt-scroll" tabindex="0" role="region" aria-label="Technology dependencies">
+      <div class="rt-scroll" tabindex="0" role="region" aria-label="${tr('Technology dependencies','Dependencias tecnológicas')}">
         <div class="rt-bounds"><div class="rt-chart" style="width:${canvasWidth}px;height:${canvasHeight}px">${chart(view.self.program)}</div></div>
       </div>
     </div>
@@ -197,27 +198,27 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     view=v
     const p=v.self,now=researchTarget(p),known=p.techs
     const steps=forecast(v,selected),path=new Set(steps.map(s=>s.id))
-    get('.rt-header small').textContent=known.length+' / '+ids.length+' discovered · +'+number(v.income.science)+' science'
+    get('.rt-header small').textContent=known.length+' / '+ids.length+tr(' discovered · +',' descubiertos · +')+number(v.income.science)+tr(' science',' de ciencia')
     get('.rt-current').innerHTML=now?`${glyph(now)}<span>
-      <small>Researching · ${number(p.science)} / ${number(cost(now))}</small>${techs[now].name}
-      <progress value="${p.science}" max="${cost(now)}" aria-label="Research progress"></progress>
+      <small>${tr('Researching · ','Investigando · ')}${number(p.science)} / ${number(cost(now))}</small>${term(techs[now].name)}
+      <progress value="${p.science}" max="${cost(now)}" aria-label="${tr('Research progress','Progreso de investigación')}"></progress>
     </span>`:known.length===ids.length?'All discovered':'Choose a goal'
     const goal=get('[data-cmd="goal"]')
     goal.hidden=selected===p.goal||known.includes(p.goal)
-    goal.innerHTML='Goal · '+techs[p.goal].name+icon('next')
+    goal.innerHTML=term('Goal')+' · '+term(techs[p.goal].name)+icon('next')
     for(const node of nodes) {
       const id=node.dataset.tech!,t=techs[id]
       const plan=forecast(v,id)
       const status=!plan.length?'Discovered':id===now?'Researching':id===p.goal?'Goal':plan.length===1?'Available':''
       const estimate=plan.length?time(plan.at(-1)!.total):'Discovered'
-      const label=t.name+' · '+number(cost(id))+' science · '+estimate
+      const label=term(t.name)+' · '+number(cost(id))+tr(' science · ',' de ciencia · ')+term(estimate)
       node.setAttribute('aria-label',label+(status&&status!==estimate?' · '+status:''))
-      node.title=label+'\n'+t.effect
+      node.title=label+'\n'+term(t.effect)
       node.setAttribute('aria-pressed',String(id===selected))
       node.tabIndex=id===selected?0:-1
       node.dataset.status=status
       node.classList.toggle('rt-route',path.has(id))
-      node.querySelector('small')!.innerHTML=(status==='Discovered'?icon('check'):'')+estimate
+      node.querySelector('small')!.innerHTML=(status==='Discovered'?icon('check'):'')+term(estimate)
     }
     for(const edge of links) {
       const from=edge.dataset.from!,to=edge.dataset.to!
@@ -233,7 +234,7 @@ export function openResearch(view:View,choose:(id:string)=>void) {
     const reason=known.includes(selected)?'Already discovered':p.goal===selected?'Current goal':
       p.eliminated||v.winner!==null?'Research ended':p.ready?'Waiting for next turn':''
     action.disabled=!!reason
-    action.textContent=reason||'Set research goal'
+    action.textContent=term(reason||'Set research goal')
   }
 
   function center() {

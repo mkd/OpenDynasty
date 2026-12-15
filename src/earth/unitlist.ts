@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { newsText } from './i18n.ts'
+import { newsText, term, tr } from './i18n.ts'
 import { portrait } from './atlas.ts'
 import { tilePosition } from './grid.ts'
 import { readyForOrders } from './duty.ts'
@@ -45,16 +45,16 @@ export function unitRow(v:View,u:Unit,selected=false,detail='') {
   if(u.owner!==v.me) return ''
   const active=readyForOrders(u) && !v.self.ready && !v.self.eliminated && v.winner===null
   const fresh=u.trained===v.turn && active
-  const name=roster[u.kind].name, duty=status(u), max=movement(u.kind,v.self)
-  const task=active?'Awaiting orders':duty.label
+  const name=term(roster[u.kind].name), duty=status(u), max=movement(u.kind,v.self)
+  const task=term(active?'Awaiting orders':duty.label)
   const option=v.modern&&v.cities.some(c=>c.owner===v.me&&c.tile===u.tile)?alternatives(v,u)[0]:undefined
   const available=option&&!option.problem?'Upgrade from '+option.price+' gold':''
   const location=escapeHtml([detail,available].filter(Boolean).join(' · '))
-  const label=[(active?'Give orders to ':'Review ')+name,task,u.moves+' of '+max+' moves',
-    fresh?'New unit':'',location,'Health '+u.hp].filter(Boolean).join(' · ')
+  const label=[(active?tr('Give orders to ','Dar órdenes a '):tr('Review ','Revisar '))+name,task,u.moves+tr(' of ',' de ')+max+tr(' moves',' movimientos'),
+    fresh?tr('New unit','Unidad nueva'):'',location,tr('Health ','Salud ')+u.hp].filter(Boolean).join(' · ')
   return `<button type="button" class="unit-row" data-pick-unit="${u.id}" aria-label="${label}" aria-pressed="${selected}">
     <span class="unit-medallion">${portrait(u.kind)}</span>
-    <span class="unit-info"><b>${name}${fresh?'<em>New</em>':''}</b>
+    <span class="unit-info"><b>${name}${fresh?'<em>'+tr('New','Nueva')+'</em>':''}</b>
       <span class="unit-duty ${active?'available':''}">${duty.glyph} ${task}</span>
       ${location?'<small><bdi>'+location+'</bdi></small>':''}</span>
     <span class="unit-moves">${u.moves} / ${max}<small>Moves</small>${u.hp<100?'<small class="injured">'+u.hp+' HP</small>':''}</span>
@@ -70,16 +70,16 @@ export function orderList(v:View,selected:number|null) {
   const rows=groups.map(group=>{
     const members=list.filter(row=>row.group===group)
     if(!members.length) return ''
-    return `<section class="queue-group" aria-label="${group}">
-      <h3>${group} <span>${members.length}</span></h3>
+    return `<section class="queue-group" aria-label="${term(group)}">
+      <h3>${term(group)} <span>${members.length}</span></h3>
       <div class="unit-rows">${members.map(({unit,reason})=>
         unitRow(v,unit,selected===unit.id,position(v,unit)+(reason?' · '+reason:''))).join('')}</div>
     </section>`
   }).join('')
   const count=list.length
-  return `<div class="order-summary"><b>${count} ${count===1?'unit':'units'} ready</b> <small>Turn ${v.turn}</small></div>
+  return `<div class="order-summary"><b>${count===1?tr('1 unit ready','1 unidad lista'):count+tr(' units ready',' unidades listas')}</b> <small>${term('Turn')} ${v.turn}</small></div>
     ${count?rows:'<p>All units have orders or have used their moves.</p>'}
-    <small>Choose a unit to locate it on the map. You can end the turn with orders still waiting.</small>`
+    <small>${tr('Choose a unit to locate it on the map. You can end the turn with orders still waiting.','Selecciona una unidad para ubicarla en el mapa. Puedes terminar el turno aunque queden órdenes pendientes.')}</small>`
 }
 
 export function stackList(v:View,tile:number,selected:number|null) {
