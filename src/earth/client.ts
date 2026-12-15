@@ -19,7 +19,7 @@ import { eventHighlights, freshEvents } from './events.ts'
 import { Failure, Server } from './api.ts'
 import { Soundscape } from './audio.ts'
 import './captions.css'
-import { captionControls, captionsEnabled, clearCaption, showCaption, toggleCaptions } from './captions.ts'
+import { captionControls, captionsEnabled, clearCaption, refreshCaption, showCaption, toggleCaptions } from './captions.ts'
 import { isMilestone, milestoneBatch } from './milestones.ts'
 import { listeningControls, playingLabel, updateListener } from './sound-panel.ts'
 import { civs, techs, year } from './content.ts'
@@ -288,6 +288,7 @@ function help() {
     <h3>Other civilizations</h3><p>Explore to meet your neighbors. Under World, propose an alliance or declare war. A warrior entering an enemy tile contests it. Take an undefended city to keep its buildings. A civilization without cities or settlers falls.</p>
     <h3>End the age</h3><p>Build an orbital shipyard, fusion core and living habitat, then complete a Mars colony. The last independent civilization can also win. The calendar advances 100 years per turn and there is no turn limit.</p>
     <h3>Hosting a game</h3><p>Choose Host and a civilization, create a room and send the invite link to friends. Each friend needs a separate account or browser. Wait until their names appear, then start the game. Use My games to rejoin after disconnecting.</p><h3>Shared turns</h3><p>Orders take effect on the server. All human players must finish before the next harvest. Bots act then. Closing this window keeps your seat. ${api.managed?'This server saves your worlds to your signed-in account.':'Register during your 14-day guest session to make your worlds recoverable.'}</p>
+    <p>Press M to focus the map. Move the cursor with Q W, A D and Z X. Shift and the arrows pan the view. Enter confirms the action shown in the inspector. Press G to preview a route or R to research.</p>
     <p>Keyboard shortcuts include N for the next unit, U for units awaiting orders, F to found a city, G for Go to and E to end the turn. On touchscreens, tap once to preview a route and again to confirm.</p>`)
 }
 function labelMap(v:View) {
@@ -441,6 +442,7 @@ function renderGame(reset=true) {
   score.setLocation(v,s.tile)
   map?.update(v,s.tile,s.unit,legal,s.route)
   cursor.render()
+  refreshCaption()
   const lostCity=refreshCity(v)
   if(lostCity) message(lostCity+' is no longer under your control.')
   refreshResearch(v)

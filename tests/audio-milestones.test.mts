@@ -87,6 +87,7 @@ test('Spanish captions use the localized news and preserve literal names',t=>{
 test('muted and reduced-motion captions appear immediately, replace one another and respect local preference',t=>{
   class Element {
     className=''
+    classList={add:(name:string)=>{this.className+=' '+name}}
     textContent=''
     dataset:Record<string,string>={}
     children:Element[]=[]
@@ -95,10 +96,11 @@ test('muted and reduced-motion captions appear immediately, replace one another 
     setAttribute(){}
   }
   const host=new Element(),pref=new Map<string,string>()
+  let timers=0
   const motion=prefs.reduceMotion
   Object.assign(globalThis,{
     document:{querySelector:()=>null,getElementById:()=>host,createElement:()=>new Element()},
-    window:{clearTimeout(){},setTimeout(){return 1}},
+    window:{clearTimeout(){},setTimeout(){return ++timers}},
     localStorage:{getItem:(key:string)=>pref.get(key),setItem:(key:string,val:string)=>pref.set(key,val)}
   })
   t.after(()=>{
@@ -114,6 +116,15 @@ test('muted and reduced-motion captions appear immediately, replace one another 
   showCaption({cue:'arrival',title:'Arrival',detail:'<not markup>'})
   assert.equal(host.children.length,1)
   assert.equal(host.children[0].children[1].textContent,'<not markup>')
+  assert.equal(timers,2)
+  pref.set('od.persistentCaptions','true')
+  showCaption({cue:'era',title:'Keep this announcement',detail:'Report'})
+  assert.equal(timers,2)
+  assert.match(host.children[0].className,/pinned-caption/)
+  const button=host.children[0].children.at(-1) as unknown as HTMLButtonElement
+  assert.equal(button.textContent,'Dismiss caption')
+  button.onclick!.call(button,{} as PointerEvent)
+  assert.equal(host.children.length,0)
   toggleCaptions(host as unknown as HTMLElement)
   showCaption({cue:'arrival',title:'Arrival',detail:'Hidden'})
   assert.equal(host.children.length,0)

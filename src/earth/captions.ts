@@ -4,6 +4,7 @@ import { cueTitle, motifs, type Announcement, type Milestone } from './milestone
 import { prefs, readPref, writePref } from './preferences.ts'
 
 export const captionsEnabled=()=>readPref('captions')!=='false'
+const persistent=()=>readPref('persistentCaptions')==='true'
 let timer:number|undefined
 let strip:HTMLElement|undefined
 
@@ -17,7 +18,7 @@ export function toggleCaptions(button:HTMLElement) {
   const enabled=!captionsEnabled()
   writePref('captions',String(enabled))
   button.setAttribute('aria-pressed',String(enabled))
-  if(!enabled) clearCaption()
+  if(!enabled) {writePref('persistentCaptions','false');clearCaption()}
 }
 
 export function captionControls() {
@@ -50,5 +51,29 @@ export function showCaption(event:Announcement) {
   }
   host.append(caption)
   strip=caption
-  timer=window.setTimeout(clearCaption,6500)
+  if(!persistent()) {
+    timer=window.setTimeout(clearCaption,6500)
+    return
+  }
+  const dismiss=document.createElement('button')
+  dismiss.type='button'
+  dismiss.textContent=tr('Dismiss caption','Cerrar subtítulo')
+  dismiss.onclick=clearCaption
+  caption.classList.add('pinned-caption')
+  caption.append(dismiss)
+  // Modal announcements move back to the board when the dialog closes.
+  dialog?.addEventListener('close',()=>{
+    if(strip===caption) document.getElementById('report')?.append(caption)
+  },{once:true})
+}
+
+export function refreshCaption() {
+  if(!strip) return
+  if(!captionsEnabled()||persistent()!==strip.classList.contains('pinned-caption')) {
+    clearCaption()
+    return
+  }
+  // The main report is replaced on a new order or dismissal. Preserve the
+  // separate caption without repeating the cue or changing its text.
+  if(persistent()&&!strip.isConnected) document.getElementById('report')?.append(strip)
 }

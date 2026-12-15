@@ -32,7 +32,8 @@ export function accessSettings() {
     ${check('largeTargets',tr('Larger touch targets','Controles táctiles grandes'),large)}
     ${check('contrast',tr('High contrast and crests','Alto contraste y emblemas'),prefs.contrast)}
     ${check('reduceMotion',tr('Reduce motion','Reducir movimiento'),prefs.reduceMotion)}
-    ${check('captions',tr('Keep captions on screen','Mantener subtítulos en pantalla'),readPref('captions')!=='false')}
+    ${check('captions',tr('Event captions','Subtítulos de eventos'),readPref('captions')!=='false')}
+    ${check('persistentCaptions',tr('Keep captions on screen','Mantener subtítulos en pantalla'),readPref('persistentCaptions')==='true')}
     <small>${tr('Saved on this device. Press M for map keys, R for research and U for units.',
       'Se guarda en este dispositivo. Pulsa M para el mapa, R para investigar y U para las unidades.')}</small></div>`
 }
@@ -51,7 +52,9 @@ export function displayControls(refresh:()=>void) {
     } else if(field instanceof HTMLInputElement) {
       if(name==='largeTargets') large=field.checked
       else if(name==='contrast'||name==='reduceMotion') prefs[name]=field.checked
-      else if(name!=='captions') return
+      else if(name==='persistentCaptions'&&field.checked) writePref('captions','true')
+      else if(name==='captions'&&!field.checked) writePref('persistentCaptions','false')
+      else if(name!=='captions'&&name!=='persistentCaptions') return
       writePref(name,String(field.checked))
     }
     applyDisplay()

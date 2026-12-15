@@ -16,3 +16,11 @@ dialog>.event-caption { margin:6px auto; max-width:95% }
   .animate-caption { animation:caption-in .24s ease-out }
   @keyframes caption-in { from { opacity:.62; transform:translateY(-3px) } }
 }
+.pinned-caption {
+  pointer-events:auto; max-height:min(28dvh,190px); overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin
+}
+#report .pinned-caption button,.pinned-caption button {
+  margin:6px 0 0 auto; padding:6px 10px; font-size:13px;
+  min-height:36px; border:var(--line); display:block
+}
