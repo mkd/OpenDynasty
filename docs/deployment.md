@@ -101,8 +101,12 @@ bash /tmp/OpenDynasty-release/Deploy-OpenDynasty.command
 
 The launcher checks the release hash on both computers, verifies the SSH
 host key and sends the prebuilt archive on SSH standard input. Keep its three
-files together. The server reports bytes received during upload and checks
-the digest before unpacking. The ten-minute limit applies only to the transfer.
+files together. Before connecting, the Mac shows the verified archive size in
+MiB and exact bytes. During the transfer the server reports received MiB,
+total MiB and percent complete on one updating terminal line. The launcher
+keeps one line per update in `deployment.log`. At 100% the upload has
+finished. The server still checks the SHA-256 digest before unpacking. The
+ten-minute limit applies only to the transfer.
 If the transfer times out, check connectivity and rerun the launcher. An
 incomplete archive cannot pass the digest check or start the installer.
 The server stores releases under `/opt/opendynasty/releases`, with a
