@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { Memory } from './history.ts'
 import type { CivicOrder, Heritage } from './charter.ts'
 import type { Program } from './content.ts'
 import type { Exchange, CommerceCommand, Partnership } from './commerce.ts'
@@ -39,6 +40,7 @@ export type Leader = {
 }
 export type Empire = Leader & {
   modern?:true, cooling?:Record<number,number>,
+  history?:Memory[],
   heritage?:Heritage, patron?:number, nextAssembly?:number,
   plans?:Plan[], program?:Program,
   gold:number, faith:number, goal:string, techs:string[], science:number,
@@ -57,7 +59,7 @@ export type Game = {
 }
 export type Yield = {food:number, production:number, science:number, gold:number, faith:number}
 export type View = {
-  exchanges?:Exchange[], partnership?:Partnership,
+  milestones?:string[][], exchanges?:Exchange[], partnership?:Partnership,
   claims?:Record<number,number>,
   modern?:true, frontier?:Frontier, trade?:Trade,
   mapSeed?:number, difficulty?:Difficulty,

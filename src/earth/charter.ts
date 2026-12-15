@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { report } from './messages.ts'
 import { neighbors,terrain,riverTiles } from './geography.ts'
 import { cityName } from './names.ts'
 import { check,news,totals } from './state.ts'
@@ -37,7 +38,7 @@ export function charterOrder(g:Game,me:number,c:CivicOrder) {
     const name=c.name===undefined?traditions[c.choice]:cityName(c.name,[])
     const renamed=!!p.heritage
     p.heritage={choice:c.choice,name}
-    return news(g,me,(renamed?'Renamed tradition to ':'Established the tradition of ')+name+'.')
+    return news(g,me,renamed?'Renamed tradition to '+name+'.':report('tradition',{name}))
   }
   const city=g.cities.find(x=>x.id===c.city&&x.owner===me)
   check(city&&p.religion,'Choose a city and establish a faith first.')
@@ -45,7 +46,7 @@ export function charterOrder(g:Game,me:number,c:CivicOrder) {
     check(!p.patron&&p.faith>=30,'Dedicate one city for 30 faith.')
     p.patron=city.id
     p.faith-=30
-    return news(g,me,city.name+' became the permanent seat of learning. +3 science and +1 faith.',city.tile,'build')
+    return news(g,me,report('patron',{city:city.name}),city.tile,'build')
   }
   check(c.type==='assembly'&&p.faith>=60&&(p.nextAssembly??0)<=g.turn,'A scholarly assembly requires 60 faith and a five-turn break.')
   const grant=assemblyScience(totals(g,me).yields[city.id])

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { remember } from './history.ts'
 import { commerceBonus, portfolio } from './commerce.ts'
 import { report, type Message } from './messages.ts'
 import { tradeIncome } from './trade.ts'
@@ -22,6 +23,7 @@ export function news(g:Game,owner:number,message:string|Message,tile?:number,kin
   const id=(events.at(-1)?.id??0)+1
   events.push({id,audience:owner,turn:g.turn,...(typeof message==='string'?{text:message}:message),kind,
     ...(tile===undefined?{}:{tile}),...(unit===undefined?{}:{unit})})
+  if(g.modern) remember(g,owner,events.at(-1)!)
   if(events.length>80) events.shift()
 }
 export function addUnit(g:Game,owner:number,kind:Kind,tile:number) {
@@ -169,7 +171,7 @@ function playerView(g:Game,me:number):View {
   const claims=g.modern?improvementClaims(g.cities,me):undefined
   const improvements=Object.fromEntries(Object.entries(g.improvements).filter(([id])=>sight.has(+id)))
   return {...(g.mapSeed===undefined?{}:{mapSeed:g.mapSeed}),difficulty:g.difficulty??'normal',me,turn:g.turn,winner:g.winner,reason:g.reason,players,
-    ...(g.modern?{modern:true,claims,exchanges:portfolio(g,me)}:{}),
+    ...(g.modern?{modern:true,claims,milestones:g.players.map(p=>p.projects.slice()),exchanges:portfolio(g,me)}:{}),
     ...(g.frontier?{frontier:{...g.frontier}}:{}),
     ...(g.frontier&&g.trade?{trade:g.trade}:{}),
     self:{...self,news:self.news.slice(),progress:players[me].progress},units,cities,improvements,visible:[...sight],explored:self.explored,

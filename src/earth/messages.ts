@@ -2,6 +2,12 @@
 // Persist the English text alongside stable message IDs. The server never
 // reads a user's locale and display changes do not rewrite older reports.
 export const messages = {
+  finalRace:['{civ} has completed all three orbital projects. The Mars colony can now decide the race.','{civ} ha completado los tres proyectos orbitales. La colonia de Marte puede decidir la partida.'],
+  victory:['{civ} wins. {reason}','Victoria de {civ}. {reason}'],
+  era:['Entered the {era} era.','Comienza la era {era}.'],
+  patron:['{city} became the permanent seat of learning. +3 science and +1 faith.','{city} es la sede del saber. +3 de ciencia y +1 de fe.'],
+  tradition:['Established the tradition of {name}.','Se estableció la tradición de {name}.'],
+  program:['Orbital flight will follow {path}.','El vuelo orbital se investigará tras {path}.'],
   settle:['Settle your first city to begin research. Your homeland is {region}.','Funda tu primera ciudad para investigar. Tu tierra natal es {region}.'],
   explore:['Settle your first city to begin research. Explore the New World.','Funda tu primera ciudad para investigar. Explora el Nuevo Mundo.'],
   seek:['Scouts can seek neighbors at the River Fair.','Los exploradores pueden buscar vecinos en la Feria del Río.'],

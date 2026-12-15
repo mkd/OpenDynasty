@@ -4,7 +4,7 @@ import { settleExchanges, botCommerce } from './commerce.ts'
 import { report } from './messages.ts'
 import { checkTrade, recordTrade } from './trade.ts'
 import { roster, usesCitizen } from './roster.ts'
-import { civs, production, techs } from './content.ts'
+import { civs, eras, production, techs } from './content.ts'
 import { withWorld } from './geography.ts'
 import { recipeError, supportedRecipe } from './frontier.ts'
 import { nextOrder } from './plans.ts'
@@ -43,6 +43,8 @@ function harvest(g:Game,me:number) {
       if(['migrate','trade'].includes(roster[recruit.kind].skill)) recruit.origin=c.id
     } else if(item.category==='project') {
       p.projects.push(key)
+      if(g.modern&&p.projects.length===3) for(let j=0;j<g.players.length;j++)
+        news(g,j,report('finalRace',{civ:civs[p.civ].name}),undefined,'build')
       for(let j=0;j<g.players.length;j++) if(j!==me) news(g,j,report('complete',{place:civs[p.civ].name,item:item.name}),undefined,'build')
     } else c.buildings.push(key)
     news(g,me,report('complete',{place:c.name,item:item.name}),c.tile,recruitId?'recruit':'build',recruitId)
@@ -52,6 +54,7 @@ function harvest(g:Game,me:number) {
   if(target&&p.science>=cost(target)) {
     p.science-=cost(target)
     p.techs.push(target)
+    if(g.modern&&techs[target].era>p.era) news(g,me,report('era',{era:eras[techs[target].era]}))
     p.era=Math.max(p.era,techs[target].era)
     news(g,me,report('discover',{tech:techs[target].name,effect:techs[target].effect}),undefined,'discovery')
     if(target===p.goal) p.goal='mars'
@@ -64,6 +67,10 @@ function finish(g:Game) {
   if(colonists.length) {
     g.winner=colonists.sort((a,b)=>g.players[b].science-g.players[a].science)[0]
     g.reason='Established a permanent colony on Mars.'
+    if(g.modern&&colonists.length>1) {
+      const tied=g.players[colonists[0]].science===g.players[colonists[1]].science
+      g.reason+=' Simultaneous colonies. '+(tied?'Science reserves tied. Earlier seat order decided the race.':'The larger remaining science reserve decided the race.')
+    }
   } else if(living.length===1) {
     g.winner=living[0]
     g.reason='Last independent civilization on Earth.'
@@ -134,5 +141,9 @@ function resolveCommand(state:Game,me:number,input:unknown):Game {
   }
   checkSurvival(g)
   if(g.winner===null && g.players.every(p=>p.ready||p.bot||p.eliminated)) resolveRound(g)
+  if(g.modern&&g.winner!==null) {
+    const civ=civs[g.players[g.winner].civ].name
+    for(let i=0;i<g.players.length;i++) news(g,i,report('victory',{civ,reason:g.reason}))
+  }
   return g
 }

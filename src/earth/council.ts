@@ -107,7 +107,7 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     function projectStatus(key:string) {
       if(p.projects.includes(key)) return 'Complete'
       const active=mine.find(c=>c.building===key)
-      if(active) return 'In progress · '+active.name
+      if(active) return 'In progress · '+active.name+' · '+forecast(v,active)[key]+' turns'
       const queued=mine.find(c=>c.queue?.includes(key))
       if(queued) return 'Queued · '+queued.name
       if(!mine.length) return 'Found a city first'
@@ -116,6 +116,9 @@ export function council(v:View,s:Selection,actions:Command[],wildlife='') {
     return tradePanel(v,act)+exchangePanel(v,act)+heading('Planetary race','Road to Mars')+
       '<p>Discover planetary engineering and complete four projects in your cities. The first permanent colony wins.</p>'+
       projects.map(key=>`<div class="between line"><span>${production[key].name}</span><small>${escapeHtml(projectStatus(key))}</small></div>`).join('')+
+      (v.milestones?'<div class="highlight"><b>Public milestones</b>'+v.milestones.map((list,i)=>
+        '<small>'+civs[v.players[i].civ].name+' · '+list.length+'/4'+(list.length?' · '+list.map(id=>production[id].name).join(' · '):'')+
+        (list.length===3?' · <strong>Final launch window</strong>':'')+'</small>').join('')+'</div>':'')+
       '<h3>Diplomacy</h3><p>Make contact by exploring. Allies share knowledge and earn gold.</p>'+
       v.players.map((other,i)=>{
         const rel=v.relations[i]
