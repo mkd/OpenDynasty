@@ -155,6 +155,10 @@ async function submitOrder(cmd?:Command) {
   // sync with the pending order so a quick reopen cannot be discarded.
   const dashboard=el('open-empire') as HTMLButtonElement
   if(cmd?.type==='applyPlan') dashboard.disabled=true
+  // Do not invite a second submission until the server confirms the order.
+  // A successful render replaces this button. Restore it on errors too.
+  const end=el('footer').querySelector<HTMLButtonElement>('[data-do="end"]')
+  if(end) end.disabled=true
   orderStatus(tr('Sending order…','Enviando orden…'))
   try {
     const next=cmd?await api.change(room,cmd):await api.retry(room)
@@ -168,6 +172,7 @@ async function submitOrder(cmd?:Command) {
     throw error
   } finally {
     if(cmd?.type==='applyPlan') dashboard.disabled=false
+    if(end) end.disabled=false
   }
 }
 function updateClock() {

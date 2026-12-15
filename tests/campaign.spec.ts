@@ -353,7 +353,7 @@ test('Japan compares map styles, rotates a unit and inspects a coastal harvest',
   expect(errors).toEqual([])
 })
 
-test('city production, funding and field orders stay consistent across turns', async ({page})=>{
+test('city production, purchases and field orders stay consistent across turns', async ({page})=>{
   await openLobby(page)
   await button(page,/^Japan/).click()
   await button(page,'Begin civilization').click()
@@ -371,17 +371,28 @@ test('city production, funding and field orders stay consistent across turns', a
   await button(page,'Close city').click()
   await button(page,'Select Warrior').click()
   await button(page,'Fortify').click()
-  await expect(page.locator('#details')).toContainText('Fortifying')
+  await expect(page.locator('#details .order-state')).toContainText('Fortifying')
   await button(page,'Select Explorer').click()
-  await button(page,'Sentry').click()
-  await expect(page.locator('#details')).toContainText('Sentry')
+  // A slow order must not leave an apparently active End turn button.
+  let release!:()=>void
+  const hold=new Promise<void>(resolve=>{release=resolve})
+  await page.route('**/api/rooms/command',async route=>{
+    await hold
+    await route.continue()
+  },{times:1})
+  try {
+    await button(page,'Sentry').click()
+    await expect(button(page,'End turn')).toBeDisabled()
+  } finally {release()}
+  await expect(page.locator('#details .order-state')).toContainText('Sentry')
+  await expect(button(page,'End turn')).toBeEnabled()
   const advance=async (n:number)=>{
     await button(page,'End turn').click()
     await expect(page.locator('#date')).toContainText('Turn '+n)
   }
   for(let n=2;n<=5;n++) await advance(n)
   await button(page,'Select Warrior').click()
-  await expect(page.locator('#details')).toContainText('Fortified')
+  await expect(page.locator('#details .order-state')).toContainText('Fortified')
   await button(page,'Kyoto').click()
   await expect(production).toContainText('12 / 16 production')
   await expect(production).toContainText('2 turns')
